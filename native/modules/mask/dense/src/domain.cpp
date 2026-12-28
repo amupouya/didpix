@@ -29,7 +29,7 @@ void check_cell(Shape s, Cell p) {
     if (p.x >= s.width || p.y >= s.height || p.z >= s.depth)
         throw std::out_of_range("Cell outside mask");
 }
-void checkpoint(std::stop_token stop) {
+void checkpoint(const std::stop_token &stop) {
     if (stop.stop_requested())
         throw std::runtime_error("Mask operation cancelled");
 }

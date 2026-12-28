@@ -50,7 +50,7 @@ void Builder::append(Run r) {
     }
     rows.push_back(r);
 }
-Runs encode(const Dense &input, std::size_t limit, std::stop_token stop) {
+Runs encode(const Dense &input, std::size_t limit, const std::stop_token &stop) {
     const auto s = shape(input);
     Builder out(s, limit);
     scan(input, full(s), [&](Run r) { out.append(r); }, stop);

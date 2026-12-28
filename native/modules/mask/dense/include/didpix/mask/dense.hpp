@@ -32,7 +32,7 @@ struct Run {
 void check_cell(Shape shape, Cell cell);
 /// Cancellation throws runtime_error. Output buffers may be partially written
 /// after a data or cancellation error. Discard them on failure.
-void checkpoint(std::stop_token stop);
+void checkpoint(const std::stop_token &stop);
 
 /// Borrowed host bytes in [depth,height,width] order. Read-only broadcasts
 /// and signed strides use the buf contract. Only 0 and 1 are binary values.
@@ -44,16 +44,17 @@ using Writable = buf::View<std::uint8_t, 3>;
 [[nodiscard]] Shape shape(const Dense &input);
 [[nodiscard]] Shape shape(const Writable &output);
 [[nodiscard]] bool occupied(const Dense &input, Cell cell);
-void validate(const Dense &input, std::stop_token stop = {});
+void validate(const Dense &input, const std::stop_token &stop = {});
 /// Copy only the requested window. Destination shape must match exactly.
 /// Overlapping storage envelopes are rejected even if overlap falls in padding.
-void read(const Dense &input, Window window, const Writable &output, std::stop_token stop = {});
+void read(const Dense &input, Window window, const Writable &output,
+          const std::stop_token &stop = {});
 
 /// Traverse maximal foreground intervals without retaining the source or a
 /// full run list. Emit receives absolute coordinates. Only window bytes are
 /// inspected. Earlier emissions remain observable if a later row fails.
 template <class Emit>
-void scan(const Dense &input, Window window, Emit &&emit, std::stop_token stop = {}) {
+void scan(const Dense &input, Window window, Emit &&emit, const std::stop_token &stop = {}) {
     const auto size = extent(shape(input), window);
     checkpoint(stop);
     if (!cells(size))

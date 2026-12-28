@@ -26,10 +26,10 @@ bool occupied(const Dense &input, Cell p) {
         throw std::invalid_argument("Nonbinary mask byte");
     return value != 0;
 }
-void validate(const Dense &input, std::stop_token stop) {
+void validate(const Dense &input, const std::stop_token &stop) {
     scan(input, full(shape(input)), [](Run) {}, stop);
 }
-void read(const Dense &input, Window w, const Writable &output, std::stop_token stop) {
+void read(const Dense &input, Window w, const Writable &output, const std::stop_token &stop) {
     const auto s = extent(shape(input), w);
     if (s != shape(output))
         throw std::invalid_argument("Window output shape mismatch");

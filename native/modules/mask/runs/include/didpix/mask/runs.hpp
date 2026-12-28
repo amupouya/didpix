@@ -34,15 +34,17 @@ class Builder {
     Runs out_;
     std::size_t limit_;
 };
-[[nodiscard]] Runs encode(const Dense &input, std::size_t max_runs, std::stop_token stop = {});
+[[nodiscard]] Runs encode(const Dense &input, std::size_t max_runs,
+                          const std::stop_token &stop = {});
 /// Write all logical bytes, leaving padding untouched.
-void decode(const Runs &input, const Writable &output, std::stop_token stop = {});
-void read(const Runs &input, Window window, const Writable &output, std::stop_token stop = {});
+void decode(const Runs &input, const Writable &output, const std::stop_token &stop = {});
+void read(const Runs &input, Window window, const Writable &output,
+          const std::stop_token &stop = {});
 
 /// Emit absolute clipped intervals. Binary searches skip unrelated prefixes,
 /// row suffixes and planes without a dense per-row index.
 template <class Emit>
-void scan(const Runs &input, Window w, Emit &&emit, std::stop_token stop = {}) {
+void scan(const Runs &input, Window w, Emit &&emit, const std::stop_token &stop = {}) {
     const auto size = extent(input.shape(), w);
     checkpoint(stop);
     if (!cells(size))
