@@ -16,3 +16,14 @@ didpix_add_tests(geo points
     points/nearest.cpp
     points/permute.cpp
 )
+
+didpix_add_tests(geo paths
+    paths/predicates.cpp
+    paths/project.cpp
+    paths/intersect.cpp
+    paths/distance.cpp
+    paths/length.cpp
+    paths/nearest.cpp
+    paths/clip.cpp
+    paths/simplify.cpp
+)
