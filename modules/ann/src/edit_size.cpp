@@ -17,11 +17,35 @@ public:
         }
         remaining -= count * size;
     }
+
     template <class Range> void items(const Range &r) {
         if constexpr (requires { r.capacity(); }) {
             add(r.capacity(), sizeof(typename Range::value_type));
         } else {
             add(r.size(), sizeof(typename Range::value_type));
+        }
+    }
+
+    // The outer polygon array owns separate buffers for shells and for each hole.
+    void rings(const geo::Polys &polygons) {
+        for (const auto &poly : polygons) {
+            items(poly.shell);
+            items(poly.holes);
+            for (const auto &hole : poly.holes) {
+                items(hole);
+            }
+        }
+    }
+
+    void attributes(const Label &label) {
+        items(label.attributes);
+        for (const auto &attr : label.attributes) {
+            items(attr.values);
+            for (const auto &v : attr.values) {
+                if (auto s = std::get_if<std::string>(&v)) {
+                    items(*s);
+                }
+            }
         }
     }
 
@@ -36,13 +60,7 @@ public:
                 } else if constexpr (requires { g.size(); }) {
                     items(g);
                     if constexpr (requires { g.front().shell; }) {
-                        for (const auto &poly : g) {
-                            items(poly.shell);
-                            items(poly.holes);
-                            for (const auto &hole : poly.holes) {
-                                items(hole);
-                            }
-                        }
+                        rings(g);
                     }
                 }
             },
@@ -53,15 +71,7 @@ public:
         add(sizeof(Record));
         items(r.object.labels);
         for (const auto &label : r.object.labels) {
-            items(label.attributes);
-            for (const auto &attr : label.attributes) {
-                items(attr.values);
-                for (const auto &v : attr.values) {
-                    if (auto s = std::get_if<std::string>(&v)) {
-                        items(*s);
-                    }
-                }
-            }
+            attributes(label);
         }
         items(r.shapes);
         for (const auto &a : r.shapes) {

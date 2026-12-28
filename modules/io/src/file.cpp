@@ -129,6 +129,8 @@ std::size_t File::read_at(std::uint64_t offset, std::span<std::byte> out,
         if (stop.stop_requested()) {
             throw std::system_error(std::make_error_code(std::errc::operation_canceled));
         }
+        // Both platforms read at explicit offsets, leaving any shared file
+        // position untouched. Bound each call so cancellation can be observed.
         const auto request = std::min<std::size_t>(count - done, 1u << 20);
         const auto at = offset + done;
 #ifdef _WIN32
@@ -148,12 +150,14 @@ std::size_t File::read_at(std::uint64_t offset, std::span<std::byte> out,
 #else
         const auto n = ::pread(state_->fd, out.data() + done, request, static_cast<off_t>(at));
         if (n < 0) {
-            if (errno == EINTR) {
-                continue;
+            if (errno != EINTR) {
+                fail("Read input");
             }
-            fail("Read input");
+            continue;
         }
 #endif
+        // The request was clipped to the extent captured at open. An early
+        // EOF means the file shrank while this handle was in use.
         if (!n) {
             throw std::system_error(std::make_error_code(std::errc::io_error), "Input truncated");
         }

@@ -42,6 +42,26 @@ Point3 Camera::back_project(Point2 p, double z) const {
     return q;
 }
 
+void Camera::back_project(std::span<const Point2> pixels, std::span<const double> samples,
+                          double scale, std::span<std::optional<Point3>> output,
+                          Presence valid) const {
+    buf::check_batch(pixels, output);
+    buf::check_batch(samples, output);
+    check_presence(valid, samples.size());
+    buf::disjoint(valid, output);
+    if (!(scale > 0 && std::isfinite(scale))) {
+        throw std::invalid_argument("Metric scale required");
+    }
+    for (std::size_t i = 0; i < samples.size(); ++i) {
+        auto z = metric_depth(samples[i], scale, present(valid, i));
+        if (z) {
+            output[i] = back_project(pixels[i], *z);
+        } else {
+            output[i].reset();
+        }
+    }
+}
+
 std::optional<Vec2> Camera::residual(Point3 p, Point2 observed) const {
     require_finite(observed);
     auto q = project(p);
@@ -80,31 +100,8 @@ std::optional<double> depth_from_disparity(double d, double f, double b) {
 }
 
 std::optional<double> disparity_from_depth(double z, double f, double b) {
+    // Both conversions use the same reciprocal relation, z * disparity = f * baseline.
     return depth_from_disparity(z, f, b);
-}
-
-} // namespace didpix::geo
-
-namespace didpix::geo {
-
-void Camera::back_project(std::span<const Point2> pixels, std::span<const double> samples,
-                          double scale, std::span<std::optional<Point3>> output,
-                          Presence valid) const {
-    buf::check_batch(pixels, output);
-    buf::check_batch(samples, output);
-    check_presence(valid, samples.size());
-    buf::disjoint(valid, output);
-    if (!(scale > 0 && std::isfinite(scale))) {
-        throw std::invalid_argument("Metric scale required");
-    }
-    for (std::size_t i = 0; i < samples.size(); ++i) {
-        auto z = metric_depth(samples[i], scale, present(valid, i));
-        if (z) {
-            output[i] = back_project(pixels[i], *z);
-        } else {
-            output[i].reset();
-        }
-    }
 }
 
 } // namespace didpix::geo

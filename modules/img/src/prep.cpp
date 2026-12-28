@@ -12,6 +12,8 @@ template <class T>
 void pack(View a, std::byte *out, Axes axes, std::span<const Channel> order,
           const std::stop_token &stop) {
     const std::size_t n = channels(a.format()), w = a.cols(), plane = w * a.rows();
+    // Select strides once. Normalization and channel reordering write directly
+    // to the requested layout, including repeated channels and padded input.
     const auto pixel_step = axes == Axes::chw ? 1 : order.size();
     const auto channel_step = axes == Axes::chw ? plane : 1;
     for (int y = 0; y < a.rows(); ++y) {
@@ -60,10 +62,14 @@ void prepare(std::span<const View> list, const tensor::Writable &out, Axes axes,
             throw std::invalid_argument("Invalid normalization channel");
         }
     }
+    // Every image has the same validated input type.
+    auto fn = pack<float>;
+    if (list.front().dtype() == DType::u8) {
+        fn = pack<std::uint8_t>;
+    } else if (list.front().dtype() == DType::u16) {
+        fn = pack<std::uint16_t>;
+    }
     for (auto a : list) {
-        auto fn = a.dtype() == DType::u8    ? pack<std::uint8_t>
-                  : a.dtype() == DType::u16 ? pack<std::uint16_t>
-                                            : pack<float>;
         fn(a, data.data(), axes, order, stop);
         data = data.subspan(h * w * c * sizeof(float));
     }

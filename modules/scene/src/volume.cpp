@@ -114,6 +114,27 @@ Bracket bracket(double p, std::uint32_t size) {
     return {lo, t - lo};
 }
 
+// Only visit corners with nonzero weight. At a cell center an unknown
+// neighbor cannot invalidate the exact sample or trigger a boundary read.
+template <class Read>
+std::optional<double> interpolate(geo::Point3 local, geo::Cell s, const Read &value) {
+    const auto x = bracket(local.x, s.x), y = bracket(local.y, s.y), z = bracket(local.z, s.z);
+    double sum = 0;
+    for (unsigned k = 0; k <= (z.fraction > 0); ++k) {
+        for (unsigned j = 0; j <= (y.fraction > 0); ++j) {
+            for (unsigned i = 0; i <= (x.fraction > 0); ++i) {
+                const auto v = value({x.index + i, y.index + j, z.index + k});
+                if (!v) {
+                    return {};
+                }
+                sum += *v * (i ? x.fraction : 1 - x.fraction) * (j ? y.fraction : 1 - y.fraction) *
+                       (k ? z.fraction : 1 - z.fraction);
+            }
+        }
+    }
+    return sum;
+}
+
 } // namespace
 
 void Volume::sample(std::span<const geo::Point3> points, std::size_t channel, Sampling method,
@@ -148,25 +169,6 @@ void Volume::sample(std::span<const geo::Point3> points, std::size_t channel, Sa
             }
             return v;
         };
-        auto interpolate = [&](geo::Point3 local) -> std::optional<double> {
-            const auto x = bracket(local.x, s.x), y = bracket(local.y, s.y),
-                       z = bracket(local.z, s.z);
-            double sum = 0;
-            for (unsigned k = 0; k <= (z.fraction > 0); ++k) {
-                for (unsigned j = 0; j <= (y.fraction > 0); ++j) {
-                    for (unsigned i = 0; i <= (x.fraction > 0); ++i) {
-                        const auto v = value({x.index + i, y.index + j, z.index + k});
-                        if (!v) {
-                            return {};
-                        }
-                        sum += *v * (i ? x.fraction : 1 - x.fraction) *
-                               (j ? y.fraction : 1 - y.fraction) *
-                               (k ? z.fraction : 1 - z.fraction);
-                    }
-                }
-            }
-            return sum;
-        };
         for (std::size_t i = 0; i < points.size(); ++i) {
             if ((i & 4095u) == 0) {
                 tensor::checkpoint(stop);
@@ -177,7 +179,7 @@ void Volume::sample(std::span<const geo::Point3> points, std::size_t channel, Sa
             } else if (method == Sampling::nearest) {
                 out[i] = value(*cell);
             } else {
-                out[i] = interpolate(grid_.local(points[i]));
+                out[i] = interpolate(grid_.local(points[i]), s, value);
             }
         }
     });

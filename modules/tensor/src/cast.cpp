@@ -31,44 +31,52 @@ template <class T> double intermediate(T value) {
     return static_cast<double>(value);
 }
 
-template <class T, class U> T convert(U value, Overflow policy) {
+template <class T, class U> T to_integer(U value, Overflow policy) {
     using Limits = std::numeric_limits<T>;
+    bool below, above;
+    if constexpr (std::is_integral_v<U>) {
+        below = std::cmp_less(value, Limits::lowest());
+        above = std::cmp_greater(value, Limits::max());
+    } else {
+        if (std::isnan(value)) {
+            throw std::range_error("NaN to integer");
+        }
+        // Compare against a power of two, since INT64_MAX and UINT64_MAX
+        // are not representable in binary64.
+        const auto upper = std::ldexp(U{1}, Limits::digits);
+        value = std::trunc(value);
+        below = value < (std::is_signed_v<T> ? -upper : U{0});
+        above = value >= upper;
+    }
+    if (!below && !above) {
+        return static_cast<T>(value);
+    }
+    if (policy == Overflow::reject) {
+        throw std::range_error("Integer cast out of range");
+    }
+    return below ? Limits::lowest() : Limits::max();
+}
+
+template <class U> Boolean to_boolean(U value) {
+    if constexpr (std::is_floating_point_v<U>) {
+        if (std::isnan(value)) {
+            throw std::range_error("NaN to bool");
+        }
+    }
+    return {static_cast<std::uint8_t>(value != 0)};
+}
+
+template <class T, class U> T convert(U value, Overflow policy) {
     if constexpr (std::is_same_v<T, F16>) {
         return half(static_cast<double>(value));
     } else if constexpr (std::is_same_v<T, BF16>) {
         return bfloat(intermediate(value));
     } else if constexpr (std::is_same_v<T, Boolean>) {
-        if constexpr (std::is_floating_point_v<U>) {
-            if (std::isnan(value)) {
-                throw std::range_error("NaN to bool");
-            }
-        }
-        return {static_cast<std::uint8_t>(value != 0)};
+        return to_boolean(value);
     } else if constexpr (std::is_floating_point_v<T>) {
         return static_cast<T>(value);
     } else {
-        bool below, above;
-        if constexpr (std::is_integral_v<U>) {
-            below = std::cmp_less(value, Limits::lowest());
-            above = std::cmp_greater(value, Limits::max());
-        } else {
-            if (std::isnan(value)) {
-                throw std::range_error("NaN to integer");
-            }
-            // Compare against a power of two, since INT64_MAX and UINT64_MAX
-            // are not representable in binary64.
-            const auto upper = std::ldexp(U{1}, Limits::digits);
-            value = std::trunc(value);
-            below = value < (std::is_signed_v<T> ? -upper : U{0});
-            above = value >= upper;
-        }
-        if (!below && !above) {
-            return static_cast<T>(value);
-        }
-        if (policy == Overflow::reject) {
-            throw std::range_error("Integer cast out of range");
-        }
-        return below ? Limits::lowest() : Limits::max();
+        return to_integer<T>(value, policy);
     }
 }
 

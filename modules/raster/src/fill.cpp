@@ -47,6 +47,28 @@ Index crossing(geo::Point2 a, geo::Point2 b, double y, Index lo, Index hi) {
     return lo;
 }
 
+// Clipping and pixel-center sampling can collapse a gap or an entire span.
+// Compact the pairs in place so the same capacity serves the next scanline.
+std::size_t merge_cuts(std::vector<Index> &cuts) {
+    std::sort(cuts.begin(), cuts.end());
+    if (cuts.size() % 2) {
+        throw std::logic_error("Unpaired polygon edge");
+    }
+    std::size_t used = 0;
+    for (std::size_t i = 0; i < cuts.size(); i += 2) {
+        if (cuts[i] == cuts[i + 1]) {
+            continue;
+        }
+        if (used && cuts[used - 1] == cuts[i]) {
+            cuts[used - 1] = cuts[i + 1];
+        } else {
+            cuts[used++] = cuts[i];
+            cuts[used++] = cuts[i + 1];
+        }
+    }
+    return used;
+}
+
 } // namespace
 
 Fill::Fill(geo::PolyView region, mask::Shape grid, std::size_t max_vertices,
@@ -123,6 +145,8 @@ mask::Runs Fill::runs(mask::Window w, std::size_t limit, const std::stop_token &
     std::vector<const Edge *> active;
     std::vector<Index> cuts;
     auto y = w.begin.y;
+    // Edges starting before the window can still cross its first row. The
+    // subtree maximum lets us skip a whole branch that already ended.
     auto seed = [&](auto &self, std::span<const Edge> nodes) -> void {
         if (nodes.empty() || nodes.front().first >= y) {
             return;
@@ -168,22 +192,7 @@ mask::Runs Fill::runs(mask::Window w, std::size_t limit, const std::stop_token &
                 cuts.push_back(crossing(a, b, y + .5, lo, hi));
             }
         }
-        std::sort(cuts.begin(), cuts.end());
-        if (cuts.size() % 2) {
-            throw std::logic_error("Unpaired polygon edge");
-        }
-        std::size_t used = 0;
-        for (std::size_t i = 0; i < cuts.size(); i += 2) {
-            if (cuts[i] == cuts[i + 1]) {
-                continue;
-            }
-            if (used && cuts[used - 1] == cuts[i]) {
-                cuts[used - 1] = cuts[i + 1];
-            } else {
-                cuts[used++] = cuts[i];
-                cuts[used++] = cuts[i + 1];
-            }
-        }
+        const auto used = merge_cuts(cuts);
         if (!used) {
             y = until;
         }

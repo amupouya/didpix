@@ -40,28 +40,51 @@ void compare_fields(const Attributes &old, const Attributes &next, ClassMap link
         if (b.empty() || (!a.empty() && a.front().id < b.front().id)) {
             add(a.front().id, FieldRisk::removed);
             a = a.subspan(1);
-        } else if (a.empty() || b.front().id < a.front().id) {
+            continue;
+        }
+        if (a.empty() || b.front().id < a.front().id) {
             if (b.front().required) {
                 add(b.front().id, FieldRisk::required);
             }
             b = b.subspan(1);
-        } else {
-            const auto &x = a.front(), &y = b.front();
-            if (!x.required && y.required) {
-                add(x.id, FieldRisk::required);
-            }
-            if (y.min_count > x.min_count || y.max_count < x.max_count) {
-                add(x.id, FieldRisk::count);
-            }
-            if (x.type != y.type) {
-                add(x.id, FieldRisk::type);
-            } else if (narrows(x, y)) {
-                add(x.id, FieldRisk::values);
-            }
-            a = a.subspan(1);
-            b = b.subspan(1);
+            continue;
+        }
+
+        const auto &x = a.front(), &y = b.front();
+        if (!x.required && y.required) {
+            add(x.id, FieldRisk::required);
+        }
+        if (y.min_count > x.min_count || y.max_count < x.max_count) {
+            add(x.id, FieldRisk::count);
+        }
+        if (x.type != y.type) {
+            add(x.id, FieldRisk::type);
+        } else if (narrows(x, y)) {
+            add(x.id, FieldRisk::values);
+        }
+        a = a.subspan(1);
+        b = b.subspan(1);
+    }
+}
+
+// Group links by source. A source may split, but retirement and reassignment
+// cannot both describe the same class.
+std::vector<ClassMap> ordered_links(const Schema &from, const Schema &to,
+                                    std::span<const ClassMap> mappings,
+                                    const std::stop_token &stop) {
+    std::vector<ClassMap> links(mappings.begin(), mappings.end());
+    std::ranges::sort(links);
+    for (std::size_t i = 0; i < links.size(); ++i) {
+        checkpoint(stop);
+        const auto &m = links[i];
+        if (!from.find(m.source) || (m.target && !to.find(*m.target))) {
+            throw std::invalid_argument("Unknown class mapping endpoint");
+        }
+        if (i && links[i - 1].source == m.source && (!links[i - 1].target || links[i - 1] == m)) {
+            throw std::invalid_argument("Contradictory or duplicate class mapping");
         }
     }
+    return links;
 }
 
 } // namespace
@@ -76,18 +99,7 @@ Migration preview(const Schema &from, const Schema &to, std::span<const ClassMap
         throw std::length_error("Class change limit exceeded");
     }
     Migration result{from.version(), to.version(), from.count(), to.count(), {}, {}, {}};
-    std::vector<ClassMap> links(mappings.begin(), mappings.end());
-    std::ranges::sort(links);
-    for (std::size_t i = 0; i < links.size(); ++i) {
-        checkpoint(stop);
-        const auto &m = links[i];
-        if (!from.find(m.source) || (m.target && !to.find(*m.target))) {
-            throw std::invalid_argument("Unknown class mapping endpoint");
-        }
-        if (i && links[i - 1].source == m.source && (!links[i - 1].target || links[i - 1] == m)) {
-            throw std::invalid_argument("Contradictory or duplicate class mapping");
-        }
-    }
+    const auto links = ordered_links(from, to, mappings, stop);
     for (const auto &c : to.classes()) {
         checkpoint(stop);
         if (!from.find(c.id)) {

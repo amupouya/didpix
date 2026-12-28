@@ -93,38 +93,65 @@ Counts transform(const Dense &a, const Dense &b, unsigned bits, const Writable *
         return {};
     }
     std::uint64_t counts[4]{};
-    for (std::uint32_t z = 0; z < s.depth; ++z) {
-        for (std::uint32_t y = 0; y < s.height; ++y) {
-            auto left = &a.at({z, y, 0});
-            auto right = &b.at({z, y, 0});
-            auto dest = write ? &out->at({z, y, 0}) : nullptr;
-            for (std::uint32_t x = 0; x < s.width; ++x) {
-                if ((x & 65535u) == 0) {
-                    checkpoint(stop);
+    auto transform_row = [&](std::uint32_t z, std::uint32_t y) {
+        auto left = &a.at({z, y, 0});
+        auto right = &b.at({z, y, 0});
+        auto dest = write ? &out->at({z, y, 0}) : nullptr;
+        for (std::uint32_t x = 0; x < s.width; ++x) {
+            if ((x & 65535u) == 0) {
+                checkpoint(stop);
+            }
+            unsigned l = *left, r = unary ? 0 : *right;
+            if ((l | r) > 1) {
+                throw std::invalid_argument("Nonbinary operand");
+            }
+            const auto state = l + 2 * r;
+            if constexpr (write) {
+                *dest = (bits >> state) & 1u;
+            } else {
+                ++counts[state];
+            }
+            // A reversed view may end at the first byte of storage.
+            // Never advance its pointer beyond the last logical cell.
+            if (x + 1 < s.width) {
+                left += a.strides()[2];
+                if constexpr (!unary) {
+                    right += b.strides()[2];
                 }
-                unsigned l = *left, r = unary ? 0 : *right;
-                if ((l | r) > 1) {
-                    throw std::invalid_argument("Nonbinary operand");
-                }
-                const auto state = l + 2 * r;
                 if constexpr (write) {
-                    *dest = (bits >> state) & 1u;
-                } else {
-                    ++counts[state];
-                }
-                if (x + 1 < s.width) {
-                    left += a.strides()[2];
-                    if constexpr (!unary) {
-                        right += b.strides()[2];
-                    }
-                    if constexpr (write) {
-                        dest += out->strides()[2];
-                    }
+                    dest += out->strides()[2];
                 }
             }
         }
+    };
+
+    for (std::uint32_t z = 0; z < s.depth; ++z) {
+        for (std::uint32_t y = 0; y < s.height; ++y) {
+            transform_row(z, y);
+        }
     }
     return {counts[1], counts[3], counts[2]};
+}
+
+// Input runs are ordered by (z, y, x). Each call consumes only the current row.
+void invert_row(std::span<const Run> &remaining, Builder &out, std::uint32_t z, std::uint32_t y,
+                std::uint32_t width, const std::stop_token &stop) {
+    checkpoint(stop);
+    std::uint32_t x = 0;
+    while (!remaining.empty() && remaining.front().z == z && remaining.front().y == y) {
+        if ((remaining.size() & 4095u) == 0) {
+            checkpoint(stop);
+        }
+        auto r = remaining.front();
+        remaining = remaining.subspan(1);
+        if (x < r.x0) {
+            out.append({z, y, x, r.x0});
+        }
+        x = r.x1;
+    }
+    if (x < width) {
+        out.append({z, y, x, width});
+    }
 }
 
 } // namespace
@@ -170,22 +197,7 @@ Runs invert(const Runs &a, std::size_t limit, const std::stop_token &stop) {
     if (cells(s)) {
         for (std::uint32_t z = 0; z < s.depth; ++z) {
             for (std::uint32_t y = 0; y < s.height; ++y) {
-                checkpoint(stop);
-                std::uint32_t x = 0;
-                while (!remaining.empty() && remaining.front().z == z && remaining.front().y == y) {
-                    if ((remaining.size() & 4095u) == 0) {
-                        checkpoint(stop);
-                    }
-                    auto r = remaining.front();
-                    remaining = remaining.subspan(1);
-                    if (x < r.x0) {
-                        out.append({z, y, x, r.x0});
-                    }
-                    x = r.x1;
-                }
-                if (x < s.width) {
-                    out.append({z, y, x, s.width});
-                }
+                invert_row(remaining, out, z, y, s.width, stop);
             }
         }
     }

@@ -21,6 +21,30 @@ template <class T> void unique_sorted(std::vector<T> &values, const char *reason
     }
 }
 
+// Part ownership is an independent DAG. Reuse the empty traversal stack
+// as a queue of classes whose owners have already been processed.
+void check_parts(std::span<const Class> classes, std::span<std::size_t> owners,
+                 std::vector<std::size_t> &queue, const auto &linked, const std::stop_token &stop) {
+    const auto n = classes.size();
+    for (std::size_t i = 0; i < n; ++i) {
+        if (!owners[i]) {
+            queue.push_back(i);
+        }
+    }
+    for (std::size_t i = 0; i < queue.size(); ++i) {
+        checkpoint(stop);
+        for (auto part : classes[queue[i]].required_parts) {
+            const auto j = linked(part);
+            if (--owners[j] == 0) {
+                queue.push_back(j);
+            }
+        }
+    }
+    if (queue.size() != n) {
+        throw std::invalid_argument("Cyclic part requirements");
+    }
+}
+
 } // namespace
 
 Skeleton::Skeleton(std::vector<Landmark> points, std::vector<Bone> edges)
@@ -140,24 +164,7 @@ Schema::Schema(SchemaVersion version, std::vector<Class> classes, Cardinality co
         throw std::invalid_argument("Cyclic class hierarchy");
     }
 
-    // Part ownership is an independent DAG. Shared parts are allowed.
-    for (std::size_t i = 0; i < n; ++i) {
-        if (!owners[i]) {
-            stack.push_back(i);
-        }
-    }
-    for (std::size_t i = 0; i < stack.size(); ++i) {
-        checkpoint(stop);
-        for (auto part : classes_[stack[i]].required_parts) {
-            const auto j = linked(part);
-            if (--owners[j] == 0) {
-                stack.push_back(j);
-            }
-        }
-    }
-    if (stack.size() != n) {
-        throw std::invalid_argument("Cyclic part requirements");
-    }
+    check_parts(classes_, owners, stack, linked, stop);
 }
 
 std::string_view Schema::text(Name key) const noexcept {

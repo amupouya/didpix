@@ -38,6 +38,83 @@ void protect_keys(const Record &old, const Record *next) {
     }
 }
 
+// A deleted record keeps its ID reserved. Distinguish a tombstone from a
+// previously unseen target when validating a creation.
+void check_change(const Change &change, const Record *old, bool reserved, std::size_t &remaining) {
+    const auto id = change.id;
+    if (change.expected) {
+        if (!old || old->object.key.version != *change.expected) {
+            throw Conflict("Stale object version");
+        }
+        require(!old->locked, "Locked object");
+        protect_keys(*old, change.replacement ? &*change.replacement : nullptr);
+    } else {
+        if (reserved) {
+            throw Conflict("Object ID already used");
+        }
+        if (!remaining) {
+            throw std::length_error("Document ID limit exceeded");
+        }
+        --remaining;
+    }
+    if (change.policy) {
+        const auto &d = *change.policy;
+        require(d.object == id && d.action == (change.replacement ? Action::keep : Action::drop),
+                "Unresolved policy decision");
+    }
+}
+
+void prepare_record(Record &r, const Record *old, ObjectId id, bool allow_loss) {
+    const auto key = r.object.key;
+    require(key.id == id && (!old || (key.version > old->object.key.version &&
+                                      old->object.sample == r.object.sample)),
+            "Invalid replacement identity");
+    if (old && !allow_loss) {
+        require((!old->track || r.track) && (!old->views || r.views),
+                "Unacknowledged evidence loss");
+        std::vector<ShapeId> retained;
+        retained.reserve(r.shapes.size());
+        for (const auto &a : r.shapes) {
+            retained.push_back(a.get().id);
+        }
+        std::ranges::sort(retained);
+        for (const auto &a : old->shapes) {
+            require(std::ranges::binary_search(retained, a.get().id),
+                    "Unacknowledged shape removal");
+        }
+    }
+    if (old && old->review) {
+        r.review = old->review;
+        r.review->revise(key);
+    } else {
+        r.review.emplace(key);
+    }
+}
+
+// The target version belongs to the current document. An accepted result
+// must instead refer to a replacement in this same proposed edit.
+const Object *answer_result(const Document &document, SchemaVersion version, const Answer &a,
+                            std::span<const Difference> changes) {
+    if (a.current.schema != version) {
+        throw Conflict("Stale proposal schema");
+    }
+    if (a.current.target) {
+        auto r = document.find(a.current.target->id);
+        if (!r || r->object.key != *a.current.target) {
+            throw Conflict("Stale proposal target");
+        }
+    }
+    const Object *result = nullptr;
+    if (a.result) {
+        auto it = std::ranges::lower_bound(changes, *a.result, {}, &Difference::id);
+        require(it != changes.end() && it->id == *a.result && it->after,
+                "Missing acceptance change");
+        result = &it->after->object;
+    }
+
+    return result;
+}
+
 } // namespace
 
 BoundShape::BoundShape(Attachment value, const ShapeSource &source, bool allow_outside) {
@@ -194,54 +271,11 @@ Edit Document::preview(Batch batch, const std::stop_token &stop) const {
         require(edit.changes_.empty() || edit.changes_.back().id != id, "Repeated edit target");
         auto it = records_.find(id);
         const auto old = it == records_.end() ? nullptr : it->second;
-        if (change.expected) {
-            if (!old || old->object.key.version != *change.expected) {
-                throw Conflict("Stale object version");
-            }
-            require(!old->locked, "Locked object");
-            protect_keys(*old, change.replacement ? &*change.replacement : nullptr);
-        } else {
-            if (it != records_.end()) {
-                throw Conflict("Object ID already used");
-            }
-            if (!remaining) {
-                throw std::length_error("Document ID limit exceeded");
-            }
-            --remaining;
-        }
-        if (change.policy) {
-            const auto &d = *change.policy;
-            require(d.object == id &&
-                        d.action == (change.replacement ? Action::keep : Action::drop),
-                    "Unresolved policy decision");
-        }
+        check_change(change, old.get(), it != records_.end(), remaining);
         std::shared_ptr<const Record> next;
         if (change.replacement) {
             auto &r = *change.replacement;
-            const auto key = r.object.key;
-            require(key.id == id && (!old || (key.version > old->object.key.version &&
-                                              old->object.sample == r.object.sample)),
-                    "Invalid replacement identity");
-            if (old && !change.allow_loss) {
-                require((!old->track || r.track) && (!old->views || r.views),
-                        "Unacknowledged evidence loss");
-                std::vector<ShapeId> retained;
-                retained.reserve(r.shapes.size());
-                for (const auto &a : r.shapes) {
-                    retained.push_back(a.get().id);
-                }
-                std::ranges::sort(retained);
-                for (const auto &a : old->shapes) {
-                    require(std::ranges::binary_search(retained, a.get().id),
-                            "Unacknowledged shape removal");
-                }
-            }
-            if (old && old->review) {
-                r.review = old->review;
-                r.review->revise(key);
-            } else {
-                r.review.emplace(key);
-            }
+            prepare_record(r, old.get(), id, change.allow_loss);
             check(r, change.overlaps, stop);
             topology |= old ? old->links != r.links : !r.links.empty();
             next = std::make_shared<const Record>(std::move(r));
@@ -261,22 +295,7 @@ Edit Document::preview(Batch batch, const std::stop_token &stop) const {
         require(edit.answers_.empty() || edit.answers_.back().id != a.proposal,
                 "Repeated proposal");
         auto p = proposals_.at(a.proposal);
-        if (a.current.schema != schema_->version()) {
-            throw Conflict("Stale proposal schema");
-        }
-        if (a.current.target) {
-            auto r = find(a.current.target->id);
-            if (!r || r->object.key != *a.current.target) {
-                throw Conflict("Stale proposal target");
-            }
-        }
-        const Object *result = nullptr;
-        if (a.result) {
-            auto it = std::ranges::lower_bound(edit.changes_, *a.result, {}, &Difference::id);
-            require(it != edit.changes_.end() && it->id == *a.result && it->after,
-                    "Missing acceptance change");
-            result = &it->after->object;
-        }
+        const auto *result = answer_result(*this, schema_->version(), a, edit.changes_);
         auto next = p->decide(a.current, std::move(a.decision), result);
         edit.answers_.push_back({a.proposal, p, std::make_shared<const Proposal>(std::move(next))});
     }

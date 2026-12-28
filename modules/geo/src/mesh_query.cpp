@@ -26,6 +26,56 @@ double entry(Point3 o, Vec3 d, Point3 lo, Point3 hi) {
                : inf;
 }
 
+// Ray and nearest-point queries share the barycentric interior test. Only a
+// nearest-point query falls back to the edges when the projection is outside.
+template <bool cast>
+void test_face(const Mesh &mesh, std::size_t face, Point3 o, Vec3 d,
+               std::optional<SurfaceHit> &best) {
+    const auto vertices = mesh.vertices();
+    auto [a, b, c] = mesh.faces()[face];
+    const std::array p{vertices[a], vertices[b], vertices[c]};
+    const auto ab = p[1] - p[0], ac = p[2] - p[0];
+    const auto [n, area] = mesh.measure(face);
+    auto add = [&](Point3 q, std::array<double, 3> weights) {
+        const auto dist = distance(q, o);
+        if (!best || dist < best->distance || (dist == best->distance && face < best->face)) {
+            best = SurfaceHit{face, q, dist, weights};
+        }
+    };
+    Point3 q;
+    if constexpr (cast) {
+        const auto denom = dot(d, n);
+        if (denom == 0) {
+            return;
+        }
+        const auto t = dot(p[0] - o, n) / denom;
+        if (t < 0) {
+            return;
+        }
+        q = o + d * t;
+    } else {
+        q = o + n * dot(p[0] - o, n);
+    }
+    const auto aq = q - p[0];
+    const auto u = dot(cross(aq, ac), n) / (2 * area), v = dot(cross(ab, aq), n) / (2 * area);
+    if (u >= 0 && v >= 0 && u + v <= 1) {
+        add(q, {1 - (u + v), u, v});
+        return;
+    }
+    if constexpr (!cast) {
+        // An exterior projection has its nearest point on a closed edge.
+        for (unsigned j = 0; j < 3; ++j) {
+            auto k = (j + 1) % 3;
+            auto edge = p[k] - p[j];
+            auto t = std::clamp(dot(o - p[j], edge) / dot(edge, edge), 0., 1.);
+            std::array<double, 3> w{};
+            w[j] = 1 - t;
+            w[k] = t;
+            add(p[j] + edge * t, w);
+        }
+    }
+}
+
 } // namespace
 
 template <bool cast> std::optional<SurfaceHit> Mesh::query(Point3 o, Vec3 d) const {
@@ -42,6 +92,9 @@ template <bool cast> std::optional<SurfaceHit> Mesh::query(Point3 o, Vec3 d) con
         return distance(o, Point3{std::clamp(o.x, lo.x, hi.x), std::clamp(o.y, lo.y, hi.y),
                                   std::clamp(o.z, lo.z, hi.z)});
     };
+
+    // Visit the nearer child first to tighten the bound. Equal distances
+    // remain eligible because ties are broken by the original face index.
     auto visit = [&](auto &&self, std::size_t id, double lower) -> void {
         if (lower == inf || (best && lower > best->distance)) {
             return;
@@ -60,50 +113,7 @@ template <bool cast> std::optional<SurfaceHit> Mesh::query(Point3 o, Vec3 d) con
         }
         for (auto i = node.begin; i < node.end; ++i) {
             const auto face = order_[i];
-            auto [a, b, c] = faces_[face];
-            const std::array p{vertices_[a], vertices_[b], vertices_[c]};
-            const auto ab = p[1] - p[0], ac = p[2] - p[0];
-            const auto [n, area] = measure(face);
-            auto add = [&](Point3 q, std::array<double, 3> weights) {
-                const auto dist = distance(q, o);
-                if (!best || dist < best->distance ||
-                    (dist == best->distance && face < best->face)) {
-                    best = SurfaceHit{face, q, dist, weights};
-                }
-            };
-            Point3 q;
-            if constexpr (cast) {
-                const auto denom = dot(d, n);
-                if (denom == 0) {
-                    continue;
-                }
-                const auto t = dot(p[0] - o, n) / denom;
-                if (t < 0) {
-                    continue;
-                }
-                q = o + d * t;
-            } else {
-                q = o + n * dot(p[0] - o, n);
-            }
-            const auto aq = q - p[0];
-            const auto u = dot(cross(aq, ac), n) / (2 * area),
-                       v = dot(cross(ab, aq), n) / (2 * area);
-            if (u >= 0 && v >= 0 && u + v <= 1) {
-                add(q, {1 - (u + v), u, v});
-                continue;
-            }
-            if constexpr (!cast) {
-                // An exterior projection has its nearest point on a closed edge.
-                for (unsigned j = 0; j < 3; ++j) {
-                    auto k = (j + 1) % 3;
-                    auto edge = p[k] - p[j];
-                    auto t = std::clamp(dot(o - p[j], edge) / dot(edge, edge), 0., 1.);
-                    std::array<double, 3> w{};
-                    w[j] = 1 - t;
-                    w[k] = t;
-                    add(p[j] + edge * t, w);
-                }
-            }
+            test_face<cast>(*this, face, o, d, best);
         }
     };
     visit(visit, 0, bound(0));
