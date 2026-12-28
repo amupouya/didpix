@@ -58,3 +58,11 @@ didpix_library(ann.coverage
     SOURCES src/coverage.cpp
     TESTS tests/coverage.cpp
 )
+
+didpix_declare(ann.policy ann.schema)
+didpix_library(ann.policy
+    PUBLIC ann.schema
+    HEADERS include/didpix/ann/policy.hpp
+    SOURCES src/policy.cpp
+    TESTS tests/policy.cpp
+)
