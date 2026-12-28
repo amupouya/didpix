@@ -65,3 +65,12 @@ didpix_library(img.edge
     SOURCES src/edge.cpp
     TESTS tests/edge.cpp
 )
+
+didpix_declare(img.morph img.view)
+didpix_library(img.morph
+    PUBLIC img.view
+    BACKEND opencv.cmake
+    HEADERS include/didpix/img/morph.hpp
+    SOURCES src/morph.cpp
+    TESTS tests/morph.cpp
+)
