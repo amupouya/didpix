@@ -99,5 +99,28 @@ TEST(Revision, TileGestureUndoAndRedoRoundTrip) {
     EXPECT_TRUE(h.document().mask(7).occupied({128, 0}));
     EXPECT_FALSE(h.document().mask(7).occupied({129, 0}));
 }
+TEST(Revision, HumanAcceptanceReviewCorrectionAndUndo) {
+    Context c{42, 3, 7, 1, 6, 7, 8, 9};
+    Proposal p({8, 9, c, .75, "new"});
+    Revisions h(Document(schema(), 7, limits, {}, {p}), 1 << 20);
+    const auto &doc = h.document();
+    Batch batch{7, "accept", {{7, {}, row(0)}}, {{8, c, {Disposition::accepted, 2, 3, "ok"}, 7}}};
+    h.apply(std::make_shared<const Edit>(doc.preview(batch)));
+    ReviewEvent e{{7, 0}, 1, 2, Role::annotator, 4, Verdict::submit, "ready", ""};
+    h.apply(std::make_shared<const Edit>(doc.review(8, {e})));
+    e.role = Role::reviewer;
+    e.author = 3;
+    e.verdict = Verdict::approve;
+    EXPECT_THROW((void)doc.review(9, {e, e}), std::invalid_argument);
+    h.apply(std::make_shared<const Edit>(doc.review(9, {e})));
+    EXPECT_TRUE(doc.find(7)->review->approved({7, 0}));
+    h.apply(draft(h, 2));
+    EXPECT_EQ(doc.find(7)->review->stage(), Stage::draft);
+    EXPECT_THROW((void)doc.review(11, {e}), Conflict);
+    h.undo(11);
+    EXPECT_TRUE(doc.find(7)->review->approved({7, 0}));
+    EXPECT_EQ(doc.proposal(8).history().front().result, doc.find(7)->object.key);
+    EXPECT_EQ(doc.head(), 12u);
+}
 } // namespace
 } // namespace didpix::ann

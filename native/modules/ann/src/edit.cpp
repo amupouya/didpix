@@ -242,6 +242,39 @@ Edit Document::preview(Batch batch, const std::stop_token &stop) const {
     return edit;
 }
 
+Edit Document::review(std::uint64_t head, std::vector<ReviewEvent> events,
+                      const std::stop_token &stop) const {
+    checkpoint(stop);
+    if (head != head_)
+        throw Conflict("Stale review head");
+    if (events.size() > limits_.records)
+        throw std::length_error("Review batch limit exceeded");
+    require(!events.empty(), "Empty review batch");
+    std::ranges::sort(events, {}, &ReviewEvent::target);
+    Edit edit;
+    edit.owner_ = owner_;
+    edit.head_ = head;
+    edit.reason_ = "review";
+    edit.changes_.reserve(events.size());
+    for (auto &e : events) {
+        checkpoint(stop);
+        const auto id = e.target.id;
+        require(edit.changes_.empty() || edit.changes_.back().id != id, "Repeated review target");
+        auto it = records_.find(id);
+        if (it == records_.end() || !it->second || it->second->object.key != e.target)
+            throw Conflict("Stale review target");
+        require(!it->second->locked, "Locked review target");
+        auto r = std::make_shared<Record>(*it->second);
+        if (!r->review)
+            r->review.emplace(e.target);
+        r->review->record(std::move(e));
+        edit.changes_.push_back({id, it->second, std::move(r), {}});
+    }
+    edit.charge(limits_.bytes);
+    checkpoint(stop);
+    return edit;
+}
+
 Edit Document::paint(Batch batch, ObjectId id, const mask::Runs &ink, mask::Ink action,
                      mask::TileBudget budget, const std::stop_token &stop) const {
     auto edit = preview(std::move(batch), stop);

@@ -134,6 +134,10 @@ class Document {
     [[nodiscard]] const mask::Tiles &mask(ObjectId id) const &;
     const mask::Tiles &mask(ObjectId) const && = delete;
     [[nodiscard]] Edit preview(Batch batch, const std::stop_token &stop = {}) const;
+    /// Record one decision per selected object without revising geometry
+    /// or resetting approval. The document head still advances on publication.
+    [[nodiscard]] Edit review(std::uint64_t head, std::vector<ReviewEvent> events,
+                              const std::stop_token &stop = {}) const;
     /// One stroke targets one tiled layer. Supply the corresponding
     /// replacement revision in the batch, together with any related edits.
     [[nodiscard]] Edit paint(Batch batch, ObjectId id, const mask::Runs &ink, mask::Ink action,
