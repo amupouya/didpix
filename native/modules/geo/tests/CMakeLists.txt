@@ -44,3 +44,12 @@ didpix_add_tests(geo obb
     obb/relations.cpp
     obb/overlap.cpp
 )
+
+didpix_add_tests(geo masks
+    masks/validate.cpp
+    masks/codec.cpp
+    masks/measure.cpp
+    masks/components.cpp
+    masks/boolean.cpp
+    masks/overlap.cpp
+)

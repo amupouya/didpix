@@ -31,6 +31,12 @@ add_library(didpix_geo STATIC
     src/obb/fit.cpp
     src/obb/relations.cpp
     src/obb/overlap.cpp
+    src/masks/validate.cpp
+    src/masks/codec.cpp
+    src/masks/measure.cpp
+    src/masks/components.cpp
+    src/masks/boolean.cpp
+    src/masks/overlap.cpp
 )
 add_library(didpix::geo ALIAS didpix_geo)
 target_compile_features(didpix_geo PUBLIC cxx_std_20)
