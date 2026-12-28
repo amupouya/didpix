@@ -1,0 +1,11 @@
+# Exercise the real component helpers on a tiny out-of-tree consumer. A negative
+# case passes only for its intended diagnostic, never for a compiler failure.
+foreach(case valid cycle forbidden private transitive leak unavailable late reverse tools)
+    add_test(NAME architecture.${case}
+        COMMAND "${CMAKE_COMMAND}"
+            "-DCASE=${case}" "-DNATIVE=${PROJECT_SOURCE_DIR}"
+            "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/${case}"
+            "-DGENERATOR=${CMAKE_GENERATOR}" "-DCXX=${CMAKE_CXX_COMPILER}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/check.cmake")
+    set_tests_properties(architecture.${case} PROPERTIES LABELS architecture)
+endforeach()
