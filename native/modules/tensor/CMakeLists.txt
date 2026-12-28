@@ -1,3 +1,11 @@
 # Typed multidimensional arrays, layout, slices, cast, quantization and explicit copies or
 # device transfers. No color or model assumptions.
 didpix_declare(tensor buf)
+
+didpix_declare(tensor.layout buf)
+didpix_library(tensor.layout
+    PRIVATE buf
+    HEADERS include/didpix/tensor/layout.hpp
+    SOURCES src/layout.cpp
+    TESTS tests/layout.cpp
+)
