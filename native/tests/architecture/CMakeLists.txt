@@ -1,6 +1,7 @@
 # Exercise the real component helpers on a tiny out-of-tree consumer. A negative
 # case passes only for its intended diagnostic, never for a compiler failure.
-foreach(case valid cycle forbidden private transitive leak unavailable late reverse tools backend backend_link mask_reverse mask_geo)
+foreach(case valid cycle forbidden private transitive leak unavailable late reverse tools
+             backend backend_link mask_reverse mask_geo sibling sibling_api)
     add_test(NAME architecture.${case}
         COMMAND "${CMAKE_COMMAND}"
             "-DCASE=${case}" "-DNATIVE=${PROJECT_SOURCE_DIR}"
