@@ -49,3 +49,11 @@ didpix_library(data.split
     SOURCES src/split.cpp
     TESTS tests/split.cpp
 )
+
+didpix_declare(data.stats data.sample data.snapshot data.select)
+didpix_library(data.stats
+    PUBLIC data.sample data.snapshot data.select
+    HEADERS include/didpix/data/stats.hpp
+    SOURCES src/stats.cpp
+    TESTS tests/stats.cpp
+)
