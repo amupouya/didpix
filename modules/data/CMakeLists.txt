@@ -41,3 +41,11 @@ didpix_library(data.lineage
     SOURCES src/lineage.cpp
     TESTS tests/lineage.cpp
 )
+
+didpix_declare(data.split data.sample data.group data.lineage)
+didpix_library(data.split
+    PUBLIC data.sample data.group data.lineage
+    HEADERS include/didpix/data/split.hpp
+    SOURCES src/split.cpp
+    TESTS tests/split.cpp
+)
