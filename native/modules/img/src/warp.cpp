@@ -38,6 +38,12 @@ cv::Scalar value(Fill v) {
             throw std::invalid_argument("Nonfinite fill");
     return {v[0], v[1], v[2], v[3]};
 }
+void sampling_range(View a, Writable b) {
+    // OpenCV's exact nearest resize uses signed 16.16 increments. Projective
+    // sampling uses signed short coordinates. Reject before touching output.
+    if (a.cols() >= 32767 || a.rows() >= 32767 || b.cols() >= 32767 || b.rows() >= 32767)
+        throw std::length_error("Sampling exceeds coordinate range");
+}
 void scale_to(View a, Writable b, int interpolation) {
     auto dst = detail::mat(b);
     cv::resize(detail::mat(a), dst, dst.size(), 0, 0, interpolation);
@@ -45,12 +51,16 @@ void scale_to(View a, Writable b, int interpolation) {
 } // namespace
 geo::Map2 resize(View a, Writable b, Sample s) {
     check(a, b, Change::extent);
+    if (s == Sample::nearest)
+        sampling_range(a, b);
     auto m = geo::resize(size(a), size(b));
     scale_to(a, b, method(s, true));
     return m;
 }
 geo::Padding letterbox(View a, Writable b, Fill fill, Sample s) {
     check(a, b, Change::extent);
+    if (s == Sample::nearest)
+        sampling_range(a, b);
     auto p = geo::letterbox(size(a), size(b));
     const int interpolation = method(s, true);
     auto dst = detail::mat(b);
@@ -105,8 +115,7 @@ geo::Map2 orient(View a, Writable b, int o) {
 }
 void warp(View a, Writable b, const geo::Map2 &map, Sample s, Border border, Fill fill) {
     check(a, b, Change::extent);
-    if (a.cols() >= 32767 || a.rows() >= 32767 || b.cols() >= 32767 || b.rows() >= 32767)
-        throw std::length_error("Projective sampling exceeds coordinate range");
+    sampling_range(a, b);
     // OpenCV addresses centers at integers. Invert once using geo's scaled arithmetic.
     auto inverse = geo::then(geo::then(geo::translate({.5, .5}), geo::inverse(map)),
                              geo::translate({-.5, -.5}));

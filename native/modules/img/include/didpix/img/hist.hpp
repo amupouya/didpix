@@ -6,7 +6,7 @@ namespace didpix::img {
 using Histogram = std::array<std::uint64_t, 256>;
 /// Exact counts for one stored u8 channel, even above 2^24 samples.
 [[nodiscard]] Histogram histogram(View source, int channel = 0);
-enum class Threshold { fixed, otsu, triangle };
+enum class Threshold : std::uint8_t { fixed, otsu, triangle };
 /// Gray u8, strictly greater than the returned cutoff maps to 255 unless inverted.
 double threshold(View source, Writable dest, Threshold method, double cutoff = 0,
                  bool invert = false);

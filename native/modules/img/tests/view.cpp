@@ -12,21 +12,21 @@ TEST(View, PaddedCropBorrowsExactBytes) {
     crop.row(1).back() = std::byte{23};
     EXPECT_EQ(data[30], std::byte{23});
     EXPECT_EQ(data[31], std::byte{});
-    EXPECT_THROW(crop.roi(0, 0, 3, 1), std::out_of_range);
-    EXPECT_THROW(crop.row(-1), std::out_of_range);
+    EXPECT_THROW((void)crop.roi(0, 0, 3, 1), std::out_of_range);
+    EXPECT_THROW((void)crop.row(-1), std::out_of_range);
     EXPECT_THROW(check(image.read(), image), std::invalid_argument);
 }
 TEST(View, RejectsInvalidStorageAndFormats) {
     std::array<std::byte, 64> data{};
-    auto make = [&](tensor::Layout l, Format f = Format::gray, DType t = DType::u8) {
-        return View({data, t, l}, f);
+    auto make = [&](const tensor::Layout &layout, Format f = Format::gray, DType t = DType::u8) {
+        return View({data, t, layout}, f);
     };
     EXPECT_THROW(make(tensor::Layout({2, 3}), Format::rgb), std::invalid_argument);
     EXPECT_THROW(make(tensor::Layout({2, 3, 3}, {9, 1, 3}), Format::rgb), std::invalid_argument);
     EXPECT_THROW(make(tensor::Layout({2, 3}, {-3, 1}, 3)), std::invalid_argument);
     EXPECT_THROW(make(tensor::Layout({2, 0})), std::invalid_argument);
     EXPECT_THROW(make(tensor::Layout({2, 2}), Format::gray, DType::i32), std::invalid_argument);
-    EXPECT_THROW(channels(static_cast<Format>(77)), std::invalid_argument);
+    EXPECT_THROW((void)channels(static_cast<Format>(77)), std::invalid_argument);
     alignas(float) std::byte unaligned[17]{};
     EXPECT_THROW(
         View({std::span(unaligned).subspan(1), DType::f32, tensor::Layout({2, 2})}, Format::gray),

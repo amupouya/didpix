@@ -4,10 +4,11 @@
 #include <array>
 namespace didpix::img {
 
-enum class Sample { nearest, linear, cubic, area, lanczos };
-enum class Border { constant, replicate, reflect };
+enum class Sample : std::uint8_t { nearest, linear, cubic, area, lanczos };
+enum class Border : std::uint8_t { constant, replicate, reflect };
 using Fill = std::array<double, 4>;
 /// Returned maps use continuous pixel edges for accompanying geometry.
+/// Exact nearest resize and letterbox require all sides below 32767.
 /// For a zero-copy crop use View::roi and geo::crop.
 geo::Map2 resize(View source, Writable dest, Sample sample = Sample::linear);
 geo::Padding letterbox(View source, Writable dest, Fill fill = {}, Sample sample = Sample::linear);

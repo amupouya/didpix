@@ -14,7 +14,7 @@ TEST(Quality, ExactExposureAndPSNR) {
     EXPECT_DOUBLE_EQ(e.stddev, std::sqrt((127.5 * 127.5 + 122.5 * 122.5) / 2));
     EXPECT_EQ(psnr(a.roi(0, 0, 1, 1), b.roi(0, 0, 1, 1)), 0);
     EXPECT_TRUE(std::isinf(psnr(a, a)));
-    EXPECT_THROW(exposure(a, 200, 100), std::invalid_argument);
+    EXPECT_THROW((void)exposure(a, 200, 100), std::invalid_argument);
 }
 TEST(Quality, ImpulseAcrossBothTileSeams) {
     tensor::Tensor input(DType::u8, {260, 516}, 260 * 516);
@@ -25,6 +25,6 @@ TEST(Quality, ImpulseAcrossBothTileSeams) {
     EXPECT_NEAR(sharpness(a), 2000. / (260 * 516), 1e-12);
     std::stop_source stop;
     stop.request_stop();
-    EXPECT_THROW(sharpness(a, stop.get_token()), std::runtime_error);
+    EXPECT_THROW((void)sharpness(a, stop.get_token()), std::runtime_error);
 }
 } // namespace didpix::img

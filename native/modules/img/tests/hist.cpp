@@ -17,7 +17,7 @@ TEST_F(Hist, CountsAndStrictBoundary) {
     EXPECT_EQ(std::ranges::count(b.bytes(), std::byte{255}), 5);
     threshold(a, b, Threshold::fixed, 200, true);
     EXPECT_EQ(std::ranges::count(b.bytes(), std::byte{255}), 9);
-    EXPECT_THROW(histogram(a, 1), std::invalid_argument);
+    EXPECT_THROW((void)histogram(a, 1), std::invalid_argument);
 }
 TEST_F(Hist, KnownCdfAndLocalMean) {
     equalize(a, b);

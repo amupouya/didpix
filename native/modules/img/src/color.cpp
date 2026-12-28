@@ -1,5 +1,6 @@
 #include <didpix/img/color.hpp>
 #include "cv.hpp"
+#include <algorithm>
 namespace didpix::img {
 namespace {
 using enum Format;
@@ -58,8 +59,19 @@ void color(View a, Writable b) {
         return;
     }
     // Only pairs of derived spaces require an RGB working buffer.
-    cv::Mat mid;
-    cv::cvtColor(src, mid, direct(a.format(), rgb));
-    cv::cvtColor(mid, dst, direct(rgb, b.format()), dst.channels());
+    const int first = direct(a.format(), rgb), second = direct(rgb, b.format());
+    cv::Mat scratch(std::min(src.rows, 256), std::min(src.cols, 512), CV_MAKETYPE(src.depth(), 3));
+    for (int y = 0; y < src.rows;) {
+        const int h = std::min(scratch.rows, src.rows - y);
+        for (int x = 0; x < src.cols;) {
+            const int w = std::min(scratch.cols, src.cols - x);
+            const cv::Rect tile(x, y, w, h);
+            auto mid = scratch(cv::Rect(0, 0, w, h));
+            cv::cvtColor(src(tile), mid, first);
+            cv::cvtColor(mid, dst(tile), second, dst.channels());
+            x += w;
+        }
+        y += h;
+    }
 }
 } // namespace didpix::img

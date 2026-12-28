@@ -50,4 +50,13 @@ TEST_F(Warp, AverageAndCrop) {
     EXPECT_EQ(b.row(0)[0], std::byte{3});
     EXPECT_THROW(resize(a, b, static_cast<Sample>(55)), std::invalid_argument);
 }
+TEST_F(Warp, RejectsOversizedFixedPointSamplingBeforeWrites) {
+    tensor::Tensor wide(DType::u8, {1, 32768}, 32768);
+    View source(wide.read(), Format::gray);
+    b.row(0)[0] = std::byte{19};
+    EXPECT_THROW(resize(source, b, Sample::nearest), std::length_error);
+    EXPECT_THROW(letterbox(source, b, {57}, Sample::nearest), std::length_error);
+    EXPECT_THROW(warp(source, b, {}), std::length_error);
+    EXPECT_EQ(b.row(0)[0], std::byte{19});
+}
 } // namespace didpix::img

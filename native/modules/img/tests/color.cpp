@@ -36,4 +36,27 @@ TEST(Color, RejectsUnsupportedDepth) {
     tensor::Tensor a(DType::u16, {1, 1, 3}, 6), b(DType::u16, {1, 1, 3}, 6);
     EXPECT_THROW(color({a.read(), Format::rgb}, {b.write(), Format::lab}), std::invalid_argument);
 }
+TEST(Color, DerivedSpaceAcrossPartialTiles) {
+    tensor::Tensor a(DType::u8, {257, 513}, 257 * 513), b(DType::u8, {257, 513, 3}, 257 * 513 * 3);
+    a.write().flat().back() = std::byte{155};
+    color({a.read(), Format::gray}, {b.write(), Format::hsv});
+    auto data = b.read().flat();
+    EXPECT_EQ(data.back(), std::byte{155});
+    EXPECT_EQ(data[data.size() - 2], std::byte{0});
+    EXPECT_EQ(data[data.size() - 4], std::byte{0});
+}
+TEST(Color, HighDepthAndFloatAlpha) {
+    std::uint16_t pixels[]{65535, 0, 0};
+    std::uint16_t gray[1]{};
+    color({{std::as_bytes(std::span(pixels)), DType::u16, tensor::Layout({1, 1, 3})}, Format::rgb},
+          {{std::as_writable_bytes(std::span(gray)), DType::u16, tensor::Layout({1, 1})},
+           Format::gray});
+    EXPECT_NEAR(gray[0], .299 * 65535, 2);
+    float mono[]{.25f}, result[4]{};
+    color({{std::as_bytes(std::span(mono)), DType::f32, tensor::Layout({1, 1})}, Format::gray},
+          {{std::as_writable_bytes(std::span(result)), DType::f32, tensor::Layout({1, 1, 4})},
+           Format::rgba});
+    EXPECT_FLOAT_EQ(result[0], .25f);
+    EXPECT_FLOAT_EQ(result[3], 1.f);
+}
 } // namespace didpix::img

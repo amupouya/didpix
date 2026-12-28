@@ -3,7 +3,7 @@
 #include <array>
 #include <didpix/tensor/view.hpp>
 namespace didpix::img {
-enum class Axes { hwc, chw };
+enum class Axes : std::uint8_t { hwc, chw };
 /// Select input channels and apply sample * scale + bias in output order.
 /// Channel repetition and alpha removal are explicit. Scales use raw units.
 struct Channel {

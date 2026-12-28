@@ -6,7 +6,7 @@ TEST(Tone, TransferAndAlpha) {
     EXPECT_EQ(inverse[20], 235);
     EXPECT_EQ(curve(1, 0, 2)[128], 64);
     EXPECT_EQ(curve(2)[180], 255);
-    EXPECT_THROW(curve(1, 0, 0), std::invalid_argument);
+    EXPECT_THROW((void)curve(1, 0, 0), std::invalid_argument);
     tensor::Tensor a(DType::u8, {1, 1, 4}, 4), b(DType::u8, {1, 1, 4}, 4);
     a.write().flat()[3] = std::byte{23};
     tone({a.read(), Format::rgba}, {b.write(), Format::rgba},

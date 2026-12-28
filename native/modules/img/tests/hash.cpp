@@ -30,6 +30,6 @@ TEST(Hash, ConstantAndHorizontalFrequency) {
 }
 TEST(Hash, ExplicitGrayOnly) {
     tensor::Tensor rgb(DType::u8, {2, 2, 3}, 12);
-    EXPECT_THROW(phash({rgb.read(), Format::rgb}), std::invalid_argument);
+    EXPECT_THROW((void)phash({rgb.read(), Format::rgb}), std::invalid_argument);
 }
 } // namespace didpix::img

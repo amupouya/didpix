@@ -12,7 +12,8 @@ enum class Format : std::uint8_t { gray, rgb, bgr, rgba, bgra, hsv, lab, ycrcb }
 /// Non-owning HW (gray) or interleaved HWC image. The caller retains the
 /// backing store. Use tensor slices to select a frame, plane or batch item.
 /// Supports aligned u8, u16 and f32 with positive, possibly padded rows.
-/// Floating RGB and gray samples use [0,1] for color and tone operations.
+/// Floating RGB and gray use [0,1] for color conversion. OpenCV kernels
+/// accept at most INT_MAX channel samples per invocation. Use an ROI for tiles.
 template <class Byte> class BasicView {
   public:
     BasicView(const tensor::BasicView<Byte> &data, Format format);
@@ -43,6 +44,6 @@ using Writable = BasicView<std::byte>;
 
 /// Validate disjoint envelopes and the dimensions permitted to change.
 /// All image operations are out of place unless explicitly documented.
-enum class Change { none, extent, format, type };
+enum class Change : std::uint8_t { none, extent, format, type };
 void check(View source, Writable dest, Change change = Change::none);
 } // namespace didpix::img
