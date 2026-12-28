@@ -83,3 +83,13 @@ didpix_library(img.hist
     SOURCES src/hist.cpp
     TESTS tests/hist.cpp
 )
+
+didpix_declare(img.blend img.view mask.dense mask.runs buf)
+didpix_library(img.blend
+    PUBLIC img.view mask.dense mask.runs
+    PRIVATE buf
+    BACKEND opencv.cmake
+    HEADERS include/didpix/img/blend.hpp
+    SOURCES src/blend.cpp
+    TESTS tests/blend.cpp
+)
