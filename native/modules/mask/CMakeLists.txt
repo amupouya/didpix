@@ -26,3 +26,14 @@ didpix_library(mask.runs
     TESTS
         tests/runs.cpp
 )
+
+didpix_declare(mask.tiles mask.dense mask.runs)
+didpix_library(mask.tiles
+    PUBLIC mask.dense mask.runs
+    HEADERS
+        include/didpix/mask/tiles.hpp
+    SOURCES
+        src/tiles.cpp
+    TESTS
+        tests/tiles.cpp
+)
