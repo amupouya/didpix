@@ -74,3 +74,12 @@ didpix_library(img.morph
     SOURCES src/morph.cpp
     TESTS tests/morph.cpp
 )
+
+didpix_declare(img.hist img.view)
+didpix_library(img.hist
+    PUBLIC img.view
+    BACKEND opencv.cmake
+    HEADERS include/didpix/img/hist.hpp
+    SOURCES src/hist.cpp
+    TESTS tests/hist.cpp
+)
