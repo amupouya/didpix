@@ -7,14 +7,26 @@ function(didpix_declare name)
     if(name IN_LIST known)
         message(FATAL_ERROR "Duplicate component: ${name}")
     endif()
+    # Keep dataset consumers independent of application and storage targets.
+    if(name MATCHES "^data($|[.])")
+        set(edges_data ann scene)
+        set(edges_data.sample ann.object ann.schema ann.coverage scene.sensor scene.clock)
+        set(edges_data.snapshot data.sample)
+        set(edges_data.select data.sample data.snapshot)
+        set(edges_data.group data.sample)
+        set(edges_data.lineage data.sample)
+        set(edges_data.split data.sample data.group data.lineage)
+        set(edges_data.stats data.sample data.snapshot data.select)
+        set(edges_data.diff data.sample data.snapshot)
+        set(edges_data.change data.sample data.snapshot data.group data.lineage data.split data.diff)
+        set(allowed_data_edges ${edges_${name}})
+    endif()
     foreach(dep IN LISTS ARGN)
         if(NOT dep IN_LIST known)
             message(FATAL_ERROR "Unknown or cyclic dependency: ${name} -> ${dep}")
         endif()
         if(dep MATCHES "^apps[.]" OR
-           (name STREQUAL "data" AND NOT dep MATCHES "^(ann|scene)$") OR
-           (name STREQUAL "data.sample" AND NOT dep MATCHES "^(ann[.](object|schema|coverage)|scene[.](sensor|clock))$") OR
-           (name MATCHES "^data[.]" AND NOT name STREQUAL "data.sample" AND NOT dep MATCHES "^data[.]") OR
+           (name MATCHES "^data($|[.])" AND NOT dep IN_LIST allowed_data_edges) OR
            name STREQUAL "ann.attr" OR
            (name MATCHES "^ann($|[.])" AND NOT dep MATCHES "^(geo($|[.])|mask($|[.])|scene($|[.])|ann[.])") OR
            (name MATCHES "^scene($|[.])" AND NOT dep MATCHES "^(buf$|tensor($|[.])|geo($|[.])|mask($|[.])|scene[.])") OR
