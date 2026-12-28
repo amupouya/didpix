@@ -33,3 +33,11 @@ didpix_library(data.group
     SOURCES src/group.cpp
     TESTS tests/group.cpp
 )
+
+didpix_declare(data.lineage data.sample)
+didpix_library(data.lineage
+    PUBLIC data.sample
+    HEADERS include/didpix/data/lineage.hpp
+    SOURCES src/lineage.cpp
+    TESTS tests/lineage.cpp
+)
