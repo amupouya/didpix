@@ -33,3 +33,11 @@ didpix_library(ann.shape
     SOURCES src/shape.cpp src/shape_index.cpp
     TESTS tests/shape.cpp
 )
+
+didpix_declare(ann.visibility ann.object scene.sensor scene.calib)
+didpix_library(ann.visibility
+    PUBLIC ann.object scene.sensor scene.calib
+    HEADERS include/didpix/ann/visibility.hpp
+    SOURCES src/visibility.cpp
+    TESTS tests/visibility.cpp
+)
