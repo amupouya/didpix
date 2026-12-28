@@ -25,3 +25,11 @@ didpix_library(data.select
     SOURCES src/select.cpp
     TESTS tests/select.cpp
 )
+
+didpix_declare(data.group data.sample)
+didpix_library(data.group
+    PUBLIC data.sample
+    HEADERS include/didpix/data/group.hpp
+    SOURCES src/group.cpp
+    TESTS tests/group.cpp
+)
