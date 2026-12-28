@@ -43,6 +43,35 @@ Selection Selection::combine(const Selection &b, SetOp op, Limits l) const {
     require(version_ == b.version_ && level_ == b.level_ && op <= SetOp::subtract);
     auto bytes = storage(items_.size(), sizeof(Subject) * 3, l);
     l.charge(bytes, b.items_.size(), sizeof(Subject) * 3);
+    if (std::ranges::is_sorted(items_) && std::ranges::is_sorted(b.items_)) {
+        // Keep left order even for a union whose right-only keys precede the left keys.
+        Selection out(version_, level_, {}, l);
+        auto append = [&](Subject key) {
+            l.emit(out.items_.size() + 1);
+            out.items_.push_back(key);
+        };
+        auto right = b.items_.begin();
+        if (op == SetOp::unite) {
+            for (auto &x : items_)
+                append(x);
+            auto left = items_.begin();
+            for (auto &y : b.items_) {
+                l.check();
+                while (left != items_.end() && *left < y)
+                    ++left;
+                if (left == items_.end() || *left != y)
+                    append(y);
+            }
+        } else
+            for (auto &x : items_) {
+                l.check();
+                while (right != b.items_.end() && *right < x)
+                    ++right;
+                if ((right != b.items_.end() && *right == x) == (op == SetOp::intersect))
+                    append(x);
+            }
+        return out;
+    }
     if (op == SetOp::unite) {
         auto joined = items_;
         joined.insert(joined.end(), b.items_.begin(), b.items_.end());
@@ -151,6 +180,77 @@ std::vector<Resolved> Selection::resolve(const Snapshot &s, Limits l) const {
         out.push_back({x, x == now ? Resolution::unchanged : Resolution::changed, now});
     }
     return out;
+}
+struct Postings::Index {
+    Version version;
+    Level level;
+    std::size_t type, missing = 0;
+    bool complete;
+    std::vector<char> text;
+    std::vector<Cell> entries;
+};
+Postings::Postings(const Column &column, Level level, Limits l) {
+    column.validate(column.snapshot, l);
+    auto idx = std::make_shared<Index>();
+    idx->version = column.snapshot;
+    idx->level = level;
+    idx->type = column.type;
+    idx->complete = column.complete;
+    std::size_t used = 0, text = 0;
+    for (auto &cell : column.cells) {
+        require(cell.subject.object.has_value() == (level == Level::object) &&
+                cell.subject.role.has_value() == (level == Level::observation));
+        if (!cell.value.index()) {
+            ++idx->missing;
+            continue;
+        }
+        if (auto v = std::get_if<std::string_view>(&cell.value))
+            l.charge(text, v->size(), 1);
+    }
+    l.charge(used, text, 1);
+    l.charge(used, column.cells.size() - idx->missing, sizeof(Cell));
+    idx->text.reserve(text);
+    idx->entries.reserve(column.cells.size() - idx->missing);
+    for (auto cell : column.cells) {
+        l.check();
+        if (!cell.value.index())
+            continue;
+        if (auto v = std::get_if<std::string_view>(&cell.value)) {
+            auto start = idx->text.size();
+            if (!v->empty()) {
+                idx->text.insert(idx->text.end(), v->begin(), v->end());
+                *v = std::string_view(idx->text.data() + start, v->size());
+            } else
+                *v = {};
+        }
+        idx->entries.push_back(cell);
+    }
+    std::ranges::sort(idx->entries, {}, [](auto &c) { return std::pair(c.value, c.subject); });
+    l.check();
+    index_ = std::move(idx);
+}
+bool Postings::complete() const { return index_->complete; }
+std::size_t Postings::missing() const { return index_->missing; }
+Selection Postings::equal(Value x, Limits l) const { return query(x, {}, l); }
+Selection Postings::range(Value x, Value y, Limits l) const { return query(x, y, l); }
+Selection Postings::query(Value x, std::optional<Value> y, Limits l) const {
+    require(x.index() == index_->type && (!y || (y->index() == x.index() && x < *y)));
+    if (auto v = std::get_if<double>(&x))
+        require(std::isfinite(*v) && (!y || std::isfinite(std::get<double>(*y))));
+    auto &rows = index_->entries;
+    auto first = std::ranges::lower_bound(rows, x, {}, &Cell::value);
+    auto last = y ? std::ranges::lower_bound(rows, *y, {}, &Cell::value)
+                  : std::ranges::upper_bound(rows, x, {}, &Cell::value);
+    auto n = static_cast<std::size_t>(last - first);
+    storage(n, sizeof(Subject) * 4, l);
+    l.emit(n);
+    std::vector<Subject> items;
+    items.reserve(n);
+    for (; first != last; ++first) {
+        l.check();
+        items.push_back(first->subject);
+    }
+    return Selection(index_->version, index_->level, items, l);
 }
 namespace {
 enum class Truth { no, unknown, yes };

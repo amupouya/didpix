@@ -61,3 +61,26 @@ TEST(Select, StableRankAndObjectFocus) {
     EXPECT_EQ(flat.items().size(), 2u);
 }
 } // namespace didpix::data
+namespace didpix::data {
+TEST(Select, IndexedTextOwnsStringsAndCombinesSortedKeysInLeftOrder) {
+    Subject rows[]{{{{1, 1}, 1}}, {{{1, 2}, 1}}, {{{1, 3}, 1}}, {{{1, 4}, 1}}};
+    std::string label = "test";
+    Cell cells[]{{rows[0], std::string_view(label)},
+                 {rows[1], {}},
+                 {rows[2], std::string_view("train")},
+                 {rows[3], std::string_view("train")}};
+    Postings index({{1, 9}, 0, {1, 2}, 5, cells, true}, Level::sample);
+    label[0] = 'X';
+    auto a = index.equal(std::string_view("train"));
+    auto b = index.range(std::string_view("a"), std::string_view("z"));
+    EXPECT_EQ(index.missing(), 1u);
+    EXPECT_TRUE(index.complete());
+    ASSERT_EQ(a.items().size(), 2u);
+    ASSERT_EQ(b.items().size(), 3u);
+    auto u = a.combine(b, SetOp::unite);
+    EXPECT_EQ(u.items().back(), rows[0]);
+    auto intersect = b.combine(a, SetOp::intersect);
+    EXPECT_EQ(intersect.items()[0], rows[2]);
+    EXPECT_THROW((void)index.equal(Id{1}), std::invalid_argument);
+}
+} // namespace didpix::data

@@ -30,6 +30,21 @@ class Selection {
     Level level_;
     std::vector<Subject> items_;
 };
+/// Immutable sorted postings for repeated equality and half-open range requests.
+/// Returned subjects follow value order with stable key tie breaking. Only known cells match.
+class Postings {
+  public:
+    Postings(const Column &, Level, Limits = {});
+    Selection equal(Value, Limits = {}) const;
+    Selection range(Value lower, Value upper, Limits = {}) const;
+    std::size_t missing() const;
+    bool complete() const;
+
+  private:
+    struct Index;
+    std::shared_ptr<const Index> index_;
+    Selection query(Value, std::optional<Value>, Limits) const;
+};
 enum class Field {
     id,
     locator,
