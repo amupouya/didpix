@@ -82,3 +82,12 @@ didpix_library(ann.review
     SOURCES src/review.cpp
     TESTS tests/review.cpp
 )
+
+didpix_declare(ann.edit ann.attr ann.schema ann.object ann.shape ann.visibility ann.track ann.coverage ann.policy ann.proposal ann.review mask.edit mask.tiles mask.components mask.ops)
+didpix_library(ann.edit
+    PUBLIC ann.attr ann.schema ann.object ann.shape ann.visibility ann.track ann.coverage ann.policy ann.proposal ann.review mask.edit mask.tiles mask.components
+    PRIVATE mask.ops
+    HEADERS include/didpix/ann/edit.hpp
+    SOURCES src/edit.cpp src/edit_size.cpp
+    TESTS tests/edit.cpp
+)
