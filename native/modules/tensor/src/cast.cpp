@@ -1,16 +1,37 @@
 #include <didpix/tensor/cast.hpp>
 #include <didpix/tensor/copy.hpp>
+#include <bit>
 #include <cmath>
 #include <limits>
 #include <utility>
 namespace didpix::tensor {
 namespace {
+// A direct int64 -> double conversion can turn a near tie into an exact
+// bfloat16 midpoint. Preserve discarded low bits in an odd significand
+// before the final nearest-even rounding.
+template <class T> double intermediate(T value) {
+    if constexpr (std::is_integral_v<T> && sizeof(T) == 8) {
+        const auto bits = static_cast<std::uint64_t>(value);
+        const bool negative = std::cmp_less(value, 0);
+        const auto magnitude = negative ? 0 - bits : bits;
+        const int shift =
+            static_cast<int>(std::bit_width(magnitude)) - std::numeric_limits<double>::digits;
+        if (shift > 0) {
+            auto top = magnitude >> shift;
+            if ((top << shift) != magnitude)
+                top |= 1;
+            const auto v = std::ldexp(static_cast<double>(top), shift);
+            return negative ? -v : v;
+        }
+    }
+    return static_cast<double>(value);
+}
 template <class T, class U> T convert(U value, Overflow policy) {
     using Limits = std::numeric_limits<T>;
     if constexpr (std::is_same_v<T, F16>)
         return half(static_cast<double>(value));
     else if constexpr (std::is_same_v<T, BF16>)
-        return bfloat(static_cast<double>(value));
+        return bfloat(intermediate(value));
     else if constexpr (std::is_same_v<T, Boolean>) {
         if constexpr (std::is_floating_point_v<U>)
             if (std::isnan(value))

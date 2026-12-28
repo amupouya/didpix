@@ -25,11 +25,26 @@ TEST(Cast, HalfPatternsAndRounding) {
     for (unsigned i = 0; i < 65536; ++i) {
         const auto bits = static_cast<std::uint16_t>(i);
         const auto f = decode(F16{bits}), b = decode(BF16{bits});
-        if (!std::isnan(f))
+        if (!std::isnan(f)) {
             ASSERT_EQ(half(f).bits, bits);
-        if (!std::isnan(b))
+        }
+        if (!std::isnan(b)) {
             ASSERT_EQ(bfloat(b).bits, bits);
+        }
     }
+}
+TEST(Cast, WideIntegersStraddleBfloatMidpoints) {
+    constexpr auto tie = (1ULL << 63) + (1ULL << 55);
+    std::uint64_t x[]{tie - 1, tie, tie + 1};
+    BF16 result[3]{};
+    run(x, result, DType::u64, DType::bf16);
+    EXPECT_EQ(result[0].bits, 0x5f00);
+    EXPECT_EQ(result[1].bits, 0x5f00);
+    EXPECT_EQ(result[2].bits, 0x5f01);
+    std::int64_t y[]{-((1LL << 62) + (1LL << 54) + 1)};
+    BF16 negative[1]{};
+    run(y, negative, DType::i64, DType::bf16);
+    EXPECT_EQ(negative[0].bits, 0xde81);
 }
 TEST(Cast, IntegerExtremesAvoidFloatingIntermediates) {
     std::uint64_t a[]{0, 0x7fffffffffffffffULL, 0x8000000000000000ULL, UINT64_MAX};
