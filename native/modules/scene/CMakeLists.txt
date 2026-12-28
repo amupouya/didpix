@@ -35,3 +35,12 @@ didpix_library(scene.calib
     SOURCES src/calib.cpp
     TESTS tests/calib.cpp
 )
+
+didpix_declare(scene.attr scene.sensor tensor.view buf tensor.cast)
+didpix_library(scene.attr
+    PUBLIC scene.sensor tensor.view
+    PRIVATE buf tensor.cast
+    HEADERS include/didpix/scene/attr.hpp
+    SOURCES src/attr.cpp
+    TESTS tests/attr.cpp
+)
