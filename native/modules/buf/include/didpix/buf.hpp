@@ -6,3 +6,4 @@
 /// For deferred work, retain the owner and form a view inside its lifetime.
 
 #include <didpix/buf/size.hpp>
+#include <didpix/buf/view.hpp>

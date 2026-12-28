@@ -4,8 +4,11 @@ didpix_library(buf
     HEADERS
         include/didpix/buf.hpp
         include/didpix/buf/size.hpp
+        include/didpix/buf/view.hpp
     SOURCES
         src/size.cpp
+        src/view.cpp
     TESTS
         tests/size.cpp
+        tests/view.cpp
 )
