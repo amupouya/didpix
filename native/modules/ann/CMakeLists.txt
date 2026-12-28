@@ -16,3 +16,11 @@ didpix_library(ann.schema
     SOURCES src/schema.cpp src/schema_preview.cpp
     TESTS tests/schema.cpp tests/schema_preview.cpp
 )
+
+didpix_declare(ann.object ann.attr ann.schema)
+didpix_library(ann.object
+    PUBLIC ann.attr ann.schema
+    HEADERS include/didpix/ann/object.hpp
+    SOURCES src/object.cpp
+    TESTS tests/object.cpp
+)
