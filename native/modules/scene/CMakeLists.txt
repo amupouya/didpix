@@ -44,3 +44,12 @@ didpix_library(scene.attr
     SOURCES src/attr.cpp
     TESTS tests/attr.cpp
 )
+
+didpix_declare(scene.cloud scene.attr geo.grid mask.components buf tensor.view)
+didpix_library(scene.cloud
+    PUBLIC scene.attr geo.grid mask.components
+    PRIVATE buf tensor.view
+    HEADERS include/didpix/scene/cloud.hpp
+    SOURCES src/cloud.cpp
+    TESTS tests/cloud.cpp
+)
