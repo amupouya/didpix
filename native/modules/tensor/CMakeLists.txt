@@ -35,3 +35,12 @@ didpix_library(tensor.copy
     SOURCES src/copy.cpp
     TESTS tests/copy.cpp
 )
+
+didpix_declare(tensor.cast tensor.layout tensor.view tensor.copy)
+didpix_library(tensor.cast
+    PUBLIC tensor.layout tensor.view
+    PRIVATE tensor.copy
+    HEADERS include/didpix/tensor/cast.hpp
+    SOURCES src/cast.cpp src/cast_float.cpp
+    TESTS tests/cast.cpp
+)
