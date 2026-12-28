@@ -98,3 +98,15 @@ didpix_library(mask.components
     TESTS
         tests/components.cpp
 )
+
+didpix_declare(mask.overlap mask.dense mask.runs mask.tiles mask.ops mask.measure mask.regions buf)
+didpix_library(mask.overlap
+    PUBLIC mask.dense mask.runs mask.tiles
+    PRIVATE mask.ops mask.measure mask.regions buf
+    HEADERS
+        include/didpix/mask/overlap.hpp
+    SOURCES
+        src/overlap.cpp
+    TESTS
+        tests/overlap.cpp
+)
