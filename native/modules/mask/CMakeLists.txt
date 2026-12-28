@@ -49,3 +49,15 @@ didpix_library(mask.regions
     TESTS
         tests/regions.cpp
 )
+
+didpix_declare(mask.ops mask.dense mask.runs buf)
+didpix_library(mask.ops
+    PUBLIC mask.dense mask.runs
+    PRIVATE buf
+    HEADERS
+        include/didpix/mask/ops.hpp
+    SOURCES
+        src/ops.cpp
+    TESTS
+        tests/ops.cpp
+)
