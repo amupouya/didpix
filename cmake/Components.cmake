@@ -12,6 +12,9 @@ function(didpix_declare name)
             message(FATAL_ERROR "Unknown or cyclic dependency: ${name} -> ${dep}")
         endif()
         if(dep MATCHES "^apps[.]" OR
+           (name STREQUAL "data" AND NOT dep MATCHES "^(ann|scene)$") OR
+           (name STREQUAL "data.sample" AND NOT dep MATCHES "^(ann[.](object|schema|coverage)|scene[.](sensor|clock))$") OR
+           (name MATCHES "^data[.]" AND NOT name STREQUAL "data.sample" AND NOT dep MATCHES "^data[.]") OR
            name STREQUAL "ann.attr" OR
            (name MATCHES "^ann($|[.])" AND NOT dep MATCHES "^(geo($|[.])|mask($|[.])|scene($|[.])|ann[.])") OR
            (name MATCHES "^scene($|[.])" AND NOT dep MATCHES "^(buf$|tensor($|[.])|geo($|[.])|mask($|[.])|scene[.])") OR
@@ -63,7 +66,7 @@ function(didpix_build)
     get_property(owners GLOBAL PROPERTY DIDPIX_OWNERS)
     set(wanted ${DIDPIX_COMPONENTS})
     # A domain selection builds its families, without an umbrella link edge.
-    foreach(domain geo mask raster tensor img io scene ann)
+    foreach(domain geo mask raster tensor img io scene ann data)
         if(domain IN_LIST wanted)
             list(REMOVE_ITEM wanted ${domain})
             set(families ${owners})
