@@ -1,0 +1,63 @@
+#include <didpix/data/select.hpp>
+#include <gtest/gtest.h>
+namespace didpix::data {
+TEST(Select, OrderedSetAlgebraAndRevisionResolution) {
+    Subject a{{{1, 1}, 2}}, b{{{1, 2}, 1}}, c{{{1, 3}, 3}};
+    Subject xs[]{b, a, b}, ys[]{a, c};
+    Selection x({1, 1}, Level::sample, xs), y({1, 1}, Level::sample, ys);
+    auto u = x.combine(y, SetOp::unite);
+    ASSERT_EQ(u.items().size(), 3u);
+    EXPECT_EQ(u.items()[2], c);
+    auto minus = x.combine(y, SetOp::subtract);
+    EXPECT_EQ(minus.items()[0], b);
+    Sample rows[]{{a.sample}, {{{1, 2}, 2}}};
+    Snapshot s({{1, 2}}, rows);
+    auto r = u.resolve(s);
+    EXPECT_EQ(r[0].state, Resolution::changed);
+    EXPECT_EQ(r[1].state, Resolution::unchanged);
+    EXPECT_EQ(r[2].state, Resolution::removed);
+    EXPECT_THROW((void)x.complement(s), std::invalid_argument);
+}
+TEST(Select, SameObjectAndUnknownUnderNegation) {
+    Document docs[]{{{1, 1}, 3}};
+    Label labels[]{{{1, {10, 1}}, 5}, {{1, {20, 1}}, 6}};
+    Sample rows[]{
+        {.ref = {{1, 1}, 0}, .documents = docs, .labels = labels, .labels_complete = true},
+        {{{1, 2}, 0}}};
+    Snapshot s({{1, 0}}, rows);
+    std::vector<Term> terms{{Field::label, Op::equal, {Id{5}}},
+                            {Field::label, Op::equal, {Id{6}}},
+                            {Field::id, Op::both}};
+    Filter any({2, 1}, Match::any_object, terms), separate({2, 2}, Match::sample, terms);
+    EXPECT_TRUE(any.page(s, 1).items.empty());
+    EXPECT_EQ(separate.page(s, 1).items.size(), 1u);
+    Filter neg({3, 0}, Match::sample,
+               {{Field::width, Op::range, {Id{2}, Id{9}}}, {Field::id, Op::negate}});
+    EXPECT_EQ(neg.page(s, 2).unknown, 2u);
+}
+TEST(Select, CursorsPinQueryAndAdvanceOnNoMatches) {
+    Sample rows[]{{{{1, 1}, 0}}, {{{1, 2}, 0}}};
+    Snapshot s({{1, 1}}, rows);
+    Filter f({2, 1}, Match::sample, {{Field::id, Op::equal, {Id{2}}}});
+    auto p = f.page(s, 3, {}, {}, {.rows = 1});
+    ASSERT_TRUE(p.next);
+    EXPECT_TRUE(p.items.empty());
+    auto q = f.page(s, 3, {}, p.next);
+    ASSERT_EQ(q.items.size(), 1u);
+    EXPECT_EQ(q.items[0].sample.key.id, 2u);
+    p.next->query.revision++;
+    EXPECT_THROW(f.page(s, 3, {}, p.next), std::invalid_argument);
+}
+TEST(Select, StableRankAndObjectFocus) {
+    Subject a{{{1, 2}, 1}, Focus{1, {1, 2}}}, b{a.sample, Focus{1, {2, 2}}},
+        c{{{1, 5}, 1}, Focus{1, {1, 2}}};
+    Subject rows[]{c, b, a};
+    Selection x({1, 3}, Level::object, rows);
+    Cell cells[]{{a, 1.0}, {b, 1.0}};
+    auto rank = x.ranked({{7, 0}, 0, {1, 3}, 4, cells}, true);
+    EXPECT_EQ(rank.items()[0], a);
+    EXPECT_EQ(rank.items()[2], c);
+    auto flat = x.samples();
+    EXPECT_EQ(flat.items().size(), 2u);
+}
+} // namespace didpix::data

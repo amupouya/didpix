@@ -17,3 +17,11 @@ didpix_library(data.snapshot
     SOURCES src/snapshot.cpp
     TESTS tests/snapshot.cpp
 )
+
+didpix_declare(data.select data.sample data.snapshot)
+didpix_library(data.select
+    PUBLIC data.sample data.snapshot
+    HEADERS include/didpix/data/select.hpp
+    SOURCES src/select.cpp
+    TESTS tests/select.cpp
+)
