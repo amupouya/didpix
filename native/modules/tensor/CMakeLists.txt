@@ -27,3 +27,11 @@ didpix_library(tensor.slice
     SOURCES src/slice.cpp
     TESTS tests/slice.cpp
 )
+
+didpix_declare(tensor.copy tensor.layout tensor.view)
+didpix_library(tensor.copy
+    PUBLIC tensor.layout tensor.view
+    HEADERS include/didpix/tensor/copy.hpp
+    SOURCES src/copy.cpp
+    TESTS tests/copy.cpp
+)
