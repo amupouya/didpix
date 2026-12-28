@@ -50,3 +50,11 @@ didpix_library(ann.track
     SOURCES src/track.cpp src/track_interpolate.cpp
     TESTS tests/track.cpp
 )
+
+didpix_declare(ann.coverage ann.object ann.schema)
+didpix_library(ann.coverage
+    PUBLIC ann.object ann.schema
+    HEADERS include/didpix/ann/coverage.hpp
+    SOURCES src/coverage.cpp
+    TESTS tests/coverage.cpp
+)
