@@ -74,3 +74,11 @@ didpix_library(ann.proposal
     SOURCES src/proposal.cpp
     TESTS tests/proposal.cpp
 )
+
+didpix_declare(ann.review ann.object)
+didpix_library(ann.review
+    PUBLIC ann.object
+    HEADERS include/didpix/ann/review.hpp
+    SOURCES src/review.cpp
+    TESTS tests/review.cpp
+)
