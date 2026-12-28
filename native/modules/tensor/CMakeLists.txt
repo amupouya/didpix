@@ -53,3 +53,12 @@ didpix_library(tensor.quant
     SOURCES src/quant.cpp
     TESTS tests/quant.cpp
 )
+
+didpix_declare(tensor.device tensor.layout tensor.view tensor.copy buf)
+didpix_library(tensor.device
+    PUBLIC tensor.layout tensor.view
+    PRIVATE tensor.copy buf
+    HEADERS include/didpix/tensor/device.hpp
+    SOURCES src/device.cpp
+    TESTS tests/device.cpp
+)
