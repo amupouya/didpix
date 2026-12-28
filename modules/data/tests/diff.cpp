@@ -49,10 +49,6 @@ TEST(Diff, AmbiguousExternalMappingsAreReported) {
     EXPECT_THROW((void)diff(s, t, 2), std::invalid_argument);
 }
 
-} // namespace didpix::data
-
-namespace didpix::data {
-
 TEST(Diff, GeometryEditDoesNotBecomeAClassChange) {
     Label before{{1, {3, 2}}, 5}, after{{1, {3, 3}}, 5};
     Document d1{{1, 2}, 1}, d2{{1, 3}, 1};

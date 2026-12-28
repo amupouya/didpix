@@ -53,10 +53,6 @@ TEST(Lineage, IterativeLongHistory) {
     EXPECT_EQ(t.roots.front().revision, 0u);
 }
 
-} // namespace didpix::data
-
-namespace didpix::data {
-
 TEST(Lineage, MosaicHoldsParentOrdinalsAndRecordedCorrespondences) {
     std::vector<Node> nodes;
     std::vector<Edge> edges;
@@ -83,10 +79,6 @@ TEST(Lineage, MosaicHoldsParentOrdinalsAndRecordedCorrespondences) {
     stop.request_stop();
     EXPECT_THROW((void)graph.trace(output, Walk::ancestors, {.stop = stop.get_token()}), Cancelled);
 }
-
-} // namespace didpix::data
-
-namespace didpix::data {
 
 TEST(Lineage, CropReplayKeepsTheSameDrawsAndExplicitEvidenceGaps) {
     Ref source{{1, 4}, 0}, crop{{1, 5}, 0}, replay{{1, 6}, 0}, hidden{{2, 1}, 0},

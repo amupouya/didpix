@@ -231,20 +231,30 @@ Page Snapshot::page(std::size_t count, Projection projection, std::optional<Curs
     return page;
 }
 
-Snapshot Snapshot::derive(Manifest next, std::span<const Patch> patches, CopyStats &stats,
-                          Limits l) const {
-    l.check(patches.size());
-    if (std::ranges::find(next.parents, version()) == next.parents.end()) {
+namespace {
+
+// Validate the entire patch stream before allocating replacement blocks.
+// Strict ordering lets the merge consume each key at most once.
+void check_patches(Version base, const Manifest &next, std::span<const Patch> patches) {
+    if (std::ranges::find(next.parents, base) == next.parents.end()) {
         throw std::invalid_argument("Missing base version");
     }
     std::optional<Key> last;
     for (auto &p : patches) {
-        if (p.key.dataset != version().id || (last && *last >= p.key) ||
+        if (p.key.dataset != base.id || (last && *last >= p.key) ||
             (p.replacement && p.replacement->ref.key != p.key)) {
             throw std::invalid_argument("Invalid patch order or key");
         }
         last = p.key;
     }
+}
+
+} // namespace
+
+Snapshot Snapshot::derive(Manifest next, std::span<const Patch> patches, CopyStats &stats,
+                          Limits l) const {
+    l.check(patches.size());
+    check_patches(version(), next, patches);
     auto idx = std::make_shared<Index>(std::move(next), index_->capacity, l);
     CopyStats cost;
     std::vector<Sample> stage;
@@ -290,6 +300,8 @@ Snapshot Snapshot::derive(Manifest next, std::span<const Patch> patches, CopySta
             consume(false);
         }
         if (patches.empty() || patches.front().key > rows.back().ref.key) {
+            // Flush prior inserts before sharing a whole block. Packing them
+            // together would copy unaffected rows and invalidate the cost report.
             flush();
             idx->add(b.batch, l);
             ++cost.shared;

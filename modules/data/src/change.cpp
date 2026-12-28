@@ -169,6 +169,79 @@ bool same(const Sample &a, const Sample &b) {
            std::ranges::equal(a.coverage, b.coverage);
 }
 
+// Validate the expected heads even for a no-op. A stale write cannot become
+// valid merely because its replacement happens to equal the current row.
+const Sample *check_expected(const Dataset &base, const Write &write) {
+    const Key k = write.key;
+    auto old = base.snapshot().find(k);
+    require(bool(old) == write.expected.has_value() &&
+                (!old || old->ref.revision == write.expected),
+            Rejection::stale, k);
+    require(old || write.replacement, Rejection::missing, k);
+    require(!std::ranges::binary_search(base.retired(), k), Rejection::reused, k);
+    require(write.documents.size() == (old ? old->documents.size() : 0), Rejection::document, k);
+    if (old) {
+        for (auto &d : old->documents) {
+            require(std::ranges::count(write.documents, d.head) == 1, Rejection::document, k);
+        }
+    }
+
+    return old;
+}
+
+void check_replacement(const Sample *old, const Sample &row, Key k) {
+    require(row.ref.key == k, Rejection::revision, k);
+    require(!old || row.ref.revision > old->ref.revision, Rejection::revision, k);
+    for (auto &doc : row.documents) {
+        if (auto before = old ? old->document(doc.head.id) : nullptr) {
+            require(doc.head.revision >= before->head.revision, Rejection::document, k);
+        }
+    }
+}
+
+std::shared_ptr<const Tables> next_tables(const Dataset &base, const Proposal &p,
+                                          std::shared_ptr<const Tables> tables, Limits l,
+                                          std::size_t &used) {
+    const auto &s = base.snapshot();
+    auto &current = base.tables();
+    if (p.tables) {
+        auto &t = *p.tables;
+        auto &m = s.manifest();
+        require(m.groups != p.next.groups || current.groups == t.groups, Rejection::auxiliary);
+        require(m.lineage != p.next.lineage ||
+                    (current.nodes == t.nodes && current.edges == t.edges),
+                Rejection::auxiliary);
+        require(m.partitions != p.next.partitions || (!m.partitions && t.assignments.empty()),
+                Rejection::auxiliary);
+        if (m.partitions) {
+            check_locks(current, t, l);
+        }
+        l.charge(used, charge_tables(t, l), 1);
+        tables = std::make_shared<const Tables>(t);
+    } else {
+        require(s.manifest().partitions == p.next.partitions &&
+                    s.manifest().groups == p.next.groups && s.manifest().lineage == p.next.lineage,
+                Rejection::auxiliary);
+    }
+
+    return tables;
+}
+
+std::shared_ptr<const std::vector<Key>> retire_keys(std::shared_ptr<const std::vector<Key>> retired,
+                                                    std::span<const Key> removed, Limits l,
+                                                    std::size_t &used) {
+    if (!removed.empty()) {
+        l.charge(used, removed.size(), sizeof(Key) * 2);
+        l.charge(used, retired->size(), sizeof(Key));
+        std::vector<Key> all;
+        all.reserve(removed.size() + retired->size());
+        std::ranges::merge(*retired, removed, std::back_inserter(all));
+        retired = std::make_shared<const std::vector<Key>>(std::move(all));
+    }
+
+    return retired;
+}
+
 } // namespace
 
 Dataset::Dataset(Snapshot s, Tables t, std::vector<Key> retired, Limits l) {
@@ -214,6 +287,7 @@ Preview::Preview(const Dataset &base, const Proposal &p, Limits l)
     l.charge(used, base.retired().size(), sizeof(Key));
     l.charge(used, p.writes.size(), sizeof(const Write *) + sizeof(Patch) + sizeof(Difference));
     std::vector<const Write *> sorted;
+    sorted.reserve(p.writes.size());
     for (auto &w : p.writes) {
         sorted.push_back(&w);
     }
@@ -228,38 +302,22 @@ Preview::Preview(const Dataset &base, const Proposal &p, Limits l)
         auto k = w->key;
         require(prior != k, Rejection::duplicate, k);
         prior = k;
-        auto old = s.find(k);
-        require(bool(old) == w->expected.has_value() && (!old || old->ref.revision == w->expected),
-                Rejection::stale, k);
-        require(old || w->replacement, Rejection::missing, k);
-        require(!std::ranges::binary_search(base.retired(), k), Rejection::reused, k);
-        require(w->documents.size() == (old ? old->documents.size() : 0), Rejection::document, k);
-        if (old) {
-            for (auto &d : old->documents) {
-                require(std::ranges::count(w->documents, d.head) == 1, Rejection::document, k);
-            }
-        }
+        auto old = check_expected(base, *w);
         auto row = w->replacement ? &*w->replacement : nullptr;
         if (row) {
-            require(row->ref.key == k, Rejection::revision, k);
             if (old && same(*row, *old)) {
                 continue;
             }
-            require(!old || row->ref.revision > old->ref.revision, Rejection::revision, k);
-            for (auto &doc : row->documents) {
-                if (auto before = old ? old->document(doc.head.id) : nullptr) {
-                    require(doc.head.revision >= before->head.revision, Rejection::document, k);
-                }
-            }
+            check_replacement(old, *row, k);
         } else {
             removed.push_back(k);
         }
-        if (row && (!old || !std::ranges::equal(row->documents, old->documents)) &&
-            !row->documents.empty()) {
+        const bool same_heads = row && old && std::ranges::equal(row->documents, old->documents);
+        if (row && !same_heads && !row->documents.empty()) {
             check_docs = true;
         }
-        if (old && row && !old->documents.empty() &&
-            std::ranges::equal(row->documents, old->documents)) {
+        if (same_heads && !old->documents.empty()) {
+            // Annotation content cannot change under unchanged document heads.
             require(std::ranges::equal(row->labels, old->labels) &&
                         std::ranges::equal(row->coverage, old->coverage) &&
                         row->geometry == old->geometry,
@@ -277,36 +335,8 @@ Preview::Preview(const Dataset &base, const Proposal &p, Limits l)
     }
     require(p.next.version.id == s.version().id && p.next.version.revision > s.version().revision,
             Rejection::revision);
-    auto tables = base.state_->tables;
-    auto &current = base.tables();
-    if (p.tables) {
-        auto &t = *p.tables;
-        auto &m = s.manifest();
-        require(m.groups != p.next.groups || current.groups == t.groups, Rejection::auxiliary);
-        require(m.lineage != p.next.lineage ||
-                    (current.nodes == t.nodes && current.edges == t.edges),
-                Rejection::auxiliary);
-        require(m.partitions != p.next.partitions || (!m.partitions && t.assignments.empty()),
-                Rejection::auxiliary);
-        if (m.partitions) {
-            check_locks(current, t, l);
-        }
-        l.charge(used, charge_tables(t, l), 1);
-        tables = std::make_shared<const Tables>(t);
-    } else {
-        require(s.manifest().partitions == p.next.partitions &&
-                    s.manifest().groups == p.next.groups && s.manifest().lineage == p.next.lineage,
-                Rejection::auxiliary);
-    }
-    auto retired = base.state_->retired;
-    if (!removed.empty()) {
-        l.charge(used, removed.size(), sizeof(Key) * 2);
-        l.charge(used, retired->size(), sizeof(Key));
-        std::vector<Key> all;
-        all.reserve(removed.size() + retired->size());
-        std::ranges::merge(*retired, removed, std::back_inserter(all));
-        retired = std::make_shared<const std::vector<Key>>(std::move(all));
-    }
+    auto tables = next_tables(base, p, base.state_->tables, l, used);
+    auto retired = retire_keys(base.state_->retired, removed, l, used);
     l.bytes -= used;
     auto next = s.derive(p.next, patches, copies_, l);
     // Shared blocks count once. Replaced blocks stay live while the base exists.

@@ -20,100 +20,64 @@ void add_count(Id &value, Id increment) {
     value += increment;
 }
 
-} // namespace
+using Occurrence = std::tuple<Id, Focus, Key>;
 
-Distribution summarize(const Snapshot &snapshot, const Selection &selection,
-                       decltype(Document::layer) layer, Limits l) {
-    require(snapshot.version() == selection.version() &&
-            layer <= decltype(Document::layer)::reference);
-    l.check(selection.items().size());
-    Distribution out{.snapshot = snapshot.version()};
-    using Occurrence = std::tuple<Id, Focus, Key>;
-    std::vector<Occurrence> entries;
-    std::vector<Focus> objects;
-    auto items = selection.items();
-    std::size_t bytes = 0;
-    l.charge(bytes, items.size(), sizeof(Subject));
-    std::vector<Subject> sorted(items.begin(), items.end());
-    std::ranges::sort(sorted);
-    std::vector<bool> found;
-    for (std::size_t i = 0; i < sorted.size();) {
-        l.check();
-        auto first = i;
-        auto ref = sorted[i].sample;
-        while (i < sorted.size() && sorted[i].sample == ref) {
-            ++i;
+void check_subjects(const Sample &sample, std::span<const Subject> group, Level level,
+                    std::vector<bool> &found) {
+    if (level == Level::observation) {
+        for (auto &focus : group) {
+            require(sample.role(*focus.role) != nullptr);
         }
-        auto group = std::span<const Subject>(sorted).subspan(first, i - first);
-        auto r = snapshot.find(ref.key);
-        require(r && r->ref == ref);
-        if (r->quarantined) {
-            ++out.excluded;
+    }
+    if (level == Level::object) {
+        found.assign(group.size(), false);
+        for (auto &label : sample.labels) {
+            Subject item{sample.ref, label.focus};
+            auto pos = std::ranges::lower_bound(group, item);
+            if (pos != group.end() && *pos == item) {
+                found[pos - group.begin()] = true;
+            }
+        }
+        require(std::ranges::all_of(found, [](bool x) { return x; }));
+    }
+}
+
+void count_sample(const Sample &sample, std::span<const Subject> group, Level level,
+                  decltype(Document::layer) layer, Distribution &out) {
+    ++out.samples;
+    if (!sample.labels_complete) {
+        ++out.unknown;
+    }
+    for (auto &s : sample.slots) {
+        if (level == Level::observation &&
+            !std::ranges::binary_search(group, Subject{sample.ref, {}, s.role})) {
             continue;
         }
-        if (selection.level() == Level::observation) {
-            for (auto &focus : group) {
-                require(r->role(*focus.role) != nullptr);
-            }
+        ++out.observations;
+        if (s.state != Availability::available) {
+            ++out.missing;
         }
-        if (selection.level() == Level::object) {
-            found.assign(group.size(), false);
-            for (auto &label : r->labels) {
-                Subject item{ref, label.focus};
-                auto pos = std::ranges::lower_bound(group, item);
-                if (pos != group.end() && *pos == item) {
-                    found[pos - group.begin()] = true;
-                }
+        if (s.time) {
+            if (out.timebase && s.timebase != out.timebase) {
+                out.incomparable = true;
             }
-            require(std::ranges::all_of(found, [](bool x) { return x; }));
-        }
-        ++out.samples;
-        if (!r->labels_complete) {
-            ++out.unknown;
-        }
-        for (auto &s : r->slots) {
-            if (selection.level() == Level::observation &&
-                !std::ranges::binary_search(group, Subject{ref, {}, s.role})) {
-                continue;
-            }
-            ++out.observations;
-            if (s.state != Availability::available) {
-                ++out.missing;
-            }
-            if (s.time) {
-                if (out.timebase && s.timebase != out.timebase) {
-                    out.incomparable = true;
-                }
-                out.timebase = s.timebase;
-                out.first = std::min(out.first.value_or(*s.time), *s.time);
-                out.last = std::max(out.last.value_or(*s.time), *s.time);
-            }
-        }
-        for (auto &a : r->coverage) {
-            if (r->document(a.document)->layer == layer) {
-                ++out.examinations[static_cast<std::size_t>(a.state)];
-                ++out.files[static_cast<std::size_t>(a.file)];
-            }
-        }
-        for (auto &a : r->labels) {
-            l.check();
-            if (r->document(a.focus.document)->layer != layer) {
-                continue;
-            }
-            if (selection.level() == Level::object &&
-                !std::ranges::binary_search(group, Subject{ref, a.focus})) {
-                continue;
-            }
-            l.charge(bytes, 1, sizeof(Occurrence) + sizeof(Focus) + sizeof(Key));
-            entries.emplace_back(a.label, a.focus, ref.key);
-            objects.push_back(a.focus);
+            out.timebase = s.timebase;
+            out.first = std::min(out.first.value_or(*s.time), *s.time);
+            out.last = std::max(out.last.value_or(*s.time), *s.time);
         }
     }
-    if (out.incomparable) {
-        out.timebase.reset();
-        out.first.reset();
-        out.last.reset();
+    for (auto &a : sample.coverage) {
+        if (sample.document(a.document)->layer == layer) {
+            ++out.examinations[static_cast<std::size_t>(a.state)];
+            ++out.files[static_cast<std::size_t>(a.file)];
+        }
     }
+}
+
+// A multilabel object can contribute several occurrences but only one object
+// per class. Sort on (class, focus, sample) to count those distinct populations.
+void count_classes(std::vector<Focus> &objects, std::vector<Occurrence> &entries, Distribution &out,
+                   Limits l, std::size_t &bytes) {
     std::ranges::sort(objects);
     out.objects = std::ranges::unique(objects).begin() - objects.begin();
     out.occurrences = entries.size();
@@ -140,6 +104,60 @@ Distribution summarize(const Snapshot &snapshot, const Selection &selection,
         l.charge(bytes, 1, sizeof(row));
         out.classes.push_back(row);
     }
+}
+
+} // namespace
+
+Distribution summarize(const Snapshot &snapshot, const Selection &selection,
+                       decltype(Document::layer) layer, Limits l) {
+    require(snapshot.version() == selection.version() &&
+            layer <= decltype(Document::layer)::reference);
+    l.check(selection.items().size());
+    Distribution out{.snapshot = snapshot.version()};
+    std::vector<Occurrence> entries;
+    std::vector<Focus> objects;
+    auto items = selection.items();
+    std::size_t bytes = 0;
+    l.charge(bytes, items.size(), sizeof(Subject));
+    std::vector<Subject> sorted(items.begin(), items.end());
+    std::ranges::sort(sorted);
+    std::vector<bool> found;
+    for (std::size_t i = 0; i < sorted.size();) {
+        l.check();
+        auto first = i;
+        auto ref = sorted[i].sample;
+        while (i < sorted.size() && sorted[i].sample == ref) {
+            ++i;
+        }
+        auto group = std::span<const Subject>(sorted).subspan(first, i - first);
+        auto r = snapshot.find(ref.key);
+        require(r && r->ref == ref);
+        if (r->quarantined) {
+            ++out.excluded;
+            continue;
+        }
+        check_subjects(*r, group, selection.level(), found);
+        count_sample(*r, group, selection.level(), layer, out);
+        for (auto &a : r->labels) {
+            l.check();
+            if (r->document(a.focus.document)->layer != layer) {
+                continue;
+            }
+            if (selection.level() == Level::object &&
+                !std::ranges::binary_search(group, Subject{ref, a.focus})) {
+                continue;
+            }
+            l.charge(bytes, 1, sizeof(Occurrence) + sizeof(Focus) + sizeof(Key));
+            entries.emplace_back(a.label, a.focus, ref.key);
+            objects.push_back(a.focus);
+        }
+    }
+    if (out.incomparable) {
+        out.timebase.reset();
+        out.first.reset();
+        out.last.reset();
+    }
+    count_classes(objects, entries, out, l, bytes);
     return out;
 }
 

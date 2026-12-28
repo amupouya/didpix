@@ -66,10 +66,6 @@ TEST(Select, StableRankAndObjectFocus) {
     EXPECT_EQ(flat.items().size(), 2u);
 }
 
-} // namespace didpix::data
-
-namespace didpix::data {
-
 TEST(Select, IndexedTextOwnsStringsAndCombinesSortedKeysInLeftOrder) {
     Subject rows[]{{{{1, 1}, 1}}, {{{1, 2}, 1}}, {{{1, 3}, 1}}, {{{1, 4}, 1}}};
     std::string label = "test";
@@ -92,10 +88,6 @@ TEST(Select, IndexedTextOwnsStringsAndCombinesSortedKeysInLeftOrder) {
     EXPECT_THROW((void)index.equal(Id{1}), std::invalid_argument);
 }
 
-} // namespace didpix::data
-
-namespace didpix::data {
-
 TEST(Select, NeighborCorrectionDoesNotChangeTheSelectedObjectVersion) {
     Document d{{5, 2}, 1};
     Label labels[]{{{5, {1, 2}}, 4}, {{5, {2, 1}}, 5}};
@@ -109,6 +101,22 @@ TEST(Select, NeighborCorrectionDoesNotChangeTheSelectedObjectVersion) {
     EXPECT_EQ(items[0].state, Resolution::changed);
     EXPECT_EQ(items[1].state, Resolution::unchanged);
     EXPECT_EQ(items[1].current->sample.revision, 2u);
+}
+
+TEST(Select, ObjectCountsResetBetweenUnsortedEmptyAndIncompleteRows) {
+    const Document docs[]{{{7, 1}, 3}};
+    const Label labels[]{{{7, {2, 1}}, 5}, {{7, {1, 1}}, 6}, {{7, {2, 1}}, 7}};
+    const Sample rows[]{
+        {.ref = {{1, 1}, 0}, .documents = docs, .labels = labels, .labels_complete = true},
+        {.ref = {{1, 2}, 0}, .labels_complete = true},
+        {.ref = {{1, 3}, 0}, .documents = docs, .labels = labels}};
+    const Snapshot s({{1, 1}}, rows);
+    const Filter two({2, 1}, Match::sample, {{Field::count, Op::equal, {Id{2}}}});
+    const auto page = two.page(s, 3);
+    EXPECT_EQ(page.examined, 3u);
+    EXPECT_EQ(page.unknown, 1u);
+    ASSERT_EQ(page.items.size(), 1u);
+    EXPECT_EQ(page.items.front().sample, rows[0].ref);
 }
 
 } // namespace didpix::data

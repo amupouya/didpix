@@ -25,7 +25,7 @@ auto order(const Coverage &x) {
     return std::tuple(x.document, x.file, x.state, x.scope, x.ignored);
 }
 
-template <class T> bool equal(std::span<const T> a, std::span<const T> b, Limits l) {
+template <class T> bool equal(std::span<const T> a, std::span<const T> b, const Limits &l) {
     if (a.size() != b.size()) {
         return false;
     }
@@ -44,6 +44,115 @@ template <class T> bool equal(std::span<const T> a, std::span<const T> b, Limits
     std::ranges::sort(y, less);
     return std::ranges::equal(x, y, matches);
 }
+
+// Missing or incompatible evidence is tracked independently of proven differences.
+// Each comparison can contribute to both sets, so no phase short-circuits the next.
+struct Comparison {
+    const Sample &before;
+    const Sample &after;
+    Difference &d;
+
+    void change(Aspect bit, bool differs) {
+        if (differs) {
+            mark(d.changed, bit);
+        }
+    }
+
+    void evidence(Aspect bit, const auto &x, const auto &y) {
+        if (x && y) {
+            change(bit, x != y);
+        } else if (x || y) {
+            mark(d.unknown, bit);
+        }
+    }
+
+    void fingerprint(Aspect bit, const auto &x, const auto &y) {
+        if (!x || !y || x->algorithm != y->algorithm || x->profile != y->profile) {
+            mark(d.unknown, bit);
+        } else {
+            change(bit, x->value != y->value);
+        }
+    }
+
+    void metadata(const Limits &l) {
+        change(Aspect::locator, before.locator != after.locator);
+        change(Aspect::alias, before.alias != after.alias);
+        change(Aspect::quarantine, before.quarantined != after.quarantined);
+        change(Aspect::lineage, before.synthetic != after.synthetic);
+        evidence(Aspect::metadata, before.metadata, after.metadata);
+        evidence(Aspect::geometry, before.geometry, after.geometry);
+        change(Aspect::coverage, !equal(before.coverage, after.coverage, l) ||
+                                     before.labels_complete != after.labels_complete);
+        if (!equal(before.labels, after.labels, l)) {
+            if (before.labels_complete && after.labels_complete) {
+                mark(d.changed, Aspect::classes);
+            } else {
+                mark(d.unknown, Aspect::classes);
+            }
+        }
+    }
+
+    void media(const Limits &l) {
+        bool same_source = before.slots.size() == after.slots.size();
+        for (auto &x : before.slots) {
+            l.check();
+            auto y = after.role(x.role);
+            if (!y) {
+                same_source = false;
+                continue;
+            }
+            change(Aspect::asset, x.asset != y->asset);
+            change(Aspect::source, x.source != y->source || x.modality != y->modality ||
+                                       x.stream != y->stream || x.frame != y->frame ||
+                                       x.state != y->state || x.elements != y->elements);
+            change(Aspect::timing, x.timebase != y->timebase || x.segment != y->segment ||
+                                       x.interval != y->interval || x.time != y->time ||
+                                       x.tick != y->tick || x.sync != y->sync);
+            change(Aspect::calibration, x.calibration != y->calibration ||
+                                            x.coordinates != y->coordinates || x.units != y->units);
+            evidence(Aspect::dimensions, x.extent, y->extent);
+            if (x.encoded || y->encoded || !x.asset || x.asset != y->asset ||
+                before.locator != after.locator) {
+                fingerprint(Aspect::encoded, x.encoded, y->encoded);
+            }
+            if (!x.asset || x.asset != y->asset || x.frame != y->frame || x.stream != y->stream ||
+                x.pixels || y->pixels || before.locator != after.locator) {
+                fingerprint(Aspect::pixels, x.pixels, y->pixels);
+            }
+        }
+        if (!same_source) {
+            mark(d.changed, Aspect::source);
+            mark(d.unknown, Aspect::encoded);
+            mark(d.unknown, Aspect::pixels);
+        }
+        if (before.slots.empty() && after.slots.empty() && before.locator != after.locator) {
+            mark(d.unknown, Aspect::encoded);
+            mark(d.unknown, Aspect::pixels);
+        }
+    }
+
+    void annotations() {
+        change(Aspect::annotation, before.documents.size() != after.documents.size());
+        for (auto &x : before.documents) {
+            auto y = after.document(x.head.id);
+            if (!y) {
+                mark(d.changed, Aspect::annotation);
+                continue;
+            }
+            change(Aspect::annotation, x.head != y->head || x.layer != y->layer);
+            change(Aspect::schema, x.schema != y->schema);
+            change(Aspect::review, x.review != y->review);
+            if (x.head != y->head) {
+                if (!before.geometry || !after.geometry) {
+                    mark(d.unknown, Aspect::geometry);
+                }
+                if (!before.labels_complete || !after.labels_complete) {
+                    mark(d.unknown, Aspect::classes);
+                }
+            }
+        }
+    }
+};
 
 } // namespace
 
@@ -85,95 +194,10 @@ Difference compare(const Sample *a, const Sample *b, bool known, Limits l) {
         mark(known ? d.changed : d.unknown, Aspect::membership);
         return d;
     }
-    auto change = [&](Aspect bit, bool differs) {
-        if (differs) {
-            mark(d.changed, bit);
-        }
-    };
-    auto evidence = [&](Aspect bit, auto x, auto y) {
-        if (x && y) {
-            change(bit, x != y);
-        } else if (x || y) {
-            mark(d.unknown, bit);
-        }
-    };
-    auto fingerprint = [&](Aspect bit, auto x, auto y) {
-        if (!x || !y || x->algorithm != y->algorithm || x->profile != y->profile) {
-            mark(d.unknown, bit);
-        } else {
-            change(bit, x->value != y->value);
-        }
-    };
-    change(Aspect::locator, a->locator != b->locator);
-    change(Aspect::alias, a->alias != b->alias);
-    change(Aspect::quarantine, a->quarantined != b->quarantined);
-    change(Aspect::lineage, a->synthetic != b->synthetic);
-    evidence(Aspect::metadata, a->metadata, b->metadata);
-    evidence(Aspect::geometry, a->geometry, b->geometry);
-    change(Aspect::coverage,
-           !equal(a->coverage, b->coverage, l) || a->labels_complete != b->labels_complete);
-    if (!equal(a->labels, b->labels, l)) {
-        if (a->labels_complete && b->labels_complete) {
-            mark(d.changed, Aspect::classes);
-        } else {
-            mark(d.unknown, Aspect::classes);
-        }
-    }
-    bool same_source = a->slots.size() == b->slots.size();
-    for (auto &x : a->slots) {
-        l.check();
-        auto y = b->role(x.role);
-        if (!y) {
-            same_source = false;
-            continue;
-        }
-        change(Aspect::asset, x.asset != y->asset);
-        change(Aspect::source, x.source != y->source || x.modality != y->modality ||
-                                   x.stream != y->stream || x.frame != y->frame ||
-                                   x.state != y->state || x.elements != y->elements);
-        change(Aspect::timing, x.timebase != y->timebase || x.segment != y->segment ||
-                                   x.interval != y->interval || x.time != y->time ||
-                                   x.tick != y->tick || x.sync != y->sync);
-        change(Aspect::calibration, x.calibration != y->calibration ||
-                                        x.coordinates != y->coordinates || x.units != y->units);
-        evidence(Aspect::dimensions, x.extent, y->extent);
-        if (x.encoded || y->encoded || !x.asset || x.asset != y->asset ||
-            a->locator != b->locator) {
-            fingerprint(Aspect::encoded, x.encoded, y->encoded);
-        }
-        if (!x.asset || x.asset != y->asset || x.frame != y->frame || x.stream != y->stream ||
-            x.pixels || y->pixels || a->locator != b->locator) {
-            fingerprint(Aspect::pixels, x.pixels, y->pixels);
-        }
-    }
-    if (!same_source) {
-        mark(d.changed, Aspect::source);
-        mark(d.unknown, Aspect::encoded);
-        mark(d.unknown, Aspect::pixels);
-    }
-    if (a->slots.empty() && b->slots.empty() && a->locator != b->locator) {
-        mark(d.unknown, Aspect::encoded);
-        mark(d.unknown, Aspect::pixels);
-    }
-    change(Aspect::annotation, a->documents.size() != b->documents.size());
-    for (auto &x : a->documents) {
-        auto y = b->document(x.head.id);
-        if (!y) {
-            mark(d.changed, Aspect::annotation);
-            continue;
-        }
-        change(Aspect::annotation, x.head != y->head || x.layer != y->layer);
-        change(Aspect::schema, x.schema != y->schema);
-        change(Aspect::review, x.review != y->review);
-        if (x.head != y->head) {
-            if (!a->geometry || !b->geometry) {
-                mark(d.unknown, Aspect::geometry);
-            }
-            if (!a->labels_complete || !b->labels_complete) {
-                mark(d.unknown, Aspect::classes);
-            }
-        }
-    }
+    Comparison comparison{*a, *b, d};
+    comparison.metadata(l);
+    comparison.media(l);
+    comparison.annotations();
     if (d.changed.any()) {
         d.kind = Kind::modified;
     } else if (d.unknown.any() || a->ref != b->ref) {
@@ -224,6 +248,8 @@ Differences diff(const Snapshot &a, const Snapshot &b, std::size_t count, bool i
             out.next = cursor;
             break;
         }
+        // Equal first-row addresses identify a shared immutable block. A resumed
+        // cursor inside that block still has to account for the remaining rows.
         if (!include && x && x == y && !cursor.left_row && !cursor.right_row &&
             out.manifest.none()) {
             ++out.shared;

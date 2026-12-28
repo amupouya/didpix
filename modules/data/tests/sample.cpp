@@ -99,10 +99,6 @@ TEST(Sample, StreamingInspectionAndDistinctFrames) {
     EXPECT_EQ(inspect(rows, {}, false).issues.front().row, 1u);
 }
 
-} // namespace didpix::data
-
-namespace didpix::data {
-
 TEST(Sample, MillionKeysFitBoundedStreamingInspection) {
     constexpr std::size_t chunk = 2048, total = 1000000;
     std::vector<Sample> batch(chunk);

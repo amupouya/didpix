@@ -84,10 +84,6 @@ TEST(Change, ProtectedMemberCannotDisappearFromReplacementTables) {
     EXPECT_TRUE(base.snapshot().find(row.ref.key));
 }
 
-} // namespace didpix::data
-
-namespace didpix::data {
-
 TEST(Change, SchemaMigrationChecksEveryDocumentBeforePublication) {
     Document original{{1, 2}, 1}, updated{{1, 3}, 2};
     Sample row{.ref = {{1, 1}, 2}, .documents = {&original, 1}};
@@ -148,6 +144,25 @@ TEST(Change, SparsePreviewOwnsBytesAndRejectsDuplicateKeys) {
     value[0] = 'X';
     EXPECT_EQ(plan.copies().copied_rows, 128u);
     EXPECT_EQ(plan.candidate().snapshot().at(8).locator, "new path");
+}
+
+TEST(Change, IdenticalPayloadStillRequiresCurrentDocumentHeads) {
+    const Document docs[]{{{7, 4}, 2}};
+    const Sample row{.ref = {{1, 1}, 1}, .documents = docs};
+    const Dataset base(Snapshot({{1, 1}}, {&row, 1}));
+    Version head{7, 3};
+    const Write write{row.ref.key, 1, row, {&head, 1}};
+    const Proposal request{8, {1, 1}, {{1, 2}, {{1, 1}}}, {&write, 1}};
+    try {
+        (void)Preview(base, request);
+        FAIL() << "A stale head must be rejected before eliminating a no-op";
+    } catch (const Rejected &error) {
+        EXPECT_EQ(error.reason, Rejection::document);
+        EXPECT_EQ(error.key, row.ref.key);
+    }
+    head = docs[0].head;
+    const Preview current(base, request);
+    EXPECT_EQ(current.candidate().snapshot().version(), base.snapshot().version());
 }
 
 } // namespace didpix::data

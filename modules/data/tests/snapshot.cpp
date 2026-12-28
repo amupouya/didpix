@@ -63,10 +63,6 @@ TEST(Snapshot, SortedBatchesAreAdoptedWithoutPayloadCopies) {
     EXPECT_THROW((void)Snapshot::from_blocks({{4, 2}}, batches), std::invalid_argument);
 }
 
-} // namespace didpix::data
-
-namespace didpix::data {
-
 TEST(Snapshot, MultiBlockMergeAgainstOrderedMap) {
     std::map<Id, Id> expected;
     std::vector<Sample> input;

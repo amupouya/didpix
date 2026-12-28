@@ -72,10 +72,6 @@ TEST(Stats, MissingGroupAndBoundedExamples) {
     EXPECT_EQ(result.groups[0].examples.size(), 1u);
 }
 
-} // namespace didpix::data
-
-namespace didpix::data {
-
 TEST(Stats, RejectsStaleObjectFocusAndPreservesUnknownDenominators) {
     Document doc{{5, 2}, 1};
     Label label{{5, {1, 2}}, 4};

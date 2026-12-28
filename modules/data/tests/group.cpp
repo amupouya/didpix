@@ -51,10 +51,6 @@ TEST(Group, SkewedMembershipAvoidsPairs) {
     EXPECT_THROW((void)groups.path(keys.front(), keys.back(), {.output = 0}), std::length_error);
 }
 
-} // namespace didpix::data
-
-namespace didpix::data {
-
 TEST(Group, PermutedComponentsMatchIndependentFloodFill) {
     std::vector<Ref> keys;
     for (Id i = 0; i < 64; ++i) {

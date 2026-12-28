@@ -108,8 +108,10 @@ public:
     std::span<const Difference> changes() const & { return changes_; }
     std::span<const Difference> changes() const && = delete;
 
-    /// Separate block sharing and payload copies from directory allocation.
+    /// Identify manifest changes independently of per-sample differences.
     Aspects manifest_changes() const { return fields_; }
+
+    /// Separate block sharing and payload copies from directory allocation.
     CopyStats copies() const { return copies_; }
     bool reversible() const { return before_.has_value(); }
 

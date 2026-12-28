@@ -58,10 +58,6 @@ TEST(Split, ChronologySupportAndOutputCaps) {
     EXPECT_THROW((void)Split(rows, {}, nullptr, rules), std::overflow_error);
 }
 
-} // namespace didpix::data
-
-namespace didpix::data {
-
 TEST(Split, NewSweepAndCropHaveIndependentLocksAndWitnesses) {
     Ref a{{1, 11}, 0}, b{{1, 12}, 0}, fresh{{1, 13}, 0}, test{{1, 21}, 0}, crop{{1, 22}, 0};
     Node nodes[]{{a, Origin::original},
@@ -90,6 +86,42 @@ TEST(Split, NewSweepAndCropHaveIndependentLocksAndWitnesses) {
     EXPECT_FALSE(merged.report().valid());
     EXPECT_FALSE(merged.eligible(fresh, 0));
     EXPECT_TRUE(merged.components().path(b, test));
+}
+
+TEST(Split, WitnessLimitKeepsEarlierViolationsAndChecksLaterEvidence) {
+    const Ref a{{1, 1}, 0}, b{{1, 2}, 0};
+    const Partition parts[]{{0, false, 1, 0}, {1, false, 1, 1}};
+    const Assignment rows[]{{b, 0, 0}, {a, 0, 0, false, false, Window{2, 4}, 0}};
+    const Quota quotas[]{{1, 42, 1, 2}};
+    const Rules rules{parts, {}, {}, {}, quotas, true};
+
+    // In key order b exceeds capacity. The empty partition then misses its quota
+    // and b has no time evidence, even when only one witness can be retained.
+    Split split(rows, {}, nullptr, rules, {.output = 1});
+    const auto &report = split.report();
+    EXPECT_FALSE(report.complete);
+    EXPECT_EQ(report.violations, 3u);
+    ASSERT_EQ(report.issues.size(), 1u);
+    EXPECT_EQ(report.issues.front().kind, Violation::capacity);
+    EXPECT_EQ(report.issues.front().member, b);
+}
+
+TEST(Split, ChronologyUsesLatestEndAcrossAllEarlierPartitions) {
+    const Ref a{{1, 1}, 0}, b{{1, 2}, 0}, c{{1, 3}, 0};
+    const Partition parts[]{{0, false, 2, 0}, {1, false, 1, 1}};
+    Assignment rows[]{{a, 0, 0, false, false, Window{0, 20}, 3},
+                      {b, 0, 0, false, false, Window{5, 6}, 3},
+                      {c, 1, 1, false, false, Window{21, 25}, 3}};
+    const Rules rules{parts, {}, {}, {}, {}, true, 2};
+    Split plan(rows, {}, nullptr, rules);
+    ASSERT_EQ(plan.report().issues.size(), 1u);
+    const auto &issue = plan.report().issues.front();
+    EXPECT_EQ(issue.kind, Violation::chronology);
+    EXPECT_EQ(issue.member, c);
+    EXPECT_EQ(issue.witness, a);
+    rows[2].interval->begin = 22;
+    Split boundary(rows, {}, nullptr, rules);
+    EXPECT_TRUE(boundary.report().valid());
 }
 
 } // namespace didpix::data
