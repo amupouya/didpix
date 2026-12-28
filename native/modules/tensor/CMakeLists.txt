@@ -62,3 +62,12 @@ didpix_library(tensor.device
     SOURCES src/device.cpp
     TESTS tests/device.cpp
 )
+
+didpix_declare(tensor.compare tensor.layout tensor.view tensor.cast)
+didpix_library(tensor.compare
+    PUBLIC tensor.layout tensor.view
+    PRIVATE tensor.cast
+    HEADERS include/didpix/tensor/compare.hpp
+    SOURCES src/compare.cpp
+    TESTS tests/compare.cpp
+)
