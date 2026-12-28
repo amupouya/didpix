@@ -136,48 +136,65 @@ Selection Selection::ranked(const Column &c, bool desc, Limits l) const {
 }
 std::vector<Resolved> Selection::resolve(const Snapshot &s, Limits l) const {
     require(s.version().id == version_.id);
-    storage(items_.size(), sizeof(Resolved), l);
+    auto bytes = storage(items_.size(), sizeof(Resolved) + sizeof(std::size_t), l);
     l.emit(items_.size());
-    std::vector<Resolved> out;
-    out.reserve(items_.size());
-    for (auto x : items_) {
+    std::vector<Resolved> out(items_.size());
+    std::vector<std::size_t> order;
+    order.reserve(items_.size());
+    for (std::size_t i = 0; i < items_.size(); ++i)
+        order.push_back(i);
+    if (level_ == Level::object)
+        std::ranges::sort(order, {}, [&](auto i) { return items_[i].sample.key; });
+    std::vector<Focus> objects;
+    const Sample *previous = nullptr;
+    auto identity = [](Focus f) { return std::pair(f.document, f.object.id); };
+    for (auto i : order) {
         l.check();
+        auto x = items_[i];
         auto row = s.find(x.sample.key);
-        auto missing = s.manifest().complete ? Resolution::removed : Resolution::unavailable;
         if (!row || row->quarantined) {
-            out.push_back({x, row ? Resolution::unavailable : missing, {}});
+            out[i] = {x,
+                      (!row && s.manifest().complete) ? Resolution::removed
+                                                      : Resolution::unavailable,
+                      {}};
             continue;
         }
         auto now = x;
         now.sample = row->ref;
         if (x.object) {
-            std::optional<Focus> found;
-            bool ambiguous = false;
-            for (auto &label : row->labels)
-                if (label.focus.document == x.object->document &&
-                    label.focus.object.id == x.object->object.id) {
-                    if (found && *found != label.focus)
-                        ambiguous = true;
-                    found = label.focus;
+            if (row != previous) {
+                previous = row;
+                objects.clear();
+                if (objects.capacity() < row->labels.size()) {
+                    l.charge(bytes, row->labels.size() - objects.capacity(), sizeof(Focus));
+                    objects.reserve(row->labels.size());
                 }
-            if (!found || ambiguous) {
-                out.push_back({x,
-                               ambiguous ? Resolution::ambiguous
-                                         : (row->labels_complete ? Resolution::removed
-                                                                 : Resolution::unavailable),
-                               {}});
+                for (auto &label : row->labels)
+                    objects.push_back(label.focus);
+                std::ranges::sort(objects);
+                objects.erase(std::ranges::unique(objects).begin(), objects.end());
+            }
+            auto matches = std::ranges::equal_range(objects, identity(*x.object), {}, identity);
+            if (matches.size() != 1) {
+                out[i] = {x,
+                          !matches.empty() ? Resolution::ambiguous
+                                           : (row->labels_complete ? Resolution::removed
+                                                                   : Resolution::unavailable),
+                          {}};
                 continue;
             }
-            now.object = found;
+            now.object = matches.front();
         }
         if (x.role) {
             auto slot = row->role(*x.role);
             if (!slot || slot->state != Availability::available) {
-                out.push_back({x, Resolution::unavailable, {}});
+                out[i] = {x, Resolution::unavailable, {}};
                 continue;
             }
         }
-        out.push_back({x, x == now ? Resolution::unchanged : Resolution::changed, now});
+        // A new sample revision can retain an unchanged object in the same document.
+        bool unchanged = x.object ? x.object == now.object : x == now;
+        out[i] = {x, unchanged ? Resolution::unchanged : Resolution::changed, now};
     }
     return out;
 }

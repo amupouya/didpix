@@ -84,3 +84,19 @@ TEST(Select, IndexedTextOwnsStringsAndCombinesSortedKeysInLeftOrder) {
     EXPECT_THROW((void)index.equal(Id{1}), std::invalid_argument);
 }
 } // namespace didpix::data
+namespace didpix::data {
+TEST(Select, NeighborCorrectionDoesNotChangeTheSelectedObjectVersion) {
+    Document d{{5, 2}, 1};
+    Label labels[]{{{5, {1, 2}}, 4}, {{5, {2, 1}}, 5}};
+    Sample sample{
+        .ref = {{1, 8}, 2}, .documents = {&d, 1}, .labels = labels, .labels_complete = true};
+    Snapshot s({{1, 8}}, {&sample, 1});
+    Subject subjects[]{{{{1, 8}, 1}, Focus{5, {1, 1}}}, {{{1, 8}, 1}, Focus{5, {2, 1}}}};
+    Selection queue({1, 7}, Level::object, subjects);
+    auto items = queue.resolve(s);
+    ASSERT_EQ(items.size(), 2u);
+    EXPECT_EQ(items[0].state, Resolution::changed);
+    EXPECT_EQ(items[1].state, Resolution::unchanged);
+    EXPECT_EQ(items[1].current->sample.revision, 2u);
+}
+} // namespace didpix::data
