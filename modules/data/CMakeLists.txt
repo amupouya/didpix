@@ -65,3 +65,11 @@ didpix_library(data.diff
     SOURCES src/diff.cpp
     TESTS tests/diff.cpp
 )
+
+didpix_declare(data.change data.sample data.snapshot data.group data.lineage data.split data.diff)
+didpix_library(data.change
+    PUBLIC data.sample data.snapshot data.group data.lineage data.split data.diff
+    HEADERS include/didpix/data/change.hpp
+    SOURCES src/change.cpp
+    TESTS tests/change.cpp
+)

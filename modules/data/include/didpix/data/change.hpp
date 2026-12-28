@@ -1,0 +1,102 @@
+#pragma once
+#include <didpix/data/sample.hpp>
+#include <didpix/data/snapshot.hpp>
+#include <didpix/data/group.hpp>
+#include <didpix/data/lineage.hpp>
+#include <didpix/data/split.hpp>
+#include <didpix/data/diff.hpp>
+namespace didpix::data {
+/// The side tables are immutable once adopted by a Dataset.
+struct Tables {
+    std::vector<Membership> groups;
+    std::vector<Node> nodes;
+    std::vector<Edge> edges;
+    std::vector<Assignment> assignments;
+    std::vector<Partition> partitions;
+    std::vector<Relation> hard;
+    std::vector<Forbid> banned;
+    std::vector<Support> support;
+    std::vector<Quota> quotas;
+    bool chronological = false;
+    Id gap = 0;
+};
+enum class Rejection {
+    stale,
+    duplicate,
+    missing,
+    reused,
+    revision,
+    document,
+    schema,
+    protected_partition,
+    incomplete,
+    auxiliary,
+    recovery
+};
+class Rejected : public std::runtime_error {
+  public:
+    explicit Rejected(Rejection reason, std::optional<Key> key = {});
+    Rejection reason;
+    std::optional<Key> key;
+};
+class Preview;
+/// The complete validated in-memory state. Persistence and acknowledgement are external.
+class Dataset {
+  public:
+    explicit Dataset(Snapshot, Tables = {}, std::vector<Key> retired = {}, Limits = {});
+    const Snapshot &snapshot() const &;
+    const Snapshot &snapshot() const && = delete;
+    const Tables &tables() const &;
+    const Tables &tables() const && = delete;
+    std::span<const Key> retired() const &;
+    std::span<const Key> retired() const && = delete;
+
+  private:
+    friend class Preview;
+    struct State;
+    explicit Dataset(std::shared_ptr<const State>);
+    std::shared_ptr<const State> state_;
+};
+/// Missing expected revision creates a new sample. An absent replacement deletes it.
+/// Document expectations are exact for the entire touched sample.
+struct Write {
+    Key key;
+    std::optional<Id> expected;
+    std::optional<Sample> replacement;
+    std::span<const Version> documents;
+};
+struct Proposal {
+    Id operation;
+    Version expected;
+    Manifest next;
+    std::span<const Write> writes;
+    const Tables *tables = nullptr;
+    bool retain_inverse = true;
+};
+/// Preparation owns all resulting values and never retains the caller's proposal spans.
+class Preview {
+  public:
+    Preview(const Dataset &base, const Proposal &request, Limits = {});
+    Id operation() const { return operation_; }
+    Version expected() const { return expected_; }
+    const Dataset &candidate() const & { return candidate_; }
+    const Dataset &candidate() const && = delete;
+    std::span<const Difference> changes() const & { return changes_; }
+    std::span<const Difference> changes() const && = delete;
+    Aspects manifest_changes() const { return fields_; }
+    CopyStats copies() const { return copies_; }
+    bool reversible() const { return before_.has_value(); }
+    Dataset apply(const Dataset &current, Limits = {}) const;
+    Dataset compensate(const Dataset &current, Id next_revision, Limits = {}) const;
+
+  private:
+    Id operation_;
+    Version expected_;
+    std::weak_ptr<const Dataset::State> base_;
+    Dataset candidate_;
+    std::optional<Dataset> before_;
+    std::vector<Difference> changes_;
+    Aspects fields_;
+    CopyStats copies_;
+};
+} // namespace didpix::data
