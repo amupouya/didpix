@@ -15,3 +15,12 @@ didpix_library(io.file
     SOURCES src/file.cpp
     TESTS tests/file.cpp
 )
+
+didpix_declare(io.reader io.file io.range buf)
+didpix_library(io.reader
+    PUBLIC io.file io.range
+    PRIVATE buf
+    HEADERS include/didpix/io/reader.hpp
+    SOURCES src/reader.cpp
+    TESTS tests/reader.cpp
+)
