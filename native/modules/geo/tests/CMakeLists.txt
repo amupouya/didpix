@@ -36,3 +36,11 @@ didpix_add_tests(geo polys
     polys/boolean.cpp
     polys/overlap.cpp
 )
+
+didpix_add_tests(geo obb
+    obb/validate.cpp
+    obb/corners.cpp
+    obb/fit.cpp
+    obb/relations.cpp
+    obb/overlap.cpp
+)

@@ -26,6 +26,11 @@ add_library(didpix_geo STATIC
     src/polys/contains.cpp
     src/polys/boolean.cpp
     src/polys/overlap.cpp
+    src/obb/validate.cpp
+    src/obb/corners.cpp
+    src/obb/fit.cpp
+    src/obb/relations.cpp
+    src/obb/overlap.cpp
 )
 add_library(didpix::geo ALIAS didpix_geo)
 target_compile_features(didpix_geo PUBLIC cxx_std_20)

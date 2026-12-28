@@ -8,13 +8,10 @@
 namespace didpix::geo {
 namespace {
 using namespace poly_detail;
-struct Region {
-    Geometry geometry;
-    double area;
-    Region(Handle ctx, PolyView input) : geometry(checked(ctx, input)), area(filled_area(input)) {}
-};
+Region region(Handle ctx, PolyView input) { return {checked(ctx, input), filled_area(input)}; }
+} // namespace
 
-PolyOverlap score(Handle ctx, const Region &a, const Region &b) {
+PolyOverlap poly_detail::score(Handle ctx, const Region &a, const Region &b) {
     const auto [smaller, larger] = std::minmax(a.area, b.area);
     if (larger == 0)
         return {0, 0, std::nullopt};
@@ -47,11 +44,10 @@ PolyOverlap score(Handle ctx, const Region &a, const Region &b) {
         throw std::range_error("Polygon overlap is not representable");
     return {shared, total, iou};
 }
-} // namespace
 
 PolyOverlap overlap(PolyView a, PolyView b) {
     const auto ctx = poly_detail::context();
-    return score(ctx.get(), Region(ctx.get(), a), Region(ctx.get(), b));
+    return score(ctx.get(), region(ctx.get(), a), region(ctx.get(), b));
 }
 
 void overlap(std::span<const Polys> a, std::span<const Polys> b, std::span<PolyOverlap> output) {
@@ -59,15 +55,15 @@ void overlap(std::span<const Polys> a, std::span<const Polys> b, std::span<PolyO
     detail::check_batch(b, output);
     const auto ctx = poly_detail::context();
     for (std::size_t i = 0; i < output.size(); ++i)
-        output[i] = score(ctx.get(), Region(ctx.get(), a[i]), Region(ctx.get(), b[i]));
+        output[i] = score(ctx.get(), region(ctx.get(), a[i]), region(ctx.get(), b[i]));
 }
 
 void overlap(PolyView reference, std::span<const Polys> candidates, std::span<PolyOverlap> output) {
     detail::check_batch(candidates, output);
     detail::disjoint(reference, output);
     const auto ctx = poly_detail::context();
-    const Region ref(ctx.get(), reference);
+    const auto ref = region(ctx.get(), reference);
     for (std::size_t i = 0; i < output.size(); ++i)
-        output[i] = score(ctx.get(), ref, Region(ctx.get(), candidates[i]));
+        output[i] = score(ctx.get(), ref, region(ctx.get(), candidates[i]));
 }
 } // namespace didpix::geo
