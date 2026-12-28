@@ -24,3 +24,12 @@ didpix_library(ann.object
     SOURCES src/object.cpp
     TESTS tests/object.cpp
 )
+
+didpix_declare(ann.shape ann.object ann.schema geo.coords geo.boxes geo.obb geo.polys geo.frames geo.cuboids mask.runs scene.sensor scene.attr geo.paths mask.measure mask.dense)
+didpix_library(ann.shape
+    PUBLIC ann.object ann.schema geo.coords geo.boxes geo.obb geo.polys geo.frames geo.cuboids mask.runs scene.sensor scene.attr
+    PRIVATE geo.paths mask.measure mask.dense
+    HEADERS include/didpix/ann/shape.hpp
+    SOURCES src/shape.cpp src/shape_index.cpp
+    TESTS tests/shape.cpp
+)
