@@ -8,14 +8,18 @@ void check(bool valid) {
     if (!valid)
         throw std::invalid_argument("Invalid comparison input");
 }
-auto order(const Label &x) { return std::tuple(x.focus, x.label, x.uncertain); }
+// A geometry correction can advance the object version without relabeling it.
+auto order(const Label &x) {
+    return std::tuple(x.focus.document, x.focus.object.id, x.label, x.uncertain);
+}
 auto order(const Coverage &x) {
     return std::tuple(x.document, x.file, x.state, x.scope, x.ignored);
 }
 template <class T> bool equal(std::span<const T> a, std::span<const T> b, Limits l) {
     if (a.size() != b.size())
         return false;
-    if (std::ranges::equal(a, b))
+    auto matches = [](auto &x, auto &y) { return order(x) == order(y); };
+    if (std::ranges::equal(a, b, matches))
         return true;
     auto less = [](auto &x, auto &y) { return order(x) < order(y); };
     if (std::ranges::is_sorted(a, less) && std::ranges::is_sorted(b, less))
@@ -25,7 +29,7 @@ template <class T> bool equal(std::span<const T> a, std::span<const T> b, Limits
     std::vector<T> x(a.begin(), a.end()), y(b.begin(), b.end());
     std::ranges::sort(x, less);
     std::ranges::sort(y, less);
-    return x == y;
+    return std::ranges::equal(x, y, matches);
 }
 } // namespace
 Aspects compare(const Manifest &a, const Manifest &b) {
