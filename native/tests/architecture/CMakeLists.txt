@@ -1,7 +1,7 @@
 # Exercise the real component helpers on a tiny out-of-tree consumer. A negative
 # case passes only for its intended diagnostic, never for a compiler failure.
 foreach(case valid cycle forbidden private transitive leak unavailable late reverse tools
-             backend backend_link mask_reverse mask_geo raster_reverse tensor_reverse img_reverse
+             backend backend_link mask_reverse mask_geo raster_reverse tensor_reverse img_reverse img_backend img_link
              sibling sibling_api sibling_duplicate
              sibling_alias sibling_dot leak_alias)
     add_test(NAME architecture.${case}

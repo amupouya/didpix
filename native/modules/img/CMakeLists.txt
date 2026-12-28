@@ -19,3 +19,12 @@ didpix_library(img.prep
     SOURCES src/prep.cpp
     TESTS tests/prep.cpp
 )
+
+didpix_declare(img.color img.view)
+didpix_library(img.color
+    PUBLIC img.view
+    BACKEND opencv.cmake
+    HEADERS include/didpix/img/color.hpp
+    SOURCES src/color.cpp
+    TESTS tests/color.cpp
+)
