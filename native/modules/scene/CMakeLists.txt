@@ -17,3 +17,12 @@ didpix_library(scene.sensor
     SOURCES src/sensor.cpp
     TESTS tests/sensor.cpp
 )
+
+didpix_declare(scene.sync scene.sensor buf)
+didpix_library(scene.sync
+    PUBLIC scene.sensor
+    PRIVATE buf
+    HEADERS include/didpix/scene/sync.hpp
+    SOURCES src/sync.cpp
+    TESTS tests/sync.cpp
+)
