@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <didpix/geo/coords.hpp>
 #include <array>
 
@@ -32,7 +33,7 @@ struct Extent2 {
     std::uint32_t width, height;
 };
 /// Edges span [0,width]. With centers, integer coordinates name pixel centers.
-enum class Pixels { edges, centers };
+enum class Pixels : std::uint8_t { edges, centers };
 [[nodiscard]] Map2 resize(Extent2 from, Extent2 to, Pixels convention = Pixels::edges);
 [[nodiscard]] Map2 flip(Extent2 size, bool horizontal, bool vertical,
                         Pixels convention = Pixels::edges);

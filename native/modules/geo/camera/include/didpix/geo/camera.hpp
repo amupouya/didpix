@@ -1,9 +1,10 @@
 #pragma once
+#include <cstdint>
 #include <didpix/geo/frames.hpp>
 #include <didpix/geo/maps.hpp>
 
 namespace didpix::geo {
-enum class Lens { pinhole, brown, fisheye };
+enum class Lens : std::uint8_t { pinhole, brown, fisheye };
 /// Brown coefficients are k1,k2,p1,p2,k3. Fisheye uses four even powers of
 /// the incidence angle, k1..k4, with a zero fifth entry. Supply a calibrated
 /// one-to-one field of view. Inversion throws domain_error on non-convergence.

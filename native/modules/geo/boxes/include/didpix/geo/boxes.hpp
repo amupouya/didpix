@@ -13,6 +13,7 @@
 /// A result outside the representable range throws `std::range_error`.
 /// A row can fail after earlier writes. Discard the output on failure.
 
+#include <cstdint>
 #include <cstddef>
 #include <concepts>
 #include <optional>
@@ -72,7 +73,7 @@ void denormalize(std::span<const XYWH> input, Size2 size, std::span<XYWH> output
 void denormalize(std::span<const CXCYWH> input, Size2 size, std::span<CXCYWH> output);
 
 /// Shape validity independent of bounds. Nonfinite fields take precedence.
-enum class BoxIssue { none, nonfinite, invalid_extent };
+enum class BoxIssue : std::uint8_t { none, nonfinite, invalid_extent };
 
 /// Inspection result for one input row, including malformed rows.
 struct BoxCheck {
@@ -155,7 +156,7 @@ void overlap_block(std::span<const XYXY> a, std::span<const XYXY> b, std::span<B
 
 /// Topological membership keeps all four boundary edges separate from the strict interior.
 /// contains(box,x,y) retains the half-open pixel convention.
-enum class BoxLocation { outside, boundary, inside };
+enum class BoxLocation : std::uint8_t { outside, boundary, inside };
 [[nodiscard]] BoxLocation locate(XYXY box, double x, double y);
 
 /// Restrict scalar overloads to box formats, leaving other geometric types independent.

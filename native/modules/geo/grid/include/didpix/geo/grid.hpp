@@ -1,11 +1,12 @@
 #pragma once
+#include <cstdint>
 #include <didpix/geo/frames.hpp>
 namespace didpix::geo {
 struct Cell {
     std::uint32_t x, y, z;
     bool operator==(const Cell &) const = default;
 };
-enum class Axis { x, y, z };
+enum class Axis : std::uint8_t { x, y, z };
 /// An index-aligned slice. Origin is the first cell center. Steps include physical spacing.
 struct Section {
     Point3 origin;

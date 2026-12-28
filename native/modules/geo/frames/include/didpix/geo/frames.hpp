@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <didpix/geo/coords.hpp>
 #include <array>
 
@@ -25,7 +26,7 @@ class Rotation {
 /// Shortest arc. Fractions outside [0,1] are rejected.
 [[nodiscard]] Rotation slerp(Rotation a, Rotation b, double fraction);
 
-enum class Hand { right, left };
+enum class Hand : std::uint8_t { right, left };
 /// User-defined identity. Left-handed coordinates negate local Z to enter
 /// the right-handed metric convention used for rotations and translations.
 struct Frame {

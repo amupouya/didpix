@@ -10,6 +10,7 @@
 /// and nonfinite present coordinates throw `std::invalid_argument`. Unrepresentable
 /// results throw `std::range_error`. Discard output following a row error.
 
+#include <cstdint>
 #include <didpix/geo/coords.hpp>
 
 namespace didpix::geo {
@@ -62,7 +63,7 @@ void project_line(std::span<const Segment3> lines, std::span<const Point3> queri
                   std::span<Projection<Point3>> output);
 
 /// Geometric dimension of a retained portion of a segment.
-enum class HitKind { empty, point, interval };
+enum class HitKind : std::uint8_t { empty, point, interval };
 
 /// A common position with parameters on the first and second segments.
 template <class Point> struct Crossing {

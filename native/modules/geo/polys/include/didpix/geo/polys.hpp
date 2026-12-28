@@ -39,7 +39,13 @@ using Polys = std::vector<Polygon>;
 using PolyView = std::span<const Polygon>;
 
 /// Structural issues are distinguished from invalid spatial relationships.
-enum class PolyIssue { none, too_short, nonfinite, duplicate_vertex, invalid_topology };
+enum class PolyIssue : std::uint8_t {
+    none,
+    too_short,
+    nonfinite,
+    duplicate_vertex,
+    invalid_topology
+};
 
 /// First failure, including a diagnostic location when available.
 struct PolyCheck {
@@ -52,7 +58,7 @@ struct PolyCheck {
 [[nodiscard]] PolyCheck validate(PolyView input);
 
 /// Direction in numeric Cartesian axes. Increasing image y reverses the visual sense.
-enum class Winding { clockwise, counterclockwise };
+enum class Winding : std::uint8_t { clockwise, counterclockwise };
 
 /// Inspect the direction of a simple ring without changing the order of its vertices.
 [[nodiscard]] Winding winding(std::span<const Point2> ring);
