@@ -28,3 +28,12 @@ didpix_library(img.color
     SOURCES src/color.cpp
     TESTS tests/color.cpp
 )
+
+didpix_declare(img.tone img.view)
+didpix_library(img.tone
+    PUBLIC img.view
+    BACKEND opencv.cmake
+    HEADERS include/didpix/img/tone.hpp
+    SOURCES src/tone.cpp
+    TESTS tests/tone.cpp
+)
