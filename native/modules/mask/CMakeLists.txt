@@ -86,3 +86,15 @@ didpix_library(mask.measure
     TESTS
         tests/measure.cpp
 )
+
+didpix_declare(mask.components mask.dense mask.runs mask.tiles mask.measure buf mask.regions)
+didpix_library(mask.components
+    PUBLIC mask.dense mask.runs mask.tiles mask.measure buf
+    PRIVATE mask.regions
+    HEADERS
+        include/didpix/mask/components.hpp
+    SOURCES
+        src/components.cpp
+    TESTS
+        tests/components.cpp
+)
