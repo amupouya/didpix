@@ -6,11 +6,14 @@ didpix_library(buf
         include/didpix/buf/size.hpp
         include/didpix/buf/view.hpp
         include/didpix/buf/access.hpp
+        include/didpix/buf/batch.hpp
     SOURCES
         src/size.cpp
         src/view.cpp
+        src/batch.cpp
     TESTS
         tests/size.cpp
         tests/view.cpp
         tests/access.cpp
+        tests/batch.cpp
 )
