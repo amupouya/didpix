@@ -28,7 +28,7 @@ TEST(Proposal, RejectionsAreScopedAndExact) {
         std::array{original.decide(c.context, {Disposition::rejected, 1, 0, "wrong"})});
     ++c.id;
     EXPECT_TRUE(rejected.suppress(c));
-    c.identity += "x";
+    c.identity += 'x';
     EXPECT_FALSE(rejected.suppress(c));
     c.identity.pop_back();
     ++c.context.snapshot;
