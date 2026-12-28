@@ -7,3 +7,4 @@
 
 #include <didpix/buf/size.hpp>
 #include <didpix/buf/view.hpp>
+#include <didpix/buf/access.hpp>
