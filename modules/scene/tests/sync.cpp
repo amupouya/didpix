@@ -29,27 +29,34 @@ TEST(Sync, OffsetToleranceCutsAndMissingViews) {
     stop.request_stop();
     EXPECT_THROW(rig.sync(queries, out, stop.get_token()), std::runtime_error);
 }
+
 TEST(Sync, IrregularStreamAgainstEnumeration) {
     std::vector<Sample> samples;
     samples.reserve(200);
-    for (Id i = 0; i < 200; ++i)
+    for (Id i = 0; i < 200; ++i) {
         samples.push_back({i, static_cast<Time>(i * i), i % 3, i % 7 != 0});
+    }
     Series s({4, 6, Kind::lidar, {3}}, samples);
-    for (Time t = -10; t < 41000; t += 37)
+    for (Time t = -10; t < 41000; t += 37) {
         for (Id segment = 0; segment < 3; ++segment) {
             const Sample *best = nullptr;
-            for (const auto &row : samples)
+            for (const auto &row : samples) {
                 if (row.available && row.segment == segment &&
-                    (!best || std::abs(t - row.tick) < std::abs(t - best->tick)))
+                    (!best || std::abs(t - row.tick) < std::abs(t - best->tick))) {
                     best = &row;
+                }
+            }
             auto result = match(s, {segment, t, 50000});
             ASSERT_TRUE(result.record);
             EXPECT_EQ(result.record->sample.id, best->id);
         }
+    }
 }
+
 TEST(Sync, RigIdentity) {
     Series a({1, 1, Kind::camera, {4}}, {}), b({2, 3, Kind::camera, {4}}, {});
     EXPECT_THROW(Rig({a, a}), std::invalid_argument);
     EXPECT_THROW(Rig({a, b}), std::invalid_argument);
 }
+
 } // namespace didpix::scene

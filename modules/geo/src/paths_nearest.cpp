@@ -3,7 +3,9 @@
 #include "paths_runs.hpp"
 
 namespace didpix::geo {
+
 namespace {
+
 template <class Point>
 std::optional<PathHit<Point>> search(Point query, std::span<const Point> path, Presence mask) {
     using namespace path_detail;
@@ -28,18 +30,23 @@ std::optional<PathHit<Point>> search(Point query, std::span<const Point> path, P
             }
         },
         [](std::size_t) {});
-    if (!best)
+    if (!best) {
         return std::nullopt;
+    }
     return PathHit<Point>{
         point<Point>(best->point), {index, narrow(best->t), isolated}, narrow(best->distance)};
 }
+
 } // namespace
+
 std::optional<PathHit<Point2>> nearest_on_path(Point2 query, std::span<const Point2> path,
                                                Presence mask) {
     return search(query, path, mask);
 }
+
 std::optional<PathHit<Point3>> nearest_on_path(Point3 query, std::span<const Point3> path,
                                                Presence mask) {
     return search(query, path, mask);
 }
+
 } // namespace didpix::geo

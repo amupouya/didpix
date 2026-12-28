@@ -5,7 +5,9 @@
 #include <utility>
 
 namespace didpix::tensor {
+
 namespace {
+
 // One byte of the validation span represents one logical storage slot.
 // No payload is touched. Singleton padding lets the fixed-rank buf contract
 // validate dynamic ranks without duplicating its stride and alias proofs.
@@ -18,72 +20,99 @@ std::span<const std::byte> envelope(std::span<Byte> data, const Layout &layout, 
     std::ranges::copy(layout.strides(), strides.begin());
     const buf::View<Byte, N> slots(data.first(data.size() / item), shape, strides, layout.origin());
     const auto range = slots.footprint();
-    if (range.empty())
+    if (range.empty()) {
         return data.subspan(layout.origin() * item, 0);
+    }
     const auto first = static_cast<std::size_t>(range.data() - data.data());
     return data.subspan(first * item, range.size() * item);
 }
+
 } // namespace
+
 template <class Byte>
 BasicView<Byte>::BasicView(std::span<Byte> storage, DType type, Layout layout)
     : storage_(storage), type_(type), layout_(std::move(layout)) {
     const auto item = width(type);
     const auto rank = layout_.rank();
-    if (rank <= 4)
+    if (rank <= 4) {
         footprint_ = envelope<4>(storage, layout_, item);
-    else if (rank <= 8)
+    } else if (rank <= 8) {
         footprint_ = envelope<8>(storage, layout_, item);
-    else if (rank <= 16)
+    } else if (rank <= 16) {
         footprint_ = envelope<16>(storage, layout_, item);
-    else
+    } else {
         footprint_ = envelope<max_rank>(storage, layout_, item);
+    }
 }
+
 template <class Byte> std::span<Byte> BasicView<Byte>::flat() const {
-    if (!layout_.compact())
+    if (!layout_.compact()) {
         throw std::invalid_argument("Expected row-major tensor");
+    }
     return storage_.subspan(layout_.origin() * width(type_), layout_.bytes(type_));
 }
+
 template <class Byte>
 std::span<Byte> BasicView<Byte>::at(std::span<const std::size_t> index) const {
     const auto item = width(type_);
     return storage_.subspan(layout_.offset(index) * item, item);
 }
+
 template <class Byte> BasicView<Byte> BasicView<Byte>::rebind(Layout layout) const {
     return {storage_, type_, std::move(layout)};
 }
-template <class Byte> View BasicView<Byte>::read() const { return {storage_, type_, layout_}; }
+
+template <class Byte> View BasicView<Byte>::read() const {
+    return {storage_, type_, layout_};
+}
+
 template class BasicView<std::byte>;
 template class BasicView<const std::byte>;
 
 Tensor::Tensor(DType type, Shape shape, std::size_t max_bytes, Order order)
     : type_(type), layout_(std::move(shape), order) {
     const auto n = layout_.bytes(type);
-    if (n > max_bytes)
+    if (n > max_bytes) {
         throw std::length_error("Tensor byte budget exceeded");
+    }
     storage_.resize(n);
 }
-View Tensor::read() const & { return {storage_, type_, layout_}; }
-Writable Tensor::write() & { return {storage_, type_, layout_}; }
+
+View Tensor::read() const & {
+    return {storage_, type_, layout_};
+}
+
+Writable Tensor::write() & {
+    return {storage_, type_, layout_};
+}
 
 void check_output(const View &a, const Writable &b) {
-    if (a.layout().shape() != b.layout().shape())
+    if (a.layout().shape() != b.layout().shape()) {
         throw std::invalid_argument("Tensor shape mismatch");
+    }
     buf::disjoint(a.footprint(), b.footprint());
 }
+
 void checkpoint(const std::stop_token &stop) {
-    if (stop.stop_requested())
+    if (stop.stop_requested()) {
         throw std::runtime_error("Tensor operation cancelled");
+    }
 }
+
 namespace {
+
 void walk(const Layout &a, const Layout &b, const BlockSink &sink, const std::stop_token &stop) {
     checkpoint(stop);
-    if (!sink || a.shape() != b.shape())
+    if (!sink || a.shape() != b.shape()) {
         throw std::invalid_argument("Invalid paired traversal");
-    if (!a.size())
+    }
+    if (!a.size()) {
         return;
+    }
     auto rank = a.rank();
-    while (rank && a.shape()[rank - 1] == 1)
+    while (rank && a.shape()[rank - 1] == 1) {
         --rank;
+    }
     const bool linear = a.compact() && b.compact();
     auto row = linear ? a.size() : a.shape()[rank - 1];
     const auto da = linear ? 1 : a.strides()[rank - 1], db = linear ? 1 : b.strides()[rank - 1];
@@ -111,12 +140,16 @@ void walk(const Layout &a, const Layout &b, const BlockSink &sink, const std::st
     }
     checkpoint(stop);
 }
+
 } // namespace
+
 void blocks(const View &a, const View &b, const BlockSink &sink, const std::stop_token &stop) {
     walk(a.layout(), b.layout(), sink, stop);
 }
+
 void blocks(const View &a, const Writable &b, const BlockSink &sink, const std::stop_token &stop) {
     check_output(a, b);
     walk(a.layout(), b.layout(), sink, stop);
 }
+
 } // namespace didpix::tensor

@@ -1,8 +1,11 @@
 #include <didpix/geo/boxes.hpp>
 #include <gtest/gtest.h>
 #include <array>
+
 namespace {
+
 using namespace didpix::geo;
+
 TEST(Windows, RetainsSourceSlotsAcrossDisjointCrops) {
     const std::array input{XYXY{-2, 0, 2, 4}, XYXY{4, 0, 6, 2}, XYXY{1, 1, 7, 3}};
     std::array<ClippedBox, 3> out;
@@ -21,6 +24,7 @@ TEST(Windows, RetainsSourceSlotsAcrossDisjointCrops) {
     EXPECT_EQ(denormalize(XYWH{.25, 0, .5, 1}, {8, 4}), (XYWH{2, 0, 4, 4}));
     EXPECT_EQ(validate(input[0], XYXY{0, 0, 4, 4}).in_bounds, false);
 }
+
 TEST(Windows, SeparatesBoundaryFromHalfOpenMembership) {
     XYXY b{0, 0, 5, 4};
     EXPECT_TRUE(contains(b, 0, 1));
@@ -30,4 +34,5 @@ TEST(Windows, SeparatesBoundaryFromHalfOpenMembership) {
     EXPECT_EQ(locate(b, 1, 1), BoxLocation::inside);
     EXPECT_EQ(locate(b, 6, 1), BoxLocation::outside);
 }
+
 } // namespace

@@ -2,8 +2,11 @@
 #include <gtest/gtest.h>
 #include <array>
 #include <limits>
+
 namespace {
+
 using namespace didpix::tensor;
+
 TEST(Layout, CompactAndColumnMajor) {
     Layout a({2, 3, 4}), b({2, 3, 4}, Order::column);
     EXPECT_EQ(a.strides(), (Strides{12, 4, 1}));
@@ -17,6 +20,7 @@ TEST(Layout, CompactAndColumnMajor) {
     EXPECT_EQ(b.offset(Shape{1, 1, 2}), 15u);
     EXPECT_EQ(Layout({2, 3}, {4, -1}, 2).offset(Shape{1, 2}), 4u);
 }
+
 TEST(Layout, ScalarsEmptyAndOverflow) {
     constexpr auto m = std::numeric_limits<std::size_t>::max();
     EXPECT_EQ(Layout({}).size(), 1u);
@@ -29,6 +33,7 @@ TEST(Layout, ScalarsEmptyAndOverflow) {
     EXPECT_THROW((void)width(static_cast<DType>(255)), std::invalid_argument);
     EXPECT_THROW((void)Layout({2}, Strides{-1}).offset(Shape{1}), std::out_of_range);
 }
+
 TEST(Layout, DynamicDimensions) {
     std::int64_t dims[]{-1, 3, 4};
     EXPECT_TRUE(matches(Shape{2, 3, 4}, dims));
@@ -46,4 +51,5 @@ TEST(Layout, DynamicDimensions) {
     EXPECT_THROW((void)axis(-4, 3), std::out_of_range);
     EXPECT_THROW((void)axis(0, 0), std::out_of_range);
 }
+
 } // namespace

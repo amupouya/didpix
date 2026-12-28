@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 namespace {
+
 using namespace didpix::geo;
 
 TEST(Clip, RetainsAllPositionsAndSourceCoordinates) {
@@ -38,4 +39,5 @@ TEST(Clip, RejectsInvalidWindowOrRow) {
     EXPECT_THROW(clip(std::array{box}, {}, out), std::invalid_argument);
     EXPECT_THROW(clip(std::array{XYXY{}}, box, out), std::invalid_argument);
 }
+
 } // namespace

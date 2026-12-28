@@ -1,6 +1,8 @@
 #include <didpix/img/color.hpp>
 #include <gtest/gtest.h>
+
 namespace didpix::img {
+
 TEST(Color, PrimaryWeightsAndAlpha) {
     unsigned char p[]{255, 0, 0, 0, 255, 0, 0, 0, 255};
     View src({std::as_bytes(std::span(p)), DType::u8, tensor::Layout({1, 3, 3})}, Format::rgb);
@@ -17,6 +19,7 @@ TEST(Color, PrimaryWeightsAndAlpha) {
     color(bgra.read(), gray);
     EXPECT_EQ(gray.row(0)[0], std::byte{76});
 }
+
 TEST(Color, AllPairsAndKnownHue) {
     for (auto a : {Format::gray, Format::rgb, Format::rgba, Format::bgr, Format::bgra, Format::hsv,
                    Format::lab, Format::ycrcb}) {
@@ -32,10 +35,12 @@ TEST(Color, AllPairsAndKnownHue) {
     color({from.read(), Format::rgb}, {to.write(), Format::hsv});
     EXPECT_EQ(to.read().flat()[0], std::byte{60});
 }
+
 TEST(Color, RejectsUnsupportedDepth) {
     tensor::Tensor a(DType::u16, {1, 1, 3}, 6), b(DType::u16, {1, 1, 3}, 6);
     EXPECT_THROW(color({a.read(), Format::rgb}, {b.write(), Format::lab}), std::invalid_argument);
 }
+
 TEST(Color, DerivedSpaceAcrossPartialTiles) {
     tensor::Tensor a(DType::u8, {257, 513}, 257 * 513), b(DType::u8, {257, 513, 3}, 257 * 513 * 3);
     a.write().flat().back() = std::byte{155};
@@ -45,6 +50,7 @@ TEST(Color, DerivedSpaceAcrossPartialTiles) {
     EXPECT_EQ(data[data.size() - 2], std::byte{0});
     EXPECT_EQ(data[data.size() - 4], std::byte{0});
 }
+
 TEST(Color, HighDepthAndFloatAlpha) {
     std::uint16_t pixels[]{65535, 0, 0};
     std::uint16_t gray[1]{};
@@ -59,4 +65,5 @@ TEST(Color, HighDepthAndFloatAlpha) {
     EXPECT_FLOAT_EQ(result[0], .25f);
     EXPECT_FLOAT_EQ(result[3], 1.f);
 }
+
 } // namespace didpix::img

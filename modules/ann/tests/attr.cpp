@@ -5,7 +5,9 @@
 #include <stdexcept>
 
 namespace didpix::ann {
+
 namespace {
+
 using enum FieldType;
 using enum AttrError;
 constexpr auto top = std::numeric_limits<std::uint64_t>::max();
@@ -172,18 +174,23 @@ TEST(Attributes, BatchedSparseRecordsAgreeWithIndependentFieldChecks) {
         assigned[i] = {Assignment{20, v.first(1)}, Assignment{7, v.subspan(1, 1)},
                        Assignment{1, v.last(1)}};
         rows[i] = std::span<const Assignment>(assigned[i]).first(i % 5 == 0 ? 2 : 3);
-        if (i % 5 == 0)
+        if (i % 5 == 0) {
             reference.push_back({i, 1, missing});
-        if (part < -3 || part > 3)
+        }
+        if (part < -3 || part > 3) {
             reference.push_back({i, 7, range});
-        if (i % 17 == 0)
+        }
+        if (i % 17 == 0) {
             reference.push_back({i, 20, nonfinite});
-        else if (quality > 1.)
+        } else if (quality > 1.) {
             reference.push_back({i, 20, range});
+        }
     }
     const auto report = fields.validate(rows, budget);
     EXPECT_TRUE(report.complete);
     EXPECT_EQ(report.issues, reference);
 }
+
 } // namespace
+
 } // namespace didpix::ann

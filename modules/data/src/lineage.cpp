@@ -1,26 +1,35 @@
 #include <didpix/data/lineage.hpp>
 #include <algorithm>
 #include <numeric>
+
 namespace didpix::data {
+
 namespace {
+
 bool gap(Origin o) {
     return o == Origin::unavailable || o == Origin::withheld || o == Origin::external;
 }
+
 } // namespace
+
 const Node *Lineage::find(Ref ref) const & {
     auto it = std::ranges::lower_bound(nodes_, ref, {}, &Node::ref);
     return it == nodes_.end() || it->ref != ref ? nullptr : &*it;
 }
+
 std::size_t Lineage::index(Ref ref) const {
     auto p = find(ref);
-    if (!p)
+    if (!p) {
         throw std::invalid_argument("Unregistered lineage endpoint");
+    }
     return p - nodes_.data();
 }
+
 std::span<const Edge> Lineage::parents(Ref r) const & {
     auto i = index(r);
     return std::span<const Edge>(edges_).subspan(offsets_[i], offsets_[i + 1] - offsets_[i]);
 }
+
 Lineage::Lineage(std::span<const Node> nodes, std::span<const Edge> edges, Limits l) {
     auto n = nodes.size();
     l.check(n);
@@ -31,13 +40,15 @@ Lineage::Lineage(std::span<const Node> nodes, std::span<const Edge> edges, Limit
     l.charge(bytes, edges.size(), sizeof(Edge) + 3 * sizeof(std::size_t));
     nodes_.assign(nodes.begin(), nodes.end());
     std::ranges::sort(nodes_, {}, &Node::ref);
-    if (std::ranges::adjacent_find(nodes_, {}, &Node::ref) != nodes_.end())
+    if (std::ranges::adjacent_find(nodes_, {}, &Node::ref) != nodes_.end()) {
         throw std::invalid_argument("Duplicate revision");
+    }
     edges_.assign(edges.begin(), edges.end());
     auto slot = [](auto &e) { return std::pair(e.output, e.ordinal); };
     std::ranges::sort(edges_, {}, slot);
-    if (std::ranges::adjacent_find(edges_, {}, slot) != edges_.end())
+    if (std::ranges::adjacent_find(edges_, {}, slot) != edges_.end()) {
         throw std::invalid_argument("Duplicate parent slot");
+    }
     offsets_.resize(n + 1);
     reverse_.resize(n + 1);
     sources_.reserve(edges.size());
@@ -46,8 +57,9 @@ Lineage::Lineage(std::span<const Node> nodes, std::span<const Edge> edges, Limit
         l.check();
         auto a = index(e.output), b = index(e.input);
         if (a == b ||
-            (e.input.key.dataset != e.output.key.dataset && nodes_[b].origin != Origin::external))
+            (e.input.key.dataset != e.output.key.dataset && nodes_[b].origin != Origin::external)) {
             throw std::invalid_argument("Invalid lineage edge");
+        }
         ++offsets_[a + 1];
         ++reverse_[b + 1];
         sources_.push_back(a);
@@ -60,31 +72,39 @@ Lineage::Lineage(std::span<const Node> nodes, std::span<const Edge> edges, Limit
         auto kind = node.origin;
         degree[i] = offsets_[i + 1];
         if (kind > Origin::external || bool(degree[i]) != (kind == Origin::derived) ||
-            ((kind == Origin::generated || kind == Origin::derived) && !node.operation))
+            ((kind == Origin::generated || kind == Origin::derived) && !node.operation)) {
             throw std::invalid_argument("Inconsistent lineage source");
-        if (!degree[i])
+        }
+        if (!degree[i]) {
             order_.push_back(i);
+        }
     }
     std::partial_sum(offsets_.begin(), offsets_.end(), offsets_.begin());
     std::partial_sum(reverse_.begin(), reverse_.end(), reverse_.begin());
     children_.resize(edges.size());
     auto cursor = reverse_;
-    for (std::size_t i = 0; i < edges.size(); ++i)
+    for (std::size_t i = 0; i < edges.size(); ++i) {
         children_[cursor[targets_[i]]++] = sources_[i];
+    }
     for (std::size_t j = 0; j < order_.size(); ++j) {
         l.check();
         auto k = order_[j];
-        for (auto i = reverse_[k]; i < reverse_[k + 1]; ++i)
-            if (!--degree[children_[i]])
+        for (auto i = reverse_[k]; i < reverse_[k + 1]; ++i) {
+            if (!--degree[children_[i]]) {
                 order_.push_back(children_[i]);
+            }
+        }
     }
-    if (order_.size() != n)
+    if (order_.size() != n) {
         throw std::invalid_argument("Cyclic derivation");
+    }
 }
+
 Trace Lineage::trace(Ref ref, Walk direction, Limits l) const {
     l.check();
-    if (direction > Walk::descendants)
+    if (direction > Walk::descendants) {
         throw std::invalid_argument("Invalid direction");
+    }
     std::size_t bytes = 0;
     l.charge(bytes, nodes_.size(), 1 + sizeof(std::size_t));
     auto start = index(ref);
@@ -112,14 +132,16 @@ Trace Lineage::trace(Ref ref, Walk direction, Limits l) const {
             l.charge(bytes, 1, sizeof(Ref));
             result.roots.push_back(n.ref);
         }
-        for (auto i = offsets[k]; i < offsets[k + 1]; ++i)
+        for (auto i = offsets[k]; i < offsets[k + 1]; ++i) {
             if (!seen[targets[i]]) {
                 seen[targets[i]] = true;
                 q.push_back(targets[i]);
             }
+        }
     }
     return result;
 }
+
 std::optional<std::vector<Edge>> Lineage::path(Ref from, Ref to, Limits l) const {
     l.check();
     auto a = index(from), b = index(to);
@@ -150,6 +172,7 @@ std::optional<std::vector<Edge>> Lineage::path(Ref from, Ref to, Limits l) const
     }
     return {};
 }
+
 std::vector<Lineage::Family> Lineage::families(Limits l) const {
     l.check(nodes_.size());
     l.emit(nodes_.size());
@@ -161,10 +184,11 @@ std::vector<Lineage::Family> Lineage::families(Limits l) const {
     for (auto i : order_) {
         l.check();
         out[i].unresolved = gap(nodes_[i].origin);
-        for (auto j = offsets_[i]; j < offsets_[i + 1]; ++j)
+        for (auto j = offsets_[i]; j < offsets_[i + 1]; ++j) {
             out[i].unresolved |= out[targets_[j]].unresolved;
+        }
     }
-    for (std::size_t i = 0; i < nodes_.size(); ++i)
+    for (std::size_t i = 0; i < nodes_.size(); ++i) {
         if (!seen[i]) {
             q.clear();
             q.push_back(i);
@@ -179,12 +203,16 @@ std::vector<Lineage::Family> Lineage::families(Limits l) const {
                 l.check();
                 auto v = q[k];
                 out[v].leader = nodes_[i].ref;
-                for (auto j = offsets_[v]; j < offsets_[v + 1]; ++j)
+                for (auto j = offsets_[v]; j < offsets_[v + 1]; ++j) {
                     visit(targets_[j]);
-                for (auto j = reverse_[v]; j < reverse_[v + 1]; ++j)
+                }
+                for (auto j = reverse_[v]; j < reverse_[v + 1]; ++j) {
                     visit(children_[j]);
+                }
             }
         }
+    }
     return out;
 }
+
 } // namespace didpix::data

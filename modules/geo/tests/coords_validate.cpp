@@ -7,6 +7,7 @@
 #include <vector>
 
 namespace {
+
 using namespace didpix::geo;
 using enum PointStatus;
 using Limits = std::numeric_limits<double>;
@@ -59,4 +60,5 @@ TEST(Validate, LargeBatchPreservesInputAndGuardRows) {
         ASSERT_EQ(out[i + 1], i == n / 2 ? missing : valid);
     }
 }
+
 } // namespace

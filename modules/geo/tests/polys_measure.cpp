@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 namespace {
+
 using namespace didpix::geo;
 
 TEST(Measure, OffCenterHoleSubtractsAreaAndAddsPerimeter) {
@@ -50,4 +51,5 @@ TEST(Measure, LargeOffsetPreservesFractionalCentroid) {
     const Polys input{{{{s, s}, {s + 3, s}, {s + 3, s + 1}, {s, s + 1}}, {}}};
     EXPECT_EQ(measure(input).centroid, (Point2{s + 1.5, s + 0.5}));
 }
+
 } // namespace

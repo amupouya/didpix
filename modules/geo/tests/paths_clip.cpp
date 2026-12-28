@@ -7,6 +7,7 @@
 #include <stdexcept>
 
 namespace {
+
 using namespace didpix::geo;
 using Limits = std::numeric_limits<double>;
 
@@ -28,6 +29,7 @@ TEST(Clip, ExcursionSplitsPiecesWithOriginalParameters) {
     EXPECT_EQ(out[1].kind, HitKind::empty);
     EXPECT_EQ(out[3].kind, HitKind::empty);
 }
+
 TEST(Clip, TangencyRepeatsAndFaceContact) {
     const std::array path{Point2{-1, 1}, Point2{1, -1}, Point2{1, 1}, Point2{1, 1}, Point2{2, 1}};
     std::array<PathClip<Point2>, 5> out{};
@@ -42,6 +44,7 @@ TEST(Clip, TangencyRepeatsAndFaceContact) {
     EXPECT_FALSE(out[3].starts_piece);
     EXPECT_EQ(out[3].last, path.back());
 }
+
 TEST(Clip, SpatialSlabAndSingletonAcrossGap) {
     const std::array path{Point3{1, 1, -1}, Point3{1, 1, 3}, Point3{0, Limits::quiet_NaN(), 0},
                           Point3{1, 1, 2}};
@@ -57,6 +60,7 @@ TEST(Clip, SpatialSlabAndSingletonAcrossGap) {
     EXPECT_TRUE(out[3].starts_piece);
     EXPECT_EQ(out[3].kind, HitKind::point);
 }
+
 TEST(Clip, BoundsSizesAndEmptyPaths) {
     const std::array path{Point2{}};
     std::array<PathClip<Point2>, 1> out{};
@@ -71,7 +75,7 @@ TEST(Clip, BoundsSizesAndEmptyPaths) {
 
 TEST(Clip, InterpolatedCutsStayExactlyOnTheirDefiningFaces) {
     std::array<PathClip<Point2>, 2> out{};
-    for (int a = -30; a < 0; ++a)
+    for (int a = -30; a < 0; ++a) {
         for (int b = 1; b <= 30; ++b) {
             const std::array path{Point2{double(a), 1}, Point2{double(b), 1}};
             clip(path, {0, 0}, {1, 1}, out);
@@ -80,6 +84,7 @@ TEST(Clip, InterpolatedCutsStayExactlyOnTheirDefiningFaces) {
             ASSERT_DOUBLE_EQ(out[0].t0, double(-a) / (b - a));
             ASSERT_DOUBLE_EQ(out[0].t1, double(1 - a) / (b - a));
         }
+    }
     const std::array huge{Point2{-1e200, 0}, Point2{1e200, 0}};
     EXPECT_THROW(clip(huge, {0, 0}, {1, 1}, out), std::range_error);
 }
@@ -92,4 +97,5 @@ TEST(Clip, NonDyadicCornerContactIsOneExactPosition) {
     EXPECT_EQ(out[0].first, Point2{});
     EXPECT_EQ(out[0].last, Point2{});
 }
+
 } // namespace

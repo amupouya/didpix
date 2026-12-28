@@ -6,6 +6,7 @@
 #include <random>
 
 namespace {
+
 using namespace didpix;
 using raster::ContourBudget;
 using raster::contours;
@@ -25,12 +26,13 @@ TEST(Contours, NestedIslandHolesAndTileSeams) {
     const mask::Shape grid{9, 9, 3};
     std::vector<mask::Run> spans;
     for (unsigned y = 1; y <= 7; ++y) {
-        if (y == 1 || y == 7)
+        if (y == 1 || y == 7) {
             spans.push_back({2, y, 1, 8});
-        else {
+        } else {
             spans.push_back({2, y, 1, 2});
-            if (y == 4)
+            if (y == 4) {
                 spans.push_back({2, y, 4, 5});
+            }
             spans.push_back({2, y, 7, 8});
         }
     }
@@ -96,51 +98,61 @@ void verify(const std::vector<std::uint8_t> &pixels, unsigned n) {
     const auto inside = [&](unsigned x, unsigned y) { return x < n && y < n && pixels[y * n + x]; };
     unsigned area = 0, perimeter = 0;
     std::vector<geo::Point2> centers;
-    for (unsigned y = 0; y < n; ++y)
+    for (unsigned y = 0; y < n; ++y) {
         for (unsigned x = 0; x < n; ++x) {
             centers.push_back({x + .5, y + .5});
-            if (!inside(x, y))
+            if (!inside(x, y)) {
                 continue;
+            }
             ++area;
             perimeter +=
                 4 - inside(x - 1, y) - inside(x + 1, y) - inside(x, y - 1) - inside(x, y + 1);
         }
+    }
     auto p = contours(mask::dense(pixels, {n, n}), mask::rect(0, 0, n, n), {n * n, 4 * n * n});
     auto m = geo::measure(p);
     ASSERT_EQ(m.area, area);
     ASSERT_EQ(m.perimeter, perimeter);
     std::vector<geo::Location> locations(pixels.size());
     geo::locate(p, centers, locations);
-    for (std::size_t i = 0; i < pixels.size(); ++i)
+    for (std::size_t i = 0; i < pixels.size(); ++i) {
         ASSERT_EQ(locations[i], pixels[i] ? geo::Location::inside : geo::Location::outside);
+    }
 }
+
 TEST(Contours, AllThreeByThreePatternsAndSeededGrids) {
     std::vector<std::uint8_t> p(9);
     for (unsigned bits = 0; bits < 512; ++bits) {
         SCOPED_TRACE(bits);
-        for (unsigned i = 0; i < 9; ++i)
+        for (unsigned i = 0; i < 9; ++i) {
             p[i] = (bits >> i) & 1;
+        }
         ASSERT_NO_FATAL_FAILURE(verify(p, 3));
     }
     std::mt19937 gen(9234);
     p.resize(17 * 17);
     for (unsigned k = 1; k < 40; ++k) {
         SCOPED_TRACE(k);
-        for (auto &v : p)
+        for (auto &v : p) {
             v = gen() % 40 < k;
+        }
         ASSERT_NO_FATAL_FAILURE(verify(p, 17));
     }
 }
+
 TEST(Contours, CheckerboardHonorsLimitsBeforeUnboundedOutput) {
     const mask::Shape shape{4096, 4096};
     std::vector<std::uint8_t> bytes(mask::cells(shape));
-    for (unsigned i = 0; i < bytes.size(); ++i)
+    for (unsigned i = 0; i < bytes.size(); ++i) {
         bytes[i] = (i ^ (i / 4096)) & 1;
+    }
     auto input = mask::dense(bytes, shape);
     EXPECT_THROW((void)contours(input, mask::full(shape), {4096, 16384}), std::length_error);
     auto crop = contours(input, mask::rect(17, 19, 81, 83), {2048, 8192});
     ASSERT_EQ(crop.size(), 2048u);
-    for (const auto &part : crop)
+    for (const auto &part : crop) {
         EXPECT_EQ(part.shell.size(), 4u);
+    }
 }
+
 } // namespace

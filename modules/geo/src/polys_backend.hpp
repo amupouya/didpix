@@ -12,10 +12,12 @@ using Handle = GEOSContextHandle_t;
 
 // A reentrant context outlives every geometry created within the operation.
 using Context = std::unique_ptr<GEOSContextHandle_HS, decltype(&GEOS_finish_r)>;
+
 inline Context context() {
     Context ctx{GEOS_init_r(), GEOS_finish_r};
-    if (!ctx)
+    if (!ctx) {
         throw std::bad_alloc();
+    }
     return ctx;
 }
 
@@ -23,16 +25,20 @@ struct Destroy {
     Handle ctx;
     void operator()(GEOSGeometry *p) const { GEOSGeom_destroy_r(ctx, p); }
 };
+
 using Geometry = std::unique_ptr<GEOSGeometry, Destroy>;
 
 inline Geometry own(Handle ctx, GEOSGeometry *p) {
-    if (!p)
+    if (!p) {
         throw std::runtime_error("Polygon geometry operation failed");
+    }
     return Geometry{p, Destroy{ctx}};
 }
+
 inline bool predicate(char code) {
-    if (code != 0 && code != 1)
+    if (code != 0 && code != 1) {
         throw std::runtime_error("Polygon predicate failed");
+    }
     return code == 1;
 }
 
@@ -45,5 +51,7 @@ struct Region {
     Geometry geometry;
     double area;
 };
+
 PolyOverlap score(Handle ctx, const Region &a, const Region &b);
+
 } // namespace didpix::geo::poly_detail

@@ -24,6 +24,7 @@ TEST(Calib, VersionsGapsAndMetricChain) {
                  std::invalid_argument);
     EXPECT_THROW(History(cam, {{1, 0, 0, 11, left}}), std::invalid_argument);
 }
+
 TEST(Calib, MovingRigAtLargeEpoch) {
     constexpr Time t = 1700000000000000000;
     geo::Pose a({2}, {3}), b({2}, {3}, {}, {8, 0, 0});
@@ -39,6 +40,7 @@ TEST(Calib, MovingRigAtLargeEpoch) {
     EXPECT_EQ(link->pose.translation().x, -4);
     EXPECT_THROW(Trajectory(9, {{0, t, a}, {0, t, b}}), std::invalid_argument);
 }
+
 TEST(Calib, PixelTransformAndVisibility) {
     Optics lens{geo::Camera(10, 10, 4, 3), {10, 8}};
     auto out = lens.transformed(
@@ -58,4 +60,5 @@ TEST(Calib, PixelTransformAndVisibility) {
     EXPECT_EQ(results[3].status, Sight::missing);
     EXPECT_EQ(results[4].status, Sight::nonfinite);
 }
+
 } // namespace didpix::scene

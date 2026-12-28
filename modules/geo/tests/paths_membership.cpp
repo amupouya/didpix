@@ -1,8 +1,11 @@
 #include <didpix/geo/paths.hpp>
 #include <gtest/gtest.h>
 #include <array>
+
 namespace {
+
 using namespace didpix::geo;
+
 TEST(Membership, EndpointsAndPointSegments) {
     EXPECT_TRUE(on_segment(Segment2{{0, 0}, {4, 0}}, {4, 0}));
     EXPECT_FALSE(on_segment(Segment2{{0, 0}, {4, 0}}, {5, 0}));
@@ -16,4 +19,5 @@ TEST(Membership, EndpointsAndPointSegments) {
     EXPECT_EQ(flags[0], 1);
     EXPECT_EQ(flags[1], 0);
 }
+
 } // namespace

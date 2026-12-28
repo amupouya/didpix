@@ -1,7 +1,9 @@
 #include <didpix/data/sample.hpp>
 #include <gtest/gtest.h>
 #include <array>
+
 namespace didpix::data {
+
 TEST(Sample, PreservesQualifiedAliasesSlotsAndEvidenceAfterInputExpires) {
     auto create = [] {
         std::string alias("00\0a", 4);
@@ -38,6 +40,7 @@ TEST(Sample, PreservesQualifiedAliasesSlotsAndEvidenceAfterInputExpires) {
     EXPECT_TRUE(batch.resolve(0, {"camera", "a"}).empty());
     EXPECT_FALSE(batch.find({1, 0}));
 }
+
 TEST(Sample, BadMiddleRowsAndBoundedDiagnostics) {
     Slot bad{.role = 0, .extent = Extent{2, 0}};
     Label label{{1, {0, 0}}, 0};
@@ -57,10 +60,12 @@ TEST(Sample, BadMiddleRowsAndBoundedDiagnostics) {
                  std::invalid_argument);
     EXPECT_NO_THROW(validate_offsets(std::array<std::size_t, 1>{0}, 0));
 }
+
 TEST(Sample, BoundsAndCancellation) {
     std::vector<Sample> rows(4096);
-    for (std::size_t i = 0; i < rows.size(); ++i)
+    for (std::size_t i = 0; i < rows.size(); ++i) {
         rows[i].ref = {{3, i}, 0};
+    }
     Samples s(rows);
     EXPECT_EQ(s.find({3, 4095})->ref.revision, 0u);
     EXPECT_THROW(Samples(rows, Limits{.bytes = s.bytes() - 1}), std::length_error);
@@ -71,6 +76,7 @@ TEST(Sample, BoundsAndCancellation) {
     EXPECT_THROW(Limits{}.charge(bytes, SIZE_MAX, 2), std::overflow_error);
     EXPECT_TRUE(inspect({}).valid());
 }
+
 TEST(Sample, TypedColumnsRejectStaleScopeAndWrongTypes) {
     Cell cells[]{{Subject{{{5, 3}, 2}}, Id{42}}};
     Column scores{{1, 4}, 0, {5, 9}, 2, cells};
@@ -81,6 +87,7 @@ TEST(Sample, TypedColumnsRejectStaleScopeAndWrongTypes) {
     cells[0].value = true;
     EXPECT_THROW(scores.validate({5, 9}), std::invalid_argument);
 }
+
 TEST(Sample, StreamingInspectionAndDistinctFrames) {
     Slot a{.role = 1, .asset = Version{8, 1}, .frame = 0}, b = a;
     b.frame = 1;
@@ -91,17 +98,20 @@ TEST(Sample, StreamingInspectionAndDistinctFrames) {
     b.interval = Window{1, 1};
     EXPECT_EQ(inspect(rows, {}, false).issues.front().row, 1u);
 }
+
 } // namespace didpix::data
 
 namespace didpix::data {
+
 TEST(Sample, MillionKeysFitBoundedStreamingInspection) {
     constexpr std::size_t chunk = 2048, total = 1000000;
     std::vector<Sample> batch(chunk);
     std::size_t visited = 0, peak = 0;
     while (visited < total) {
         auto n = std::min(chunk, total - visited);
-        for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t i = 0; i < n; ++i) {
             batch[i].ref = {{7, visited + i}, 1};
+        }
         auto part = std::span<const Sample>(batch).first(n);
         auto report = inspect(part, {.rows = chunk, .bytes = 0, .output = 0}, false);
         ASSERT_TRUE(report.valid());
@@ -112,4 +122,5 @@ TEST(Sample, MillionKeysFitBoundedStreamingInspection) {
     EXPECT_EQ(visited, total);
     EXPECT_EQ(peak, chunk * sizeof(Sample));
 }
+
 } // namespace didpix::data

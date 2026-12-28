@@ -7,6 +7,7 @@
 #include <stdexcept>
 
 namespace {
+
 using namespace didpix::geo;
 using std::numbers::pi;
 
@@ -71,4 +72,5 @@ TEST(Relations, CropReturnsActualPolygon) {
     EXPECT_TRUE(clip(b, {2, 2, 3, 3}).empty());
     EXPECT_THROW((void)clip(b, {0, 0, 0, 2}), std::invalid_argument);
 }
+
 } // namespace

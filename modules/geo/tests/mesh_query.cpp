@@ -1,8 +1,11 @@
 #include <didpix/geo/mesh.hpp>
 #include <gtest/gtest.h>
+
 namespace {
+
 using namespace didpix::geo;
 const Mesh surface({{0, 0, 2}, {4, 0, 2}, {0, 4, 2}}, {{0, 1, 2}});
+
 TEST(SurfaceQuery, RayDistanceBoundaryAndMisses) {
     Ray rays[]{{{1, 2, 8}, {0, 0, -3}},
                {{2, 2, 0}, {0, 0, 1}},
@@ -16,23 +19,27 @@ TEST(SurfaceQuery, RayDistanceBoundaryAndMisses) {
     EXPECT_EQ(out[0]->weights, (std::array<double, 3>{.25, .25, .5}));
     ASSERT_TRUE(out[1]);
     EXPECT_EQ(out[1]->point, (Point3{2, 2, 2}));
-    for (unsigned i = 2; i < 5; ++i)
+    for (unsigned i = 2; i < 5; ++i) {
         EXPECT_FALSE(out[i]);
+    }
     EXPECT_THROW((void)surface.hit(Ray{}), std::invalid_argument);
     EXPECT_THROW(surface.hit(rays, {}), std::invalid_argument);
 }
+
 TEST(SurfaceQuery, OrthogonalEdgeAndVertexProjections) {
     Point3 points[]{{1, 2, -2}, {4, 4, 2}, {-1, -1, 3}};
     std::optional<SurfaceHit> out[3];
     surface.nearest(points, out);
-    for (auto h : out)
+    for (auto h : out) {
         ASSERT_TRUE(h);
+    }
     EXPECT_EQ(out[0]->point, (Point3{1, 2, 2}));
     EXPECT_EQ(out[1]->point, (Point3{2, 2, 2}));
     EXPECT_EQ(out[2]->point, (Point3{0, 0, 2}));
     EXPECT_NEAR(out[2]->distance, std::sqrt(3.), 1e-14);
     EXPECT_THROW((void)surface.nearest({0, 0, NAN}), std::invalid_argument);
 }
+
 TEST(SurfaceQuery, SpatialIndexKeepsFirstSourceFace) {
     std::vector<Point3> points;
     std::vector<Face> faces;
@@ -52,4 +59,5 @@ TEST(SurfaceQuery, SpatialIndexKeepsFirstSourceFace) {
         EXPECT_EQ(hit->face, i);
     }
 }
+
 } // namespace

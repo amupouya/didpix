@@ -35,6 +35,7 @@ struct Polygon {
 
 /// Owned, potentially disconnected area. Separate components may meet at points.
 using Polys = std::vector<Polygon>;
+
 /// A borrowed collection used for the duration of a call.
 using PolyView = std::span<const Polygon>;
 
@@ -62,6 +63,7 @@ enum class Winding : std::uint8_t { clockwise, counterclockwise };
 
 /// Inspect the direction of a simple ring without changing the order of its vertices.
 [[nodiscard]] Winding winding(std::span<const Point2> ring);
+
 /// Signed area in squared input units. Counterclockwise rings have positive area.
 [[nodiscard]] double signed_area(std::span<const Point2> ring);
 
@@ -75,6 +77,7 @@ struct PolyMetrics {
 
 /// Measure the whole region, subtracting holes regardless of their winding.
 [[nodiscard]] PolyMetrics measure(PolyView input);
+
 /// Return the filled area in squared coordinates.
 [[nodiscard]] double area(PolyView input);
 
@@ -83,12 +86,16 @@ enum class Location : std::uint8_t { outside, boundary, inside };
 
 /// Classify a point relative to the filled region.
 [[nodiscard]] Location locate(PolyView region, Point2 point);
+
 /// Prepare the region once for all queries. Keep query order and length.
 void locate(PolyView region, std::span<const Point2> points, std::span<Location> output);
+
 /// True only for interior points.
 [[nodiscard]] bool contains(PolyView region, Point2 point);
+
 /// True for interior and boundary points, including hole edges.
 [[nodiscard]] bool covers(PolyView region, Point2 point);
+
 /// Test whether every point of a nonempty candidate belongs to the closed region.
 [[nodiscard]] bool covers(PolyView region, PolyView candidate);
 
@@ -96,12 +103,16 @@ void locate(PolyView region, std::span<const Point2> points, std::span<Location>
 /// ordered from their smallest (x,y) vertex, with counterclockwise shells and
 /// clockwise holes. Isolated point and edge contacts contribute no area.
 [[nodiscard]] Polys intersection(PolyView a, PolyView b);
+
 /// Combine the filled interiors of both regions.
 [[nodiscard]] Polys unite(PolyView a, PolyView b);
+
 /// Keep the portion of a outside b.
 [[nodiscard]] Polys difference(PolyView a, PolyView b);
+
 /// Keep areas covered by exactly one of the inputs.
 [[nodiscard]] Polys symmetric_difference(PolyView a, PolyView b);
+
 /// Intersect with a finite, positive-area rectangle in the original coordinates.
 [[nodiscard]] Polys clip(PolyView input, XYXY window);
 
@@ -113,14 +124,17 @@ struct PolyOverlap {
 
 /// Compute area overlap without exporting the intersection vertices.
 [[nodiscard]] PolyOverlap overlap(PolyView a, PolyView b);
+
 /// Score corresponding pairs. The three spans must have the same length.
 void overlap(std::span<const Polys> a, std::span<const Polys> b, std::span<PolyOverlap> output);
+
 /// Validate and measure the reference once. Write one score per candidate.
 void overlap(PolyView reference, std::span<const Polys> candidates, std::span<PolyOverlap> output);
 
 /// Minimum-area enclosing rectangle in boundary order. Empty or collinear inputs have no rectangle.
 [[nodiscard]] std::optional<std::array<Point2, 4>>
 minimum_rectangle(std::span<const Point2> points);
+
 /// Enclose the union of all components after validating topology.
 [[nodiscard]] std::optional<std::array<Point2, 4>> minimum_rectangle(PolyView region);
 

@@ -3,8 +3,11 @@
 #include <tuple>
 
 namespace didpix::geo {
+
 namespace {
+
 using namespace path_detail;
+
 Vec cross(Vec a, Vec b) {
     return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
 }
@@ -42,22 +45,31 @@ template <class Point, class Segment> SegmentDistance<Point> closest(Segment a, 
             if (denom > 0) {
                 const auto x = dot(cross(r - p, w), normal) / denom / m;
                 const auto y = dot(cross(r - p, v), normal) / denom / n;
-                if (x > 0 && x < 1 && y > 0 && y < 1)
+                if (x > 0 && x < 1 && y > 0 && y < 1) {
                     consider(x, y, magnitude(at(p, q, x) - at(r, s, y)));
+                }
             }
         }
     }
     return {point<Point>(at(p, q, t)), point<Point>(at(r, s, u)), narrow(t), narrow(u),
             narrow(best)};
 }
+
 } // namespace
-SegmentDistance<Point2> distance(Segment2 a, Segment2 b) { return closest<Point2>(a, b); }
+
+SegmentDistance<Point2> distance(Segment2 a, Segment2 b) {
+    return closest<Point2>(a, b);
+}
+
 void distance(std::span<const Segment2> a, std::span<const Segment2> b,
               std::span<SegmentDistance<Point2>> output) {
     path_detail::aligned(output, [](Segment2 p, Segment2 q) { return distance(p, q); }, a, b);
 }
 
-SegmentDistance<Point3> distance(Segment3 a, Segment3 b) { return closest<Point3>(a, b); }
+SegmentDistance<Point3> distance(Segment3 a, Segment3 b) {
+    return closest<Point3>(a, b);
+}
+
 void distance(std::span<const Segment3> a, std::span<const Segment3> b,
               std::span<SegmentDistance<Point3>> output) {
     path_detail::aligned(output, [](Segment3 p, Segment3 q) { return distance(p, q); }, a, b);

@@ -1,7 +1,9 @@
 #include <didpix/ann/review.hpp>
 #include <gtest/gtest.h>
 #include <stdexcept>
+
 namespace didpix::ann {
+
 TEST(Review, ApprovalIsRevisionSpecificAndRetainsAudit) {
     Review r({5, 7});
     ReviewEvent e{{5, 7}, 1, 2, Role::annotator, 3, Verdict::submit, "ready", ""};
@@ -19,6 +21,7 @@ TEST(Review, ApprovalIsRevisionSpecificAndRetainsAudit) {
     EXPECT_EQ(r.events().size(), 2u);
     EXPECT_EQ(r.events()[1].target.version, 7u);
 }
+
 TEST(Review, FindingDecisionNeverApproves) {
     Review r({1, 1});
     ReviewEvent e{{1, 1}, 2, 3, Role::reviewer, 4, Verdict::confirm, "wrong class", "see wheel",
@@ -32,6 +35,7 @@ TEST(Review, FindingDecisionNeverApproves) {
     EXPECT_EQ(r.stage(), Stage::returned);
     EXPECT_EQ(r.events().back().anchor, 7u);
 }
+
 TEST(Review, IndependentPassesRetainMinorityAndReference) {
     Opinion passes[]{{{1, 2}, 1, 11, 3, 8}, {{1, 2}, 2, 12, 4, 9}, {{1, 2}, 3, 13, 3, 10}};
     const auto tie = compare(std::span(passes).first(2), passes[2]);
@@ -49,4 +53,5 @@ TEST(Review, IndependentPassesRetainMinorityAndReference) {
     passes[2].pass = 1;
     EXPECT_THROW((void)compare(passes), std::invalid_argument);
 }
+
 } // namespace didpix::ann

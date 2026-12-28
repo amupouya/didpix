@@ -3,6 +3,7 @@
 #include <stdexcept>
 
 namespace didpix::ann {
+
 TEST(Schema, ExactNamesFieldsAndHierarchySurviveSourceDestruction) {
     auto copy = [] {
         Class car{
@@ -26,6 +27,7 @@ TEST(Schema, ExactNamesFieldsAndHierarchySurviveSourceDestruction) {
     EXPECT_EQ(copy.check(std::array<ClassId, 1>{1}), LabelError::unknown);
     EXPECT_EQ(copy.check({}), LabelError::count);
 }
+
 TEST(Schema, RejectsCollisionsOrMissingAndCyclicLinks) {
     EXPECT_THROW(Schema(1, {{2, "a"}, {2, "b"}}), std::invalid_argument);
     EXPECT_THROW(Schema(1, {{2, "a", {"b"}}, {3, "b"}}), std::invalid_argument);
@@ -43,14 +45,16 @@ TEST(Schema, RejectsCollisionsOrMissingAndCyclicLinks) {
     a.required_parts = {2, 2};
     EXPECT_THROW(Schema(1, {a, b}), std::invalid_argument);
 }
+
 TEST(Schema, IndependentDeepForestAndCancellation) {
     std::vector<Class> classes;
     constexpr ClassId n = 16384;
     classes.reserve(n);
     for (ClassId i = 0; i < n; ++i) {
         Class c{i, std::to_string(i)};
-        if (i > 1)
+        if (i > 1) {
             c.parent = i - 2;
+        }
         classes.push_back(std::move(c));
     }
     Schema s(1, std::move(classes));
@@ -62,6 +66,7 @@ TEST(Schema, IndependentDeepForestAndCancellation) {
     stop.request_stop();
     EXPECT_THROW(Schema(1, {}, {0, 0}, stop.get_token()), std::runtime_error);
 }
+
 TEST(Schema, SkeletonFlipUsesSourceOrderAndReciprocalPairs) {
     const Skeleton s({{9, "left", 0, true}, {5, "nose"}, {0, "right", 9, true}}, {{9, 5}, {0, 5}});
     EXPECT_EQ(s.index(0), 2u);
@@ -78,4 +83,5 @@ TEST(Schema, SkeletonFlipUsesSourceOrderAndReciprocalPairs) {
     EXPECT_THROW(Skeleton({{1, "a"}}, {{1, 1}}), std::invalid_argument);
     EXPECT_THROW(Skeleton({{1, "a"}, {2, "b"}}, {{1, 2}, {2, 1}}), std::invalid_argument);
 }
+
 } // namespace didpix::ann

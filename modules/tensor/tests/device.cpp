@@ -4,7 +4,9 @@
 #include <cstring>
 
 namespace {
+
 using namespace didpix::tensor;
+
 TEST(Device, HostTransferAndBoundedExternalRoutes) {
     std::array<std::uint16_t, 5> input{2, 4, 6, 8, 10}, output{};
     View a(std::as_bytes(std::span{input}), DType::u16, Layout({5}));
@@ -39,6 +41,7 @@ TEST(Device, HostTransferAndBoundedExternalRoutes) {
     EXPECT_EQ(buffers[1][3], std::byte{});
     EXPECT_EQ(buffers[1][14], std::byte{});
 }
+
 TEST(Device, MetadataValidatedBeforeTransfer) {
     DeviceView src{{1, 0, 2, 0}, 32, DType::f32, {2}}, dst = src;
     Backend fail = [](Source, Target, std::size_t) { FAIL(); };
@@ -62,6 +65,7 @@ TEST(Device, MetadataValidatedBeforeTransfer) {
     dst.shape = src.shape = {0};
     EXPECT_EQ(transfer(src, dst, fail, 0).calls, 0u);
 }
+
 TEST(Device, StopAndBackendFailureAreVisible) {
     DeviceView a{{1, 0, 1}, 10, DType::u8, {10}}, b{{1, 0, 2}, 10, DType::u8, {10}};
     int calls = 0;
@@ -77,4 +81,5 @@ TEST(Device, StopAndBackendFailureAreVisible) {
     };
     EXPECT_THROW((void)transfer(a, b, error, 10), std::domain_error);
 }
+
 } // namespace

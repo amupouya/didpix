@@ -1,8 +1,11 @@
 #include <didpix/geo/cuboids.hpp>
 #include <gtest/gtest.h>
 #include <numbers>
+
 namespace {
+
 using namespace didpix::geo;
+
 TEST(Cuboid, FullExtentsBoundaryAndBatch) {
     Cuboid a{{1, 2, 3}, {4, 6, 8}};
     EXPECT_EQ(volume(a), 192);
@@ -22,6 +25,7 @@ TEST(Cuboid, FullExtentsBoundaryAndBatch) {
     EXPECT_THROW((void)corners(Cuboid{{}, {NAN, 1, 1}}), std::invalid_argument);
     EXPECT_THROW((void)volume(Cuboid{{}, {1e300, 1e300, 1}}), std::range_error);
 }
+
 TEST(Cuboid, TiltChangesBothFootprintAndMembership) {
     const Cuboid a{{}, {2, 4, 8}, axis_angle({1, 0, 0}, std::numbers::pi / 4)};
     EXPECT_TRUE(contains(a, {0, -2.5, 2.5}));
@@ -30,6 +34,7 @@ TEST(Cuboid, TiltChangesBothFootprintAndMembership) {
     EXPECT_FALSE(covers(a, Cuboid{{}, {2, 4, 8}}));
     EXPECT_NEAR(signed_area(footprint(a).shell), 12 * std::sqrt(2.), 1e-13);
 }
+
 TEST(Cuboid, GeneralProjectionMatchesSumOfProjectedFaces) {
     const auto r = axis_angle({1, 2, 3}, .77);
     const Cuboid a{{1, -4, 3}, {3, 5, 7}, r};
@@ -40,4 +45,5 @@ TEST(Cuboid, GeneralProjectionMatchesSumOfProjectedFaces) {
                     15 * std::abs(r.z_axis().z),
                 1e-12);
 }
+
 } // namespace

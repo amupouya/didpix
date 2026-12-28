@@ -1,11 +1,14 @@
 #pragma once
+
 #include <didpix/data/sample.hpp>
 #include <didpix/data/snapshot.hpp>
 #include <didpix/data/group.hpp>
 #include <didpix/data/lineage.hpp>
 #include <didpix/data/split.hpp>
 #include <didpix/data/diff.hpp>
+
 namespace didpix::data {
+
 /// The side tables are immutable once adopted by a Dataset.
 struct Tables {
     std::vector<Membership> groups;
@@ -20,6 +23,7 @@ struct Tables {
     bool chronological = false;
     Id gap = 0;
 };
+
 enum class Rejection {
     stale,
     duplicate,
@@ -33,16 +37,19 @@ enum class Rejection {
     auxiliary,
     recovery
 };
+
 class Rejected : public std::runtime_error {
-  public:
+public:
     explicit Rejected(Rejection reason, std::optional<Key> key = {});
     Rejection reason;
     std::optional<Key> key;
 };
+
 class Preview;
+
 /// The complete validated in-memory state. Persistence and acknowledgement are external.
 class Dataset {
-  public:
+public:
     explicit Dataset(Snapshot, Tables = {}, std::vector<Key> retired = {}, Limits = {});
     const Snapshot &snapshot() const &;
     const Snapshot &snapshot() const && = delete;
@@ -51,12 +58,13 @@ class Dataset {
     std::span<const Key> retired() const &;
     std::span<const Key> retired() const && = delete;
 
-  private:
+private:
     friend class Preview;
     struct State;
     explicit Dataset(std::shared_ptr<const State>);
     std::shared_ptr<const State> state_;
 };
+
 /// Missing expected revision creates a new sample. An absent replacement deletes it.
 /// Document expectations are exact for the entire touched sample.
 struct Write {
@@ -65,6 +73,7 @@ struct Write {
     std::optional<Sample> replacement;
     std::span<const Version> documents;
 };
+
 struct Proposal {
     Id operation;
     Version expected;
@@ -73,9 +82,10 @@ struct Proposal {
     const Tables *tables = nullptr;
     bool retain_inverse = true;
 };
+
 /// Preparation owns all resulting values and never retains the caller's proposal spans.
 class Preview {
-  public:
+public:
     Preview(const Dataset &base, const Proposal &request, Limits = {});
     Id operation() const { return operation_; }
     Version expected() const { return expected_; }
@@ -89,7 +99,7 @@ class Preview {
     Dataset apply(const Dataset &current, Limits = {}) const;
     Dataset compensate(const Dataset &current, Id next_revision, Limits = {}) const;
 
-  private:
+private:
     Id operation_;
     Version expected_;
     std::weak_ptr<const Dataset::State> base_;
@@ -99,4 +109,5 @@ class Preview {
     Aspects fields_;
     CopyStats copies_;
 };
+
 } // namespace didpix::data

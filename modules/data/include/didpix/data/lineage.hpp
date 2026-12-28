@@ -1,7 +1,11 @@
 #pragma once
+
 #include <didpix/data/sample.hpp>
+
 namespace didpix::data {
+
 enum class Origin { original, generated, derived, unavailable, withheld, external };
+
 struct Node {
     Ref ref;
     Origin origin;
@@ -9,20 +13,24 @@ struct Node {
     std::optional<Id> seed;
     bool operator==(const Node &) const = default;
 };
+
 struct Edge {
     Ref output, input;
     Id role, ordinal;
     std::optional<Version> correspondence;
     bool operator==(const Edge &) const = default;
 };
+
 enum class Walk { ancestors, descendants };
+
 struct Trace {
     std::vector<Ref> visited, roots, gaps;
     bool complete = true;
 };
+
 /// A sparse graph over immutable revisions. A gap is never an original.
 class Lineage {
-  public:
+public:
     Lineage(std::span<const Node>, std::span<const Edge>, Limits = {});
     std::span<const Node> nodes() const & { return nodes_; }
     std::span<const Node> nodes() const && = delete;
@@ -34,6 +42,7 @@ class Lineage {
     const Node *find(Ref) const && = delete;
     Trace trace(Ref, Walk direction = Walk::ancestors, Limits = {}) const;
     std::optional<std::vector<Edge>> path(Ref output, Ref ancestor, Limits = {}) const;
+
     /// Weak components identify related origins without enumerating every ancestor pair.
     /// Each result is aligned to nodes(). Missing ancestry propagates to descendants.
     struct Family {
@@ -42,10 +51,11 @@ class Lineage {
     };
     std::vector<Family> families(Limits = {}) const;
 
-  private:
+private:
     std::vector<Node> nodes_;
     std::vector<Edge> edges_;
     std::vector<std::size_t> offsets_, reverse_, children_, targets_, sources_, order_;
     std::size_t index(Ref) const;
 };
+
 } // namespace didpix::data

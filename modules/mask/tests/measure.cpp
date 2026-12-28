@@ -1,7 +1,10 @@
 #include <didpix/mask/measure.hpp>
 #include <gtest/gtest.h>
+
 namespace {
+
 using namespace didpix::mask;
+
 TEST(Measure, EmptyAndWideCounts) {
     const Shape s{UINT32_MAX, 3};
     const Runs r(s, {{0, 0, 0, UINT32_MAX}, {0, 2, 0, UINT32_MAX}});
@@ -13,6 +16,7 @@ TEST(Measure, EmptyAndWideCounts) {
     EXPECT_EQ(measure(Tiles({0, 0, 0}, {1, 1, 1})), Metrics{});
     EXPECT_EQ(measure(dense({}, {0, 8})), Metrics{});
 }
+
 TEST(Measure, AbsoluteWindowCoordinatesAcrossTiles) {
     const Shape s{7, 6, 3};
     const Runs r(s, {{0, 0, 0, 3}, {1, 2, 2, 7}, {2, 4, 0, 4}, {2, 5, 0, 2}});
@@ -30,6 +34,7 @@ TEST(Measure, AbsoluteWindowCoordinatesAcrossTiles) {
     EXPECT_EQ(count(r), 14u);
     EXPECT_EQ(measure(t, Window{{0, 3, 1}, {7, 4, 3}}), Metrics{});
 }
+
 TEST(Measure, PaddedReverseAndBadData) {
     std::uint8_t bytes[]{0, 0, 1, 8, 1, 1, 0};
     Dense d(std::span{bytes}, {1, 2, 3}, {0, 4, -1}, 2);
@@ -39,4 +44,5 @@ TEST(Measure, PaddedReverseAndBadData) {
     Moments m;
     EXPECT_THROW(m.add({0, 0, 2, 2}), std::invalid_argument);
 }
+
 } // namespace

@@ -1,12 +1,14 @@
 #pragma once
+
 #include <cstdint>
 #include <didpix/geo/coords.hpp>
 #include <array>
 
 namespace didpix::geo {
+
 /// A right-handed active rotation. Quaternions use scalar-first order.
 class Rotation {
-  public:
+public:
     Rotation() = default;
     Rotation(double w, double x, double y, double z);
     [[nodiscard]] std::array<double, 4> quaternion() const noexcept { return q_; }
@@ -15,18 +17,22 @@ class Rotation {
     [[nodiscard]] Vec3 y_axis() const { return apply({0, 1, 0}); }
     [[nodiscard]] Vec3 z_axis() const { return apply({0, 0, 1}); }
 
-  private:
+private:
     std::array<double, 4> q_{1, 0, 0, 0};
 };
+
 [[nodiscard]] Rotation axis_angle(Vec3 axis, double radians);
+
 /// Require an orthonormal right-handed basis, given as column vectors.
 [[nodiscard]] Rotation basis(Vec3 x, Vec3 y, Vec3 z);
 [[nodiscard]] Rotation inverse(Rotation r);
 [[nodiscard]] Rotation then(Rotation first, Rotation second);
+
 /// Shortest arc. Fractions outside [0,1] are rejected.
 [[nodiscard]] Rotation slerp(Rotation a, Rotation b, double fraction);
 
 enum class Hand : std::uint8_t { right, left };
+
 /// User-defined identity. Left-handed coordinates negate local Z to enter
 /// the right-handed metric convention used for rotations and translations.
 struct Frame {
@@ -35,28 +41,34 @@ struct Frame {
     Hand hand = Hand::right;
     bool operator==(const Frame &) const = default;
 };
+
 /// Rotation and translation in canonical target axes. Translation is in meters.
 /// Physical measurements are converted only at the two endpoints of a chain.
 class Pose {
-  public:
+public:
     Pose(Frame source, Frame target, Rotation rotation = {}, Vec3 translation_m = {});
     [[nodiscard]] Frame source() const noexcept { return from_; }
     [[nodiscard]] Frame target() const noexcept { return to_; }
     [[nodiscard]] Rotation rotation() const noexcept { return r_; }
     [[nodiscard]] Vec3 translation() const noexcept { return t_; }
     [[nodiscard]] Point3 apply(Point3 point) const;
+
     /// Displacements include unit conversion but no translation.
     [[nodiscard]] Vec3 displacement(Vec3 vector) const;
     void apply(std::span<const Point3> input, std::span<Point3> output) const;
 
-  private:
+private:
     Frame from_, to_;
     Rotation r_;
     Vec3 t_;
 };
+
 [[nodiscard]] Pose inverse(const Pose &pose);
+
 /// Fails if the intermediate frame descriptors differ.
 [[nodiscard]] Pose then(const Pose &first, const Pose &second);
+
 /// Linear translation and shortest-arc rotation at t in the closed interval [t0,t1].
 [[nodiscard]] Pose interpolate(const Pose &a, const Pose &b, double t0, double t1, double t);
+
 } // namespace didpix::geo

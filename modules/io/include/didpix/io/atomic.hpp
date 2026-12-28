@@ -1,9 +1,12 @@
 #pragma once
+
 #include <didpix/io/stream.hpp>
 #include <filesystem>
 
 namespace didpix::io {
+
 enum class Publish : std::uint8_t { create, replace };
+
 /// Call the sink synchronously, in order, and only during the producer call.
 /// A successful return finishes the payload. Throw to abandon it.
 using Producer = std::function<void(const Sink &)>;
@@ -19,7 +22,9 @@ using Producer = std::function<void(const Sink &)>;
 std::uint64_t atomic(const std::filesystem::path &path, std::uint64_t max_bytes,
                      const Producer &produce, Publish mode = Publish::create,
                      const std::stop_token &stop = {});
+
 /// Publish an existing byte span without making an intermediate copy.
 void save(const std::filesystem::path &path, std::span<const std::byte> bytes,
           Publish mode = Publish::create, const std::stop_token &stop = {});
+
 } // namespace didpix::io

@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 namespace {
+
 using namespace didpix::geo;
 
 TEST(Measure, ExactFractionalSizesAndNegativeOrigin) {
@@ -39,4 +40,5 @@ TEST(Measure, RejectsInvalidAndOutOfRangeMeasurements) {
     EXPECT_THROW(measure((std::array{XYWH{0, 0, top, 0.5}}), m), std::range_error);
     EXPECT_THROW(measure((std::array{CXCYWH{0, 0, 1e-300, 1e-300}}), m), std::range_error);
 }
+
 } // namespace

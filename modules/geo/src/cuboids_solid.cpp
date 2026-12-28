@@ -2,32 +2,44 @@
 #include <didpix/buf/access.hpp>
 #include <algorithm>
 #include <limits>
+
 namespace didpix::geo {
+
 namespace {
+
 // A convex intersection has at most twelve supporting planes. Leave space
 // for redundant collinear vertices at contacts. No heap storage for IoU.
 struct Loop {
     std::array<Vec3, 24> v;
     unsigned count = 0;
+
     void append(Vec3 p) {
-        if (count == 0 || v[count - 1] != p)
+        if (count == 0 || v[count - 1] != p) {
             v.at(count++) = p;
+        }
     }
+
     void unique(Vec3 p) {
-        if (std::find(v.begin(), v.begin() + count, p) == v.begin() + count)
+        if (std::find(v.begin(), v.begin() + count, p) == v.begin() + count) {
             append(p);
+        }
     }
 };
+
 struct Body {
     std::array<Loop, 12> faces;
     unsigned count = 6;
+
     explicit Body(Vec3 h) {
         constexpr unsigned indices[6][4] = {{0, 4, 6, 2}, {1, 3, 7, 5}, {0, 1, 5, 4},
                                             {2, 6, 7, 3}, {0, 2, 3, 1}, {4, 5, 7, 6}};
-        for (unsigned i = 0; i < 6; ++i)
-            for (auto j : indices[i])
+        for (unsigned i = 0; i < 6; ++i) {
+            for (auto j : indices[i]) {
                 faces[i].append(cuboid_detail::offset(h, j));
+            }
+        }
     }
+
     // Clip each outward loop against dot(n,p) <= d. Interpolate from the
     // inside endpoint on both incident faces for bit-identical shared edges.
     void cut(Vec3 n, double d) {
@@ -51,15 +63,18 @@ struct Body {
                     next.append(q);
                     cap.unique(q);
                 }
-                if (side <= 0)
+                if (side <= 0) {
                     next.append(p);
-                if (side == 0)
+                }
+                if (side == 0) {
                     cap.unique(p);
+                }
                 prev = side;
                 last = p;
             }
-            if (next.count > 1 && next.v[next.count - 1] == next.v[0])
+            if (next.count > 1 && next.v[next.count - 1] == next.v[0]) {
                 --next.count;
+            }
             if (next.count >= 3) {
                 auto &dest = faces[kept++];
                 dest.count = next.count;
@@ -67,12 +82,14 @@ struct Body {
             }
         }
         count = inside ? kept : 0;
-        if (!inside || !outside || cap.count < 3)
+        if (!inside || !outside || cap.count < 3) {
             return;
+        }
         // Order cut points about their mean in an outward right-handed basis.
         Vec3 center{};
-        for (unsigned i = 0; i < cap.count; ++i)
+        for (unsigned i = 0; i < cap.count; ++i) {
             center = center + cap.v[i] * (1. / cap.count);
+        }
         const auto x = unit(cross(n, std::abs(n.x) < .8 ? Vec3{1, 0, 0} : Vec3{0, 1, 0})),
                    y = cross(n, x);
         struct Polar {
@@ -88,12 +105,15 @@ struct Body {
                   [](auto a, auto b) { return a.angle < b.angle; });
         auto &face = faces.at(count++);
         face.count = 0;
-        for (unsigned i = 0; i < cap.count; ++i)
+        for (unsigned i = 0; i < cap.count; ++i) {
             face.append(order[i].point);
+        }
     }
+
     double measure() const {
-        if (!count)
+        if (!count) {
             return 0;
+        }
         // The first vertex lies inside every closed half-space. Tetrahedra
         // from it to the opposite faces have nonnegative oriented volume.
         const auto root = faces[0].v[0];
@@ -106,36 +126,43 @@ struct Body {
                 sum += dot(a, cross(b, c));
             }
         }
-        if (!std::isfinite(sum) || sum < 0)
+        if (!std::isfinite(sum) || sum < 0) {
             throw std::range_error("Invalid clipped volume");
+        }
         return sum == 0 ? 0 : cuboid_detail::positive(sum / 6);
     }
+
     Solid export_world(const Cuboid &ref) const {
         Solid result{{}, measure()};
-        if (!result.volume)
+        if (!result.volume) {
             return result;
+        }
         result.faces.resize(count);
         for (unsigned i = 0; i < count; ++i) {
             auto &loop = result.faces[i];
             loop.reserve(faces[i].count);
             for (unsigned j = 0; j < faces[i].count; ++j) {
                 const auto p = ref.center + ref.rotation.apply(faces[i].v[j]);
-                if (!finite(p))
+                if (!finite(p)) {
                     throw std::range_error("Solid vertex overflow");
+                }
                 loop.push_back(p);
             }
         }
         return result;
     }
 };
+
 struct Reference {
     Point3 center;
     Rotation rotation, back;
     Vec3 h;
     double size;
+
     explicit Reference(const Cuboid &b)
         : center(b.center), rotation(b.rotation), back(inverse(rotation)),
           h(cuboid_detail::half(b)), size(volume(b)) {}
+
     void intersect(Body &body, const Cuboid &b) const {
         const auto extent = cuboid_detail::half(b);
         const auto delta = back.apply(b.center - center);
@@ -150,17 +177,22 @@ struct Reference {
                 body.count = 0;
                 return;
             }
-            if (mid + half < radius)
+            if (mid + half < radius) {
                 body.cut(n, mid + half);
-            if (body.count && half - mid < radius)
+            }
+            if (body.count && half - mid < radius) {
                 body.cut(n * (-1), half - mid);
+            }
         };
         slab(r.x_axis(), extent.x);
-        if (body.count)
+        if (body.count) {
             slab(r.y_axis(), extent.y);
-        if (body.count)
+        }
+        if (body.count) {
             slab(r.z_axis(), extent.z);
+        }
     }
+
     double shared_volume(const Cuboid &b) const {
         if (rotation.quaternion() == b.rotation.quaternion()) {
             // In a common orientation the three independent interval overlaps
@@ -177,17 +209,21 @@ struct Reference {
         intersect(body, b);
         return body.measure();
     }
+
     VolumeOverlap score(const Cuboid &b) const {
         const double other = volume(b);
         const auto [small, large] = std::minmax(size, other);
         const auto shared = std::min(small, shared_volume(b));
         const auto total = large + (small - shared);
-        if (!std::isfinite(total) || (shared > 0 && shared / total == 0))
+        if (!std::isfinite(total) || (shared > 0 && shared / total == 0)) {
             throw std::range_error("Volume score out of range");
+        }
         return {shared, total, shared / total};
     }
 };
+
 } // namespace
+
 Solid clip(const Cuboid &b, Plane p) {
     require_finite(p.point);
     const auto back = inverse(b.rotation);
@@ -196,23 +232,32 @@ Solid clip(const Cuboid &b, Plane p) {
     body.cut(n, dot(n, back.apply(p.point - b.center)));
     return body.export_world(b);
 }
+
 Solid intersection(const Cuboid &a, const Cuboid &b) {
     const Reference ref(a);
     Body body(ref.h);
     ref.intersect(body, b);
     return body.export_world(a);
 }
-VolumeOverlap overlap(const Cuboid &a, const Cuboid &b) { return Reference(a).score(b); }
+
+VolumeOverlap overlap(const Cuboid &a, const Cuboid &b) {
+    return Reference(a).score(b);
+}
+
 void overlap(std::span<const Cuboid> a, std::span<const Cuboid> b, std::span<VolumeOverlap> out) {
     buf::check_batch(a, out);
     buf::check_batch(b, out);
-    for (std::size_t i = 0; i < a.size(); ++i)
+    for (std::size_t i = 0; i < a.size(); ++i) {
         out[i] = overlap(a[i], b[i]);
+    }
 }
+
 void overlap(const Cuboid &a, std::span<const Cuboid> b, std::span<VolumeOverlap> out) {
     buf::check_batch(b, out);
     const Reference ref(a);
-    for (std::size_t i = 0; i < b.size(); ++i)
+    for (std::size_t i = 0; i < b.size(); ++i) {
         out[i] = ref.score(b[i]);
+    }
 }
+
 } // namespace didpix::geo

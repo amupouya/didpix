@@ -29,6 +29,7 @@ constexpr std::size_t magnitude(std::ptrdiff_t step) {
 
 Layout inspect(std::span<const std::size_t> shape, std::span<const std::ptrdiff_t> strides,
                std::size_t origin, std::size_t capacity, bool writable);
+
 } // namespace detail
 
 /// Fixed-rank, zero-copy view of live host objects. Shape, signed strides and
@@ -39,7 +40,7 @@ Layout inspect(std::span<const std::size_t> shape, std::span<const std::ptrdiff_
 /// @throws std::invalid_argument for unsupported writable aliasing.
 /// @throws std::length_error for insufficient storage, std::overflow_error for size overflow.
 template <class T, std::size_t Rank> class View {
-  public:
+public:
     using Shape = std::array<std::size_t, Rank>;
     using Strides = std::array<std::ptrdiff_t, Rank>;
 
@@ -48,18 +49,22 @@ template <class T, std::size_t Rank> class View {
         requires std::is_convertible_v<U (*)[], T (*)[]>
     explicit View(std::span<U, N> storage, Shape shape)
         : storage_(storage), shape_(shape), strides_{}, origin_(0), layout_{0, 0, 0, true} {
-        for (auto extent : shape)
-            if (!extent)
+        for (auto extent : shape) {
+            if (!extent) {
                 return;
+            }
+        }
         std::size_t pitch = 1;
         for (std::size_t i = Rank; i > 0; --i) {
-            if (!std::in_range<std::ptrdiff_t>(pitch))
+            if (!std::in_range<std::ptrdiff_t>(pitch)) {
                 throw std::overflow_error("Stride exceeds ptrdiff_t");
+            }
             strides_[i - 1] = static_cast<std::ptrdiff_t>(pitch);
             pitch = mul(pitch, shape[i - 1]);
         }
-        if (pitch > storage.size())
+        if (pitch > storage.size()) {
             throw std::length_error("View extends beyond storage");
+        }
         layout_ = {pitch, 0, pitch, true};
     }
 
@@ -84,30 +89,34 @@ template <class T, std::size_t Rank> class View {
     /// Return the original logical sequence without packing or allocating.
     /// @throws std::invalid_argument unless the sequence is forward row-major.
     [[nodiscard]] std::span<T> flat() const {
-        if (!contiguous())
+        if (!contiguous()) {
             throw std::invalid_argument("View is not contiguous in row-major order");
+        }
         return storage_.subspan(origin_, size());
     }
 
     /// Checked logical access. Construction proved all in-range offsets fit.
     /// @throws std::out_of_range for an index outside the logical shape.
     [[nodiscard]] T &at(const Shape &index) const {
-        if (!size())
+        if (!size()) {
             throw std::out_of_range("Cannot index an empty view");
+        }
         std::size_t offset = origin_;
         for (std::size_t i = 0; i < Rank; ++i) {
-            if (index[i] >= shape_[i])
+            if (index[i] >= shape_[i]) {
                 throw std::out_of_range("View index outside shape");
+            }
             const auto delta = index[i] * detail::magnitude(strides_[i]);
-            if (strides_[i] < 0)
+            if (strides_[i] < 0) {
                 offset -= delta;
-            else
+            } else {
                 offset += delta;
+            }
         }
         return storage_[offset];
     }
 
-  private:
+private:
     std::span<T> storage_;
     Shape shape_;
     Strides strides_;

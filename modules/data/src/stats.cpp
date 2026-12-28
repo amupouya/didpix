@@ -2,18 +2,26 @@
 #include <algorithm>
 #include <cmath>
 #include <tuple>
+
 namespace didpix::data {
+
 namespace {
+
 void require(bool ok) {
-    if (!ok)
+    if (!ok) {
         throw std::invalid_argument("Incompatible statistics input");
+    }
 }
+
 void add_count(Id &value, Id increment) {
-    if (increment > UINT64_MAX - value)
+    if (increment > UINT64_MAX - value) {
         throw std::overflow_error("Statistics count");
+    }
     value += increment;
 }
+
 } // namespace
+
 Distribution summarize(const Snapshot &snapshot, const Selection &selection,
                        decltype(Document::layer) layer, Limits l) {
     require(snapshot.version() == selection.version() &&
@@ -33,8 +41,9 @@ Distribution summarize(const Snapshot &snapshot, const Selection &selection,
         l.check();
         auto first = i;
         auto ref = sorted[i].sample;
-        while (i < sorted.size() && sorted[i].sample == ref)
+        while (i < sorted.size() && sorted[i].sample == ref) {
             ++i;
+        }
         auto group = std::span<const Subject>(sorted).subspan(first, i - first);
         auto r = snapshot.find(ref.key);
         require(r && r->ref == ref);
@@ -42,49 +51,59 @@ Distribution summarize(const Snapshot &snapshot, const Selection &selection,
             ++out.excluded;
             continue;
         }
-        if (selection.level() == Level::observation)
-            for (auto &focus : group)
+        if (selection.level() == Level::observation) {
+            for (auto &focus : group) {
                 require(r->role(*focus.role) != nullptr);
+            }
+        }
         if (selection.level() == Level::object) {
             found.assign(group.size(), false);
             for (auto &label : r->labels) {
                 Subject item{ref, label.focus};
                 auto pos = std::ranges::lower_bound(group, item);
-                if (pos != group.end() && *pos == item)
+                if (pos != group.end() && *pos == item) {
                     found[pos - group.begin()] = true;
+                }
             }
             require(std::ranges::all_of(found, [](bool x) { return x; }));
         }
         ++out.samples;
-        if (!r->labels_complete)
+        if (!r->labels_complete) {
             ++out.unknown;
+        }
         for (auto &s : r->slots) {
             if (selection.level() == Level::observation &&
-                !std::ranges::binary_search(group, Subject{ref, {}, s.role}))
+                !std::ranges::binary_search(group, Subject{ref, {}, s.role})) {
                 continue;
+            }
             ++out.observations;
-            if (s.state != Availability::available)
+            if (s.state != Availability::available) {
                 ++out.missing;
+            }
             if (s.time) {
-                if (out.timebase && s.timebase != out.timebase)
+                if (out.timebase && s.timebase != out.timebase) {
                     out.incomparable = true;
+                }
                 out.timebase = s.timebase;
                 out.first = std::min(out.first.value_or(*s.time), *s.time);
                 out.last = std::max(out.last.value_or(*s.time), *s.time);
             }
         }
-        for (auto &a : r->coverage)
+        for (auto &a : r->coverage) {
             if (r->document(a.document)->layer == layer) {
                 ++out.examinations[static_cast<std::size_t>(a.state)];
                 ++out.files[static_cast<std::size_t>(a.file)];
             }
+        }
         for (auto &a : r->labels) {
             l.check();
-            if (r->document(a.focus.document)->layer != layer)
+            if (r->document(a.focus.document)->layer != layer) {
                 continue;
+            }
             if (selection.level() == Level::object &&
-                !std::ranges::binary_search(group, Subject{ref, a.focus}))
+                !std::ranges::binary_search(group, Subject{ref, a.focus})) {
                 continue;
+            }
             l.charge(bytes, 1, sizeof(Occurrence) + sizeof(Focus) + sizeof(Key));
             entries.emplace_back(a.label, a.focus, ref.key);
             objects.push_back(a.focus);
@@ -123,54 +142,66 @@ Distribution summarize(const Snapshot &snapshot, const Selection &selection,
     }
     return out;
 }
+
 Histogram::Histogram(Scale scale, Limits l) : scale_(std::move(scale)) {
     auto &edges = scale_.edges;
     l.check();
     std::size_t bytes = 0;
     l.charge(bytes, edges.size(), sizeof(double) + sizeof(Id));
     require(edges.size() >= 2);
-    for (std::size_t i = 0; i < edges.size(); ++i)
+    for (std::size_t i = 0; i < edges.size(); ++i) {
         require(std::isfinite(edges[i]) && (!i || edges[i] > edges[i - 1]));
+    }
     bins_.resize(edges.size() - 1);
 }
+
 Id Histogram::count(Status s) const {
     require(s <= Status::excluded);
     return counts_[static_cast<std::size_t>(s)];
 }
+
 std::optional<double> Histogram::mean() const {
-    if (!count())
+    if (!count()) {
         return {};
+    }
     return static_cast<double>(mean_);
 }
+
 std::optional<double> Histogram::variance(bool sample) const {
-    if (count() <= Id(sample))
+    if (count() <= Id(sample)) {
         return {};
+    }
     double result = static_cast<double>(m2_ / (count() - Id(sample)));
-    if (!std::isfinite(result))
+    if (!std::isfinite(result)) {
         throw std::overflow_error("Variance");
+    }
     return result;
 }
+
 void Histogram::add(std::span<const Measure> values, Limits l) {
     l.check(values.size());
     Histogram batch(scale_, l);
     for (auto v : values) {
         l.check();
         require(v.status <= Status::excluded);
-        if (v.status == Status::valid && !std::isfinite(v.value))
+        if (v.status == Status::valid && !std::isfinite(v.value)) {
             v.status = Status::invalid;
+        }
         ++batch.counts_[static_cast<std::size_t>(v.status)];
-        if (v.status != Status::valid)
+        if (v.status != Status::valid) {
             continue;
+        }
         auto x = v.value;
         auto &edges = scale_.edges;
-        if (x < edges.front())
+        if (x < edges.front()) {
             ++batch.below_;
-        else if (x > edges.back())
+        } else if (x > edges.back()) {
             ++batch.above_;
-        else
+        } else {
             ++batch.bins_[x == edges.back() ? bins_.size() - 1
                                             : std::size_t(std::ranges::upper_bound(edges, x) -
                                                           edges.begin() - 1)];
+        }
         batch.low_ = std::min(batch.low_.value_or(x), x);
         batch.high_ = std::max(batch.high_.value_or(x), x);
         auto delta = x - batch.mean_;
@@ -179,12 +210,14 @@ void Histogram::add(std::span<const Measure> values, Limits l) {
     }
     merge(batch, l);
 }
+
 void Histogram::merge(const Histogram &other, Limits l) {
     require(scale_ == other.scale_);
     l.check();
     auto counts = counts_;
-    for (std::size_t i = 0; i < counts.size(); ++i)
+    for (std::size_t i = 0; i < counts.size(); ++i) {
         add_count(counts[i], other.counts_[i]);
+    }
     auto mean = mean_, m2 = m2_;
     if (other.count()) {
         auto delta = other.mean_ - mean;
@@ -195,8 +228,9 @@ void Histogram::merge(const Histogram &other, Limits l) {
             mean += delta * other.count() / counts[0];
             m2 += other.m2_ + delta * delta * count() * other.count() / counts[0];
         }
-        if (!std::isfinite(mean) || !std::isfinite(m2))
+        if (!std::isfinite(mean) || !std::isfinite(m2)) {
             throw std::overflow_error("Numeric moments");
+        }
         low_ = std::min(low_.value_or(*other.low_), *other.low_);
         high_ = std::max(high_.value_or(*other.high_), *other.high_);
     }
@@ -205,9 +239,11 @@ void Histogram::merge(const Histogram &other, Limits l) {
     m2_ = m2;
     below_ += other.below_;
     above_ += other.above_;
-    for (std::size_t i = 0; i < bins_.size(); ++i)
+    for (std::size_t i = 0; i < bins_.size(); ++i) {
         bins_[i] += other.bins_[i];
+    }
 }
+
 std::vector<Delta> compare(const Histogram &a, const Histogram &b, Limits l) {
     require(a.scale() == b.scale());
     l.emit(a.bins().size());
@@ -223,6 +259,7 @@ std::vector<Delta> compare(const Histogram &a, const Histogram &b, Limits l) {
     }
     return result;
 }
+
 Slices slice(const Selection &sel, const Column &groups, const Column &values, const Scale &scale,
              std::size_t examples, Limits l) {
     groups.validate(sel.version(), l);
@@ -238,10 +275,11 @@ Slices slice(const Selection &sel, const Column &groups, const Column &values, c
     for (auto s : sel.items()) {
         l.check();
         auto g = groups.lookup(s);
-        if (auto id = std::get_if<Id>(&g))
+        if (auto id = std::get_if<Id>(&g)) {
             points.emplace_back(*id, s);
-        else
+        } else {
             ++out.unknown;
+        }
     }
     std::ranges::sort(points);
     std::vector<Measure> batch;
@@ -256,10 +294,11 @@ Slices slice(const Selection &sel, const Column &groups, const Column &values, c
             l.check();
             auto s = points[i++].second;
             auto value = values.lookup(s);
-            if (auto x = std::get_if<double>(&value))
+            if (auto x = std::get_if<double>(&value)) {
                 batch.push_back({*x});
-            else
+            } else {
                 batch.push_back({0, Status::missing});
+            }
             if (row.examples.size() < examples) {
                 l.charge(used, 1, sizeof(Subject));
                 row.examples.push_back(s);
@@ -270,4 +309,5 @@ Slices slice(const Selection &sel, const Column &groups, const Column &values, c
     }
     return out;
 }
+
 } // namespace didpix::data

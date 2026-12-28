@@ -6,6 +6,7 @@
 #include <stdexcept>
 
 namespace {
+
 using namespace didpix::geo;
 
 Polys rect(double x, double y, double x2, double y2) {
@@ -80,13 +81,15 @@ TEST(Boolean, IndependentCellMasksCheckAllFourOperations) {
     auto check = [](const Polys &result, unsigned mask) {
         ASSERT_EQ(validate(result).issue, PolyIssue::none);
         EXPECT_EQ(area(result), std::popcount(mask));
-        for (unsigned i = 0; i < 16; ++i)
+        for (unsigned i = 0; i < 16; ++i) {
             EXPECT_EQ(contains(result, Point2{i % 4 + 0.5, i / 4 + 0.5}), bool(mask & (1u << i)))
                 << i;
+        }
     };
     check(intersection(frame, step), a & b);
     check(unite(frame, step), a | b);
     check(difference(frame, step), a & ~b);
     check(symmetric_difference(frame, step), a ^ b);
 }
+
 } // namespace

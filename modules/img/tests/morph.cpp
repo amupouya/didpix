@@ -1,6 +1,7 @@
 #include <didpix/img/morph.hpp>
 #include <gtest/gtest.h>
 #include <algorithm>
+
 namespace didpix::img {
 
 TEST(Morph, PointAndHole) {
@@ -27,6 +28,7 @@ TEST(Morph, PointAndHole) {
     morph(a.read(), b, Morph::erode, 3, 3, Element::ellipse);
     EXPECT_EQ(count(), 44);
 }
+
 TEST(Morph, InvalidElements) {
     tensor::Tensor a(DType::u8, {1, 2}, 2), b(DType::u8, {1, 2}, 2);
     View src(a.read(), Format::gray);
@@ -34,4 +36,5 @@ TEST(Morph, InvalidElements) {
     EXPECT_THROW(morph(src, dst, Morph::open, 2, 3), std::invalid_argument);
     EXPECT_THROW(morph(src, dst, Morph::open, 3, 3, Element::rect, 0), std::invalid_argument);
 }
+
 } // namespace didpix::img

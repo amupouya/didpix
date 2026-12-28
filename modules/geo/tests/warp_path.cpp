@@ -1,7 +1,10 @@
 #include <didpix/geo/warp.hpp>
 #include <gtest/gtest.h>
+
 namespace {
+
 using namespace didpix::geo;
+
 TEST(WarpPath, ProjectiveClippingUsesSourceParameters) {
     // x' = x / (1 + x) maps x = 1 to 1/2 and x = 2 to 2/3.
     Map2 m({1, 0, 0, 0, 1, 0, 1, 0, 1});
@@ -14,6 +17,7 @@ TEST(WarpPath, ProjectiveClippingUsesSourceParameters) {
     EXPECT_EQ(pieces[0].first, (Point2{.5, 0}));
     EXPECT_EQ(pieces[1].kind, HitKind::empty);
 }
+
 TEST(WarpPath, GapsSeparateRunsWithoutConnectingAcrossInfinity) {
     Map2 m({0, 0, 1, 0, 1, 0, 1, 0, 0});
     Point2 path[]{{-2, 0}, {-1, 0}, {NAN, NAN}, {2, 0}};
@@ -30,4 +34,5 @@ TEST(WarpPath, GapsSeparateRunsWithoutConnectingAcrossInfinity) {
     EXPECT_THROW(warp_path(m, path, out), std::domain_error);
     EXPECT_THROW(warp_path(m, path, path, mask), std::invalid_argument);
 }
+
 } // namespace

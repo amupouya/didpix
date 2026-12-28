@@ -7,6 +7,7 @@
 #include <stdexcept>
 
 namespace {
+
 using namespace didpix::geo;
 using Limits = std::numeric_limits<double>;
 
@@ -24,13 +25,14 @@ TEST(Predicates, ExactSignsAcrossExponentRange) {
 }
 
 TEST(Predicates, IntegerReference) {
-    for (int x = -5; x <= 5; ++x)
+    for (int x = -5; x <= 5; ++x) {
         for (int y = -5; y <= 5; ++y) {
             const int det = 4 * y - 2 * x;
             EXPECT_EQ(orientation({}, {4, 2}, {double(x), double(y)}), (det > 0) - (det < 0));
             EXPECT_EQ(coplanar({}, {1, 0, 2}, {0, 1, -1}, {double(x), double(y), 3}),
                       2 * x - y == 3);
         }
+    }
 }
 
 TEST(Predicates, AlignedOutputsAndGuards) {
@@ -49,7 +51,9 @@ TEST(Predicates, AlignedOutputsAndGuards) {
     collinear(spatial, spatial, spatial, flags);
     EXPECT_EQ(flags[1], 1);
 }
+
 } // namespace
+
 TEST(Signs, DegenerateAndSignedVolumes) {
     using namespace didpix::geo;
     Point3 a{}, b{1, 0, 0}, c{0, 1, 0}, d{0, 0, 1};

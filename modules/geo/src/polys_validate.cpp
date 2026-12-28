@@ -4,24 +4,30 @@
 #include <limits>
 
 namespace didpix::geo {
+
 namespace poly_detail {
 namespace {
+
 unsigned count(std::size_t n) {
-    if (n > std::numeric_limits<unsigned>::max())
+    if (n > std::numeric_limits<unsigned>::max()) {
         throw std::length_error("Too many polygon elements");
+    }
     return static_cast<unsigned>(n);
 }
 
 PolyCheck inspect(std::span<const Point2> ring) {
     const auto v = vertices(ring);
-    if (v.size() < 3)
+    if (v.size() < 3) {
         return {PolyIssue::too_short, {}, "A ring needs at least three vertices"};
+    }
     Point2 previous = v.back();
     for (auto p : v) {
-        if (!finite(p))
+        if (!finite(p)) {
             return {PolyIssue::nonfinite, p, "Nonfinite vertex"};
-        if (p == previous)
+        }
+        if (p == previous) {
             return {PolyIssue::duplicate_vertex, p, "Consecutive duplicate vertices"};
+        }
         previous = p;
     }
     return {};
@@ -29,8 +35,9 @@ PolyCheck inspect(std::span<const Point2> ring) {
 
 Geometry boundary(Handle ctx, std::span<const Point2> ring, std::vector<double> &buffer) {
     const auto v = vertices(ring);
-    if (v.size() >= std::numeric_limits<unsigned>::max() || v.size() >= buffer.max_size() / 2)
+    if (v.size() >= std::numeric_limits<unsigned>::max() || v.size() >= buffer.max_size() / 2) {
         throw std::length_error("Too many ring vertices");
+    }
     const auto size = count(v.size() + 1);
     // Marshal the entire ring in one call. Reuse storage between boundaries.
     buffer.clear();
@@ -42,8 +49,9 @@ Geometry boundary(Handle ctx, std::span<const Point2> ring, std::vector<double> 
     buffer.push_back(v.front().x);
     buffer.push_back(v.front().y);
     auto *seq = GEOSCoordSeq_copyFromBuffer_r(ctx, buffer.data(), size, 0, 0);
-    if (!seq)
+    if (!seq) {
         throw std::runtime_error("Failed to create polygon coordinates");
+    }
     return own(ctx, GEOSGeom_createLinearRing_r(ctx, seq));
 }
 
@@ -52,14 +60,16 @@ Geometry boundary(Handle ctx, std::span<const Point2> ring, std::vector<double> 
 std::vector<GEOSGeometry *> release(std::vector<Geometry> &children) {
     std::vector<GEOSGeometry *> raw;
     raw.reserve(children.size());
-    for (auto &child : children)
+    for (auto &child : children) {
         raw.push_back(child.release());
+    }
     return raw;
 }
 
 Geometry build(Handle ctx, PolyView input) {
-    if (input.empty())
+    if (input.empty()) {
         return own(ctx, GEOSGeom_createEmptyPolygon_r(ctx));
+    }
     const auto parts = count(input.size());
     std::vector<double> buffer;
     std::vector<Geometry> polygons;
@@ -70,13 +80,15 @@ Geometry build(Handle ctx, PolyView input) {
         const auto n = count(part.holes.size());
         holes.clear();
         holes.reserve(n);
-        for (const auto &hole : part.holes)
+        for (const auto &hole : part.holes) {
             holes.push_back(boundary(ctx, hole, buffer));
+        }
         auto raw = release(holes);
         polygons.push_back(own(ctx, GEOSGeom_createPolygon_r(ctx, shell.release(), raw.data(), n)));
     }
-    if (parts == 1)
+    if (parts == 1) {
         return std::move(polygons.front());
+    }
     auto raw = release(polygons);
     return own(ctx, GEOSGeom_createCollection_r(ctx, GEOS_MULTIPOLYGON, raw.data(), parts));
 }
@@ -88,30 +100,38 @@ PolyCheck topology(Handle ctx, const GEOSGeometry *geometry) {
     Geometry location{where, Destroy{ctx}};
     const auto free_message = [ctx](char *p) { GEOSFree_r(ctx, p); };
     std::unique_ptr<char, decltype(free_message)> reason{message, free_message};
-    if (predicate(status))
+    if (predicate(status)) {
         return {};
+    }
     PolyCheck error{
         PolyIssue::invalid_topology, {}, message ? message : "Invalid polygon topology"};
     Point2 p{};
-    if (where && GEOSGeomGetX_r(ctx, where, &p.x) && GEOSGeomGetY_r(ctx, where, &p.y))
+    if (where && GEOSGeomGetX_r(ctx, where, &p.x) && GEOSGeomGetY_r(ctx, where, &p.y)) {
         error.location = p;
+    }
     return error;
 }
 
 PolyCheck structure(PolyView input) {
     for (const auto &part : input) {
-        if (auto issue = inspect(part.shell); issue.issue != PolyIssue::none)
+        if (auto issue = inspect(part.shell); issue.issue != PolyIssue::none) {
             return issue;
-        for (const auto &ring : part.holes)
-            if (auto issue = inspect(ring); issue.issue != PolyIssue::none)
+        }
+        for (const auto &ring : part.holes) {
+            if (auto issue = inspect(ring); issue.issue != PolyIssue::none) {
                 return issue;
+            }
+        }
     }
     return {};
 }
+
 void require_valid(const PolyCheck &result) {
-    if (result.issue != PolyIssue::none)
+    if (result.issue != PolyIssue::none) {
         throw std::invalid_argument(result.reason);
+    }
 }
+
 } // namespace
 
 Geometry checked(Handle ctx, PolyView input) {
@@ -129,14 +149,17 @@ void check_ring(std::span<const Point2> ring) {
     auto polygon = own(ctx.get(), GEOSGeom_createPolygon_r(ctx.get(), shell.release(), nullptr, 0));
     require_valid(topology(ctx.get(), polygon.get()));
 }
+
 } // namespace poly_detail
 
 PolyCheck validate(PolyView input) {
     using namespace poly_detail;
-    if (auto issue = structure(input); issue.issue != PolyIssue::none)
+    if (auto issue = structure(input); issue.issue != PolyIssue::none) {
         return issue;
+    }
     const auto ctx = context();
     const auto geometry = build(ctx.get(), input);
     return topology(ctx.get(), geometry.get());
 }
+
 } // namespace didpix::geo

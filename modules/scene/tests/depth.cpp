@@ -33,6 +33,7 @@ TEST(Depth, UnitsValidityAndAbsolutePixelCoordinates) {
     EXPECT_FALSE(error[4]);
     EXPECT_EQ(error[5], 0);
 }
+
 TEST(Depth, RelativeAndStereo) {
     std::int16_t data[]{32, 0, -1};
     Depth d{{},
@@ -54,6 +55,7 @@ TEST(Depth, RelativeAndStereo) {
     d.model = Metric{0};
     EXPECT_THROW(read_depth(d, w, values), std::invalid_argument);
 }
+
 TEST(Depth, ZBufferOcclusionAndMissingTarget) {
     std::uint8_t samples[]{5, 2, 2, 0, 4};
     float scores[]{.2f, .8f, .3f, 0, 1};
@@ -75,4 +77,5 @@ TEST(Depth, ZBufferOcclusionAndMissingTarget) {
     scores[2] = 2;
     EXPECT_THROW(register_depth(d, from, geo::Pose({1}, {2}), to, out), std::invalid_argument);
 }
+
 } // namespace didpix::scene

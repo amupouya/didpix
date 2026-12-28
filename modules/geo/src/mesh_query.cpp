@@ -2,15 +2,20 @@
 #include <didpix/buf/access.hpp>
 #include <algorithm>
 #include <limits>
+
 namespace didpix::geo {
+
 namespace {
+
 constexpr double inf = std::numeric_limits<double>::infinity();
+
 // Slab intersections give a lower bound for every triangle in this subtree.
 double entry(Point3 o, Vec3 d, Point3 lo, Point3 hi) {
     double near = 0, far = inf;
     auto slab = [&](double p, double v, double a, double b) {
-        if (!v)
+        if (!v) {
             return a <= p && p <= b;
+        }
         auto t = (a - p) / v, u = (b - p) / v;
         near = std::max(near, std::min(t, u));
         far = std::min(far, std::max(t, u));
@@ -20,22 +25,27 @@ double entry(Point3 o, Vec3 d, Point3 lo, Point3 hi) {
                ? near
                : inf;
 }
+
 } // namespace
+
 template <bool cast> std::optional<SurfaceHit> Mesh::query(Point3 o, Vec3 d) const {
     require_finite(o);
-    if (nodes_.empty())
+    if (nodes_.empty()) {
         return {};
+    }
     std::optional<SurfaceHit> best;
     auto bound = [&](std::size_t id) {
         const auto &[lo, hi, begin, end, left, right] = nodes_[id];
-        if constexpr (cast)
+        if constexpr (cast) {
             return entry(o, d, lo, hi);
+        }
         return distance(o, Point3{std::clamp(o.x, lo.x, hi.x), std::clamp(o.y, lo.y, hi.y),
                                   std::clamp(o.z, lo.z, hi.z)});
     };
     auto visit = [&](auto &&self, std::size_t id, double lower) -> void {
-        if (lower == inf || (best && lower > best->distance))
+        if (lower == inf || (best && lower > best->distance)) {
             return;
+        }
         const auto &node = nodes_[id];
         if (node.left) {
             auto a = node.left, b = node.right;
@@ -56,20 +66,25 @@ template <bool cast> std::optional<SurfaceHit> Mesh::query(Point3 o, Vec3 d) con
             const auto [n, area] = measure(face);
             auto add = [&](Point3 q, std::array<double, 3> weights) {
                 const auto dist = distance(q, o);
-                if (!best || dist < best->distance || (dist == best->distance && face < best->face))
+                if (!best || dist < best->distance ||
+                    (dist == best->distance && face < best->face)) {
                     best = SurfaceHit{face, q, dist, weights};
+                }
             };
             Point3 q;
             if constexpr (cast) {
                 const auto denom = dot(d, n);
-                if (denom == 0)
+                if (denom == 0) {
                     continue;
+                }
                 const auto t = dot(p[0] - o, n) / denom;
-                if (t < 0)
+                if (t < 0) {
                     continue;
+                }
                 q = o + d * t;
-            } else
+            } else {
                 q = o + n * dot(p[0] - o, n);
+            }
             const auto aq = q - p[0];
             const auto u = dot(cross(aq, ac), n) / (2 * area),
                        v = dot(cross(ab, aq), n) / (2 * area);
@@ -94,18 +109,27 @@ template <bool cast> std::optional<SurfaceHit> Mesh::query(Point3 o, Vec3 d) con
     visit(visit, 0, bound(0));
     return best;
 }
+
 std::optional<SurfaceHit> Mesh::hit(Ray r) const {
     return query<true>(r.origin, unit(r.direction));
 }
-std::optional<SurfaceHit> Mesh::nearest(Point3 p) const { return query<false>(p, {}); }
+
+std::optional<SurfaceHit> Mesh::nearest(Point3 p) const {
+    return query<false>(p, {});
+}
+
 void Mesh::hit(std::span<const Ray> r, std::span<std::optional<SurfaceHit>> out) const {
     buf::check_batch(r, out);
-    for (std::size_t i = 0; i < r.size(); ++i)
+    for (std::size_t i = 0; i < r.size(); ++i) {
         out[i] = hit(r[i]);
+    }
 }
+
 void Mesh::nearest(std::span<const Point3> p, std::span<std::optional<SurfaceHit>> out) const {
     buf::check_batch(p, out);
-    for (std::size_t i = 0; i < p.size(); ++i)
+    for (std::size_t i = 0; i < p.size(); ++i) {
         out[i] = nearest(p[i]);
+    }
 }
+
 } // namespace didpix::geo

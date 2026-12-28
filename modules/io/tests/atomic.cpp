@@ -11,16 +11,24 @@
 namespace didpix::io {
 
 namespace fs = std::filesystem;
+
 namespace {
-std::span<const std::byte> bytes(std::string_view text) { return std::as_bytes(std::span(text)); }
+
+std::span<const std::byte> bytes(std::string_view text) {
+    return std::as_bytes(std::span(text));
+}
+
 std::string contents(const fs::path &path) {
     std::ifstream input(path, std::ios::binary);
-    if (!input)
+    if (!input) {
         throw std::runtime_error("Cannot read fixture");
+    }
     return {std::istreambuf_iterator<char>(input), {}};
 }
+
 struct AtomicTest : testing::Test {
     fs::path dir, path;
+
     void SetUp() override {
         auto candidate =
             fs::temp_directory_path() / ("didpix-atomic-" + std::to_string(std::random_device{}()));
@@ -28,18 +36,22 @@ struct AtomicTest : testing::Test {
         dir = std::move(candidate);
         path = dir / u8"output-λ.bin";
     }
+
     std::size_t entries() const {
         return static_cast<std::size_t>(
             std::distance(fs::directory_iterator(dir), fs::directory_iterator{}));
     }
+
     void TearDown() override {
-        if (dir.empty())
+        if (dir.empty()) {
             return;
+        }
         std::error_code ec;
         fs::remove_all(dir, ec);
         EXPECT_FALSE(ec);
     }
 };
+
 TEST_F(AtomicTest, ExistingTargetAndOpenReader) {
     save(path, bytes("old"));
     EXPECT_THROW(save(path, bytes("new")), std::system_error);
@@ -57,6 +69,7 @@ TEST_F(AtomicTest, ExistingTargetAndOpenReader) {
     EXPECT_EQ(buffer[0], std::byte{'o'});
     EXPECT_EQ(entries(), 1u);
 }
+
 TEST_F(AtomicTest, NoPrefixOnFailureOrSwallowedError) {
     save(path, bytes("original"));
     auto fail = [](const Sink &sink) {
@@ -75,6 +88,7 @@ TEST_F(AtomicTest, NoPrefixOnFailureOrSwallowedError) {
     EXPECT_EQ(contents(path), "original");
     EXPECT_EQ(entries(), 1u);
 }
+
 TEST_F(AtomicTest, CancelBeforePublication) {
     std::stop_source stop;
     auto producer = [&](const Sink &sink) {
@@ -89,6 +103,7 @@ TEST_F(AtomicTest, CancelBeforePublication) {
     EXPECT_EQ(fs::file_size(path), 0u);
     EXPECT_EQ(entries(), 1u);
 }
+
 TEST_F(AtomicTest, ConcurrentCreatorsHaveExactlyOneWinner) {
     std::latch ready(2);
     auto create = [&](std::string_view payload) {
@@ -98,8 +113,9 @@ TEST_F(AtomicTest, ConcurrentCreatorsHaveExactlyOneWinner) {
             save(path, bytes(payload));
             return true;
         } catch (const std::system_error &e) {
-            if (e.code() != std::errc::file_exists)
+            if (e.code() != std::errc::file_exists) {
                 throw;
+            }
             return false;
         }
     };
@@ -110,6 +126,7 @@ TEST_F(AtomicTest, ConcurrentCreatorsHaveExactlyOneWinner) {
     EXPECT_EQ(contents(path), first ? "alpha" : "beta");
     EXPECT_EQ(entries(), 1u);
 }
+
 TEST_F(AtomicTest, TransferAcrossWriteBoundaries) {
     std::string payload(2 * 1024 * 1024 + 31, 'x');
     payload[0] = '\0';
@@ -125,6 +142,7 @@ TEST_F(AtomicTest, TransferAcrossWriteBoundaries) {
     EXPECT_EQ(contents(other), payload);
     EXPECT_EQ(entries(), 2u);
 }
+
 TEST_F(AtomicTest, InvalidTargetsAndDirectoryCollision) {
     EXPECT_THROW(save(dir / "missing" / "child", {}), std::system_error);
     EXPECT_THROW(save(dir / "..", {}), std::invalid_argument);
@@ -136,7 +154,9 @@ TEST_F(AtomicTest, InvalidTargetsAndDirectoryCollision) {
     EXPECT_TRUE(fs::is_directory(path));
     EXPECT_EQ(entries(), 1u);
 }
+
 #ifndef _WIN32
+
 TEST_F(AtomicTest, ReplaceLinkEntryNeverItsReferent) {
     auto referent = dir / "source";
     fs::create_symlink(referent, path);
@@ -150,5 +170,7 @@ TEST_F(AtomicTest, ReplaceLinkEntryNeverItsReferent) {
     EXPECT_EQ(entries(), 2u);
 }
 #endif
+
 } // namespace
+
 } // namespace didpix::io

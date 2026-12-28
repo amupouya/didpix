@@ -3,22 +3,31 @@
 #include <algorithm>
 #include <limits>
 #include <utility>
+
 namespace didpix::ann {
+
 namespace {
+
 void checkpoint(const std::stop_token &stop) {
-    if (stop.stop_requested())
+    if (stop.stop_requested()) {
         throw std::runtime_error("Edit cancelled");
+    }
 }
+
 void require(bool ok, const char *reason) {
-    if (!ok)
+    if (!ok) {
         throw std::invalid_argument(reason);
+    }
 }
+
 void protect_keys(const Record &old, const Record *next) {
-    if (!old.track || (next && old.track == next->track))
+    if (!old.track || (next && old.track == next->track)) {
         return;
+    }
     for (const auto &key : old.track->keys()) {
-        if (!key.locked)
+        if (!key.locked) {
             continue;
+        }
         require(next && next->track, "Cannot remove a locked anchor");
         auto keys = next->track->keys();
         const auto it = std::ranges::lower_bound(keys, key.at, {}, &Keyframe::at);
@@ -28,11 +37,14 @@ void protect_keys(const Record &old, const Record *next) {
                 "Locked keyframe changed");
     }
 }
+
 } // namespace
+
 BoundShape::BoundShape(Attachment value, const ShapeSource &source, bool allow_outside) {
     require(validate(value, source) || allow_outside, "Unacknowledged out-of-frame shape");
     value_ = std::make_shared<const Attachment>(std::move(value));
 }
+
 Document::Document(std::shared_ptr<const Schema> schema, std::uint64_t head, EditLimits limits,
                    std::vector<Record> records, std::vector<Proposal> proposals,
                    std::vector<Coverage> scopes, std::map<ObjectId, mask::Tiles> masks)
@@ -40,10 +52,12 @@ Document::Document(std::shared_ptr<const Schema> schema, std::uint64_t head, Edi
       masks_(std::move(masks)) {
     require(bool(schema_), "Missing schema");
     if (records.size() > limits.records || proposals.size() > limits.records ||
-        scopes_.size() > limits.records)
+        scopes_.size() > limits.records) {
         throw std::length_error("Document limit exceeded");
-    for (const auto &c : scopes_)
+    }
+    for (const auto &c : scopes_) {
         require(assess(c, *schema_, {}, true).eligible(), "Invalid protected negative scope");
+    }
     for (auto &r : records) {
         check(r, {}, {});
         const auto id = r.object.key.id;
@@ -55,20 +69,28 @@ Document::Document(std::shared_ptr<const Schema> schema, std::uint64_t head, Edi
         require(proposals_.emplace(id, std::make_shared<const Proposal>(std::move(p))).second,
                 "Duplicate proposal");
     }
-    for (const auto &[id, tiles] : masks_)
+    for (const auto &[id, tiles] : masks_) {
         require(find(id), "Missing mask owner");
+    }
     graph({}, {});
 }
+
 const Record *Document::find(ObjectId id) const & noexcept {
     const auto it = records_.find(id);
     return it == records_.end() ? nullptr : it->second.get();
 }
-const Proposal &Document::proposal(std::uint64_t id) const & { return *proposals_.at(id); }
+
+const Proposal &Document::proposal(std::uint64_t id) const & {
+    return *proposals_.at(id);
+}
+
 const mask::Tiles &Document::mask(ObjectId id) const & {
-    if (!find(id))
+    if (!find(id)) {
         throw std::out_of_range("Inactive mask owner");
+    }
     return masks_.at(id);
 }
+
 void Document::check(const Record &r, std::span<const Intersection> overlaps,
                      const std::stop_token &stop) const {
     const auto &o = r.object;
@@ -76,12 +98,15 @@ void Document::check(const Record &r, std::span<const Intersection> overlaps,
     require(o.layer == Layer::annotation, "Expected an annotation");
     require(!r.review || r.review->target() == o.key, "Review targets another revision");
     require(!r.track || r.track->object() == o.key.id, "Track object mismatch");
-    if (r.views)
-        for (const auto &v : r.views->rows())
+    if (r.views) {
+        for (const auto &v : r.views->rows()) {
             require(v.key.object.id == o.key.id && v.key.object.version <= o.key.version,
                     "Stale view identity");
-    for (const auto &edge : r.links)
+        }
+    }
+    for (const auto &edge : r.links) {
         require(edge.from == o.key.id, "Wrong relation owner");
+    }
     std::vector<ShapeId> ids;
     ids.reserve(r.shapes.size());
     for (const auto &handle : r.shapes) {
@@ -95,8 +120,9 @@ void Document::check(const Record &r, std::span<const Intersection> overlaps,
     require(overlaps.empty() || overlaps.size() == scopes_.size(), "Wrong scope evidence count");
     for (std::size_t i = 0; i < scopes_.size(); ++i) {
         const auto &s = scopes_[i].scope;
-        if (s.sample != o.sample)
+        if (s.sample != o.sample) {
             continue;
+        }
         const auto overlap = !(s.region || s.observation || s.time)
                                  ? Intersection::yes
                                  : (overlaps.empty() ? Intersection::unknown : overlaps[i]);
@@ -115,35 +141,43 @@ void Document::graph(std::span<const Difference> changes, const std::stop_token 
     std::vector<Relation> relations;
     ids.reserve(records_.size());
     auto add = [&](const Record *r) {
-        if (!r)
+        if (!r) {
             return;
+        }
         ids.push_back(r->object.key.id);
-        if (r->links.size() > limits_.relations - relations.size())
+        if (r->links.size() > limits_.relations - relations.size()) {
             throw std::length_error("Relation limit exceeded");
+        }
         relations.insert(relations.end(), r->links.begin(), r->links.end());
     };
     auto it = changes.begin();
     for (const auto &[id, old] : records_) {
         checkpoint(stop);
-        while (it != changes.end() && it->id < id)
+        while (it != changes.end() && it->id < id) {
             add((it++)->after.get());
-        if (it != changes.end() && it->id == id)
+        }
+        if (it != changes.end() && it->id == id) {
             add((it++)->after.get());
-        else
+        } else {
             add(old.get());
+        }
     }
-    while (it != changes.end())
+    while (it != changes.end()) {
         add((it++)->after.get());
-    if (!relations.empty())
+    }
+    if (!relations.empty()) {
         validate_relations(ids, relations, stop);
+    }
 }
 
 Edit Document::preview(Batch batch, const std::stop_token &stop) const {
     checkpoint(stop);
-    if (batch.head != head_)
+    if (batch.head != head_) {
         throw Conflict("Stale edit head");
-    if (batch.changes.size() > limits_.records || batch.answers.size() > limits_.records)
+    }
+    if (batch.changes.size() > limits_.records || batch.answers.size() > limits_.records) {
         throw std::length_error("Batch record limit exceeded");
+    }
     require(!batch.reason.empty() && (!batch.changes.empty() || !batch.answers.empty()),
             "Empty edit or reason");
     Edit edit;
@@ -161,15 +195,18 @@ Edit Document::preview(Batch batch, const std::stop_token &stop) const {
         auto it = records_.find(id);
         const auto old = it == records_.end() ? nullptr : it->second;
         if (change.expected) {
-            if (!old || old->object.key.version != *change.expected)
+            if (!old || old->object.key.version != *change.expected) {
                 throw Conflict("Stale object version");
+            }
             require(!old->locked, "Locked object");
             protect_keys(*old, change.replacement ? &*change.replacement : nullptr);
         } else {
-            if (it != records_.end())
+            if (it != records_.end()) {
                 throw Conflict("Object ID already used");
-            if (!remaining)
+            }
+            if (!remaining) {
                 throw std::length_error("Document ID limit exceeded");
+            }
             --remaining;
         }
         if (change.policy) {
@@ -190,18 +227,21 @@ Edit Document::preview(Batch batch, const std::stop_token &stop) const {
                         "Unacknowledged evidence loss");
                 std::vector<ShapeId> retained;
                 retained.reserve(r.shapes.size());
-                for (const auto &a : r.shapes)
+                for (const auto &a : r.shapes) {
                     retained.push_back(a.get().id);
+                }
                 std::ranges::sort(retained);
-                for (const auto &a : old->shapes)
+                for (const auto &a : old->shapes) {
                     require(std::ranges::binary_search(retained, a.get().id),
                             "Unacknowledged shape removal");
+                }
             }
             if (old && old->review) {
                 r.review = old->review;
                 r.review->revise(key);
-            } else
+            } else {
                 r.review.emplace(key);
+            }
             check(r, change.overlaps, stop);
             topology |= old ? old->links != r.links : !r.links.empty();
             next = std::make_shared<const Record>(std::move(r));
@@ -211,8 +251,9 @@ Edit Document::preview(Batch batch, const std::stop_token &stop) const {
         }
         edit.changes_.push_back({id, old, std::move(next), change.policy});
     }
-    if (topology)
+    if (topology) {
         graph(edit.changes_, stop);
+    }
     std::ranges::sort(batch.answers, {}, &Answer::proposal);
     edit.answers_.reserve(batch.answers.size());
     for (auto &a : batch.answers) {
@@ -220,12 +261,14 @@ Edit Document::preview(Batch batch, const std::stop_token &stop) const {
         require(edit.answers_.empty() || edit.answers_.back().id != a.proposal,
                 "Repeated proposal");
         auto p = proposals_.at(a.proposal);
-        if (a.current.schema != schema_->version())
+        if (a.current.schema != schema_->version()) {
             throw Conflict("Stale proposal schema");
+        }
         if (a.current.target) {
             auto r = find(a.current.target->id);
-            if (!r || r->object.key != *a.current.target)
+            if (!r || r->object.key != *a.current.target) {
                 throw Conflict("Stale proposal target");
+            }
         }
         const Object *result = nullptr;
         if (a.result) {
@@ -245,10 +288,12 @@ Edit Document::preview(Batch batch, const std::stop_token &stop) const {
 Edit Document::review(std::uint64_t head, std::vector<ReviewEvent> events,
                       const std::stop_token &stop) const {
     checkpoint(stop);
-    if (head != head_)
+    if (head != head_) {
         throw Conflict("Stale review head");
-    if (events.size() > limits_.records)
+    }
+    if (events.size() > limits_.records) {
         throw std::length_error("Review batch limit exceeded");
+    }
     require(!events.empty(), "Empty review batch");
     std::ranges::sort(events, {}, &ReviewEvent::target);
     Edit edit;
@@ -261,12 +306,14 @@ Edit Document::review(std::uint64_t head, std::vector<ReviewEvent> events,
         const auto id = e.target.id;
         require(edit.changes_.empty() || edit.changes_.back().id != id, "Repeated review target");
         auto it = records_.find(id);
-        if (it == records_.end() || !it->second || it->second->object.key != e.target)
+        if (it == records_.end() || !it->second || it->second->object.key != e.target) {
             throw Conflict("Stale review target");
+        }
         require(!it->second->locked, "Locked review target");
         auto r = std::make_shared<Record>(*it->second);
-        if (!r->review)
+        if (!r->review) {
             r->review.emplace(e.target);
+        }
         r->review->record(std::move(e));
         edit.changes_.push_back({id, it->second, std::move(r), {}});
     }
@@ -287,8 +334,9 @@ Edit Document::paint(Batch batch, ObjectId id, const mask::Runs &ink, mask::Ink 
     auto remaining = budget.runs;
     for (const auto &tile : patch.changes) {
         if (const auto *old = mask(id).find(tile.index)) {
-            if (old->spans().size() > remaining)
+            if (old->spans().size() > remaining) {
                 throw std::length_error("Undo tile budget exceeded");
+            }
             remaining -= old->spans().size();
         }
     }
@@ -301,43 +349,55 @@ void Document::publish(const Edit &edit, std::uint64_t expected, Direction direc
                        const std::stop_token &stop) {
     checkpoint(stop);
     if (edit.owner_ != owner_ || expected != head_ ||
-        (direction == Direction::apply && edit.base() != head_))
+        (direction == Direction::apply && edit.base() != head_)) {
         throw Conflict("Stale or foreign edit");
-    if (head_ == std::numeric_limits<std::uint64_t>::max())
+    }
+    if (head_ == std::numeric_limits<std::uint64_t>::max()) {
         throw std::overflow_error("Document head exhausted");
+    }
     require(direction <= Direction::redo, "Invalid publication direction");
     const bool reverse = direction == Direction::undo;
     decltype(records_) fresh;
     for (const auto &d : edit.changes_) {
         checkpoint(stop);
         const auto &want = reverse ? d.after : d.before;
-        if (find(d.id) != want.get())
+        if (find(d.id) != want.get()) {
             throw Conflict("Edit no longer matches object");
-        if (!records_.contains(d.id))
+        }
+        if (!records_.contains(d.id)) {
             fresh.emplace(d.id, d.after);
+        }
     }
-    for (const auto &d : edit.answers_)
-        if (proposals_.at(d.id) != (reverse ? d.after : d.before))
+    for (const auto &d : edit.answers_) {
+        if (proposals_.at(d.id) != (reverse ? d.after : d.before)) {
             throw Conflict("Proposal has changed");
+        }
+    }
     checkpoint(stop);
     // mask::apply stages all affected tiles atomically. After this last
     // fallible step only node transfers and shared handle assignments remain.
-    if (auto stroke = edit.stroke())
+    if (auto stroke = edit.stroke()) {
         mask::apply(masks_.at(stroke->id), stroke->patch, stroke->budget, reverse, stop);
+    }
     records_.merge(fresh);
-    for (const auto &d : edit.changes_)
+    for (const auto &d : edit.changes_) {
         records_.find(d.id)->second = reverse ? d.before : d.after;
-    for (const auto &d : edit.answers_)
+    }
+    for (const auto &d : edit.answers_) {
         proposals_.find(d.id)->second = reverse ? d.before : d.after;
+    }
     ++head_;
 }
+
 mask::Labels split(const Region &source, mask::Connectivity connectivity, mask::LabelBudget budget,
                    const std::stop_token &stop) {
     return mask::Labels(source.cells, connectivity, budget, stop);
 }
+
 mask::Runs merge(const Region &a, const Region &b, std::size_t max_runs,
                  const std::stop_token &stop) {
     require(a.kind == b.kind, "Incompatible masks");
     return mask::combine(a.cells, b.cells, mask::Op::unite, max_runs, stop);
 }
+
 } // namespace didpix::ann

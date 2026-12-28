@@ -11,6 +11,7 @@
 #include <vector>
 
 namespace {
+
 using namespace didpix::buf;
 using Matrix = View<int, 2>;
 using Read = View<const int, 2>;
@@ -123,15 +124,18 @@ TEST(View, PermutedVolumeAgreesWithEnumeratedSourceIndices) {
     std::iota(data.begin(), data.end(), 0);
     View<int, 3> v(std::span{data}, {4, 2, 3}, {-1, 12, 4}, 3);
     std::size_t index = 0;
-    for (std::size_t z = 0; z < 2; ++z)
-        for (std::size_t y = 0; y < 3; ++y)
-            for (std::size_t x = 0; x < 4; ++x)
+    for (std::size_t z = 0; z < 2; ++z) {
+        for (std::size_t y = 0; y < 3; ++y) {
+            for (std::size_t x = 0; x < 4; ++x) {
                 EXPECT_EQ(&v.at({3 - x, z, y}), &data[index++]);
+            }
+        }
+    }
 }
 
 TEST(View, EveryAcceptedSmallWritableLayoutHasDistinctAddresses) {
     std::array<int, 17> data{};
-    for (int dy = -5; dy <= 5; ++dy)
+    for (int dy = -5; dy <= 5; ++dy) {
         for (int dx = -5; dx <= 5; ++dx) {
             // Derive the reachable addresses independently by enumerating the six cells.
             std::array offsets{0, dx, 2 * dx, dy, dy + dx, dy + 2 * dx};
@@ -140,8 +144,9 @@ TEST(View, EveryAcceptedSmallWritableLayoutHasDistinctAddresses) {
             Read r(std::span{data}, {2, 3}, {dy, dx}, origin);
             EXPECT_EQ(r.footprint().size(),
                       static_cast<std::size_t>(*unique.rbegin() - *unique.begin() + 1));
-            for (std::size_t i = 0; i < offsets.size(); ++i)
+            for (std::size_t i = 0; i < offsets.size(); ++i) {
                 EXPECT_EQ(&r.at({i / 3, i % 3}), data.data() + origin + offsets[i]);
+            }
             try {
                 Matrix w(std::span{data}, {2, 3}, {dy, dx}, origin);
                 EXPECT_EQ(unique.size(), 6u);
@@ -152,5 +157,7 @@ TEST(View, EveryAcceptedSmallWritableLayoutHasDistinctAddresses) {
                              (dy != 0 && std::abs(dx) > std::abs(dy)));
             }
         }
+    }
 }
+
 } // namespace

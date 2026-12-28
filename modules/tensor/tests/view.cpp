@@ -1,11 +1,16 @@
 #include <didpix/tensor/view.hpp>
 #include <gtest/gtest.h>
 #include <array>
+
 namespace {
+
 using namespace didpix::tensor;
+
 template <class T>
 concept CanBorrowTemporary = requires(T v) { std::move(v).read(); };
+
 static_assert(!CanBorrowTemporary<Tensor>);
+
 TEST(View, OwnerCapacityAndAddress) {
     Tensor owner(DType::f32, {3, 4}, 48);
     auto view = owner.write();
@@ -18,6 +23,7 @@ TEST(View, OwnerCapacityAndAddress) {
     Tensor scalar(DType::u8, {}, 1);
     EXPECT_EQ(scalar.write().flat().size(), 1u);
 }
+
 TEST(View, NegativeStrideBroadcastAndBadOutput) {
     std::array<std::byte, 26> data{};
     Writable out(data, DType::u16, Layout({2, 3}, {7, -2}, 5));
@@ -32,6 +38,7 @@ TEST(View, NegativeStrideBroadcastAndBadOutput) {
     EXPECT_THROW(check_output(input, out), std::invalid_argument);
     EXPECT_THROW(check_output(out.read(), out), std::invalid_argument);
 }
+
 TEST(View, AllRankBucketsAndEmptyScalar) {
     std::array<std::byte, 6> data{};
     for (auto rank : {1, 4, 5, 8, 9, 16, 17, 64}) {
@@ -51,6 +58,7 @@ TEST(View, AllRankBucketsAndEmptyScalar) {
     });
     EXPECT_EQ(calls, 1u);
 }
+
 TEST(View, BoundedTraversalAndCancellation) {
     std::array<std::byte, 6> data{};
     View a(data, DType::u8, Layout({2, 3, 20000, 1}, {3, -1, 0, 9}, 2));
@@ -76,4 +84,5 @@ TEST(View, BoundedTraversalAndCancellation) {
                  std::runtime_error);
     EXPECT_EQ(calls, 1);
 }
+
 } // namespace

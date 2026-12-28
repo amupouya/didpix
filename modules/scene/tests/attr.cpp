@@ -15,12 +15,14 @@ TEST(Attr, UnknownStridedFieldsAndStableIDs) {
     tensor::Tensor output(DType::u8, {3, 2}, 6);
     attrs.gather("custom", std::array<std::size_t, 3>{2, 0, 2}, output.write());
     unsigned char expected[]{6, 5, 2, 1, 6, 5};
-    for (int i = 0; i < 6; ++i)
+    for (int i = 0; i < 6; ++i) {
         EXPECT_EQ(output.read().flat()[i], std::byte(expected[i]));
+    }
     EXPECT_THROW(attrs.gather("custom", std::array<std::size_t, 3>{0, 3, 1}, output.write()),
                  std::out_of_range);
     EXPECT_THROW((void)attrs.field("absent"), std::out_of_range);
 }
+
 TEST(Attr, ExactLargeClassAndIntensity) {
     using tensor::DType;
     constexpr Id id = Id{1} << 61;
@@ -38,6 +40,7 @@ TEST(Attr, ExactLargeClassAndIntensity) {
     EXPECT_THROW(attrs.where(std::array{Condition{"intensity", Id{1}}}, flags),
                  std::invalid_argument);
 }
+
 TEST(Attr, RejectMalformedColumnsAndAliasing) {
     std::array<std::byte, 4> data{};
     Field col{"x", {data, tensor::DType::u8, tensor::Layout({4})}};
@@ -48,4 +51,5 @@ TEST(Attr, RejectMalformedColumnsAndAliasing) {
     tensor::Writable dest(data, tensor::DType::u8, tensor::Layout({1}));
     EXPECT_THROW(attrs.gather("x", std::array<std::size_t, 1>{1}, dest), std::invalid_argument);
 }
+
 } // namespace didpix::scene

@@ -1,8 +1,11 @@
 #include <didpix/geo/camera.hpp>
 #include <gtest/gtest.h>
 #include <numbers>
+
 namespace {
+
 using namespace didpix::geo;
+
 TEST(Lens, BrownRadialAndTangentialControl) {
     Camera c{500, 500, 0, 0, {Lens::brown, {.1, 0, .01, .02, 0}}};
     auto q = c.distort({1, 0});
@@ -12,6 +15,7 @@ TEST(Lens, BrownRadialAndTangentialControl) {
     EXPECT_NEAR(p.x, 1, 1e-12);
     EXPECT_NEAR(p.y, 0, 1e-12);
 }
+
 TEST(Lens, EquidistantAndPolynomialFisheye) {
     Camera c{1, 1, 0, 0, {Lens::fisheye, {}}};
     const auto a = std::numbers::pi / 4;
@@ -23,6 +27,7 @@ TEST(Lens, EquidistantAndPolynomialFisheye) {
     EXPECT_NEAR(k.undistort({a + .1 * a * a * a, 0}).x, 1, 1e-12);
     EXPECT_THROW((void)Camera(1, 1, 0, 0, {Lens::pinhole, {.1}}), std::invalid_argument);
 }
+
 TEST(Projection, ControlPointsResizeAndVisibility) {
     Camera c{400, 600, 320, 240};
     Point3 in[]{{1, -1, 4}, {2, 2, 0}, {1, 1, -1}};
@@ -43,4 +48,5 @@ TEST(Projection, ControlPointsResizeAndVisibility) {
     EXPECT_THROW((void)c.back_project({}, 0), std::invalid_argument);
     EXPECT_THROW((void)Camera(-1, 1, 0, 0), std::invalid_argument);
 }
+
 } // namespace

@@ -22,6 +22,7 @@ TEST(Sensor, PreserveSourceAndResolveDuplicates) {
     EXPECT_TRUE(series.eligible(5).empty());
     EXPECT_EQ(series.eligible(4).size(), 1u);
 }
+
 TEST(Sensor, EmptyAndMalformedStreams) {
     Sensor s{3, 4, Kind::camera, {1}};
     Series empty(s, {});
@@ -31,4 +32,5 @@ TEST(Sensor, EmptyAndMalformedStreams) {
     s.frame.meters_per_unit = 0;
     EXPECT_THROW(Series(s, {}), std::invalid_argument);
 }
+
 } // namespace didpix::scene

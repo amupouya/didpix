@@ -1,7 +1,9 @@
 #include <didpix/data/stats.hpp>
 #include <gtest/gtest.h>
 #include <cmath>
+
 namespace didpix::data {
+
 TEST(Stats, UnequalBatchesAndExplicitEdges) {
     Scale scale{{1, 0}, 0, {1, 2, 4, 6}};
     Histogram a(scale), b(scale);
@@ -27,6 +29,7 @@ TEST(Stats, UnequalBatchesAndExplicitEdges) {
     scale.unit = 1;
     EXPECT_THROW(a.merge(Histogram(scale)), std::invalid_argument);
 }
+
 TEST(Stats, MultiLabelAndMultiView) {
     Document docs[]{{{1, 1}, 2}};
     Label labels[]{{{1, {3, 1}}, 8}, {{1, {3, 1}}, 9}};
@@ -44,15 +47,18 @@ TEST(Stats, MultiLabelAndMultiView) {
     EXPECT_EQ(r.observations, 2u);
     EXPECT_EQ(r.classes.size(), 2u);
 }
+
 TEST(Stats, OverflowLeavesAccumulatorIntact) {
     Histogram a({{}, 0, {0, 1}});
     Measure x{1};
     a.add({&x, 1});
-    for (int i = 0; i < 63; i++)
+    for (int i = 0; i < 63; i++) {
         a.merge(a);
+    }
     EXPECT_THROW(a.merge(a), std::overflow_error);
     EXPECT_EQ(a.count(), Id{1} << 63);
 }
+
 TEST(Stats, MissingGroupAndBoundedExamples) {
     Subject rows[]{{{{1, 1}, 0}}, {{{1, 2}, 0}}, {{{1, 3}, 0}}};
     Selection s({1, 3}, Level::sample, rows);
@@ -65,9 +71,11 @@ TEST(Stats, MissingGroupAndBoundedExamples) {
     EXPECT_EQ(result.groups[0].values.count(Status::missing), 1u);
     EXPECT_EQ(result.groups[0].examples.size(), 1u);
 }
+
 } // namespace didpix::data
 
 namespace didpix::data {
+
 TEST(Stats, RejectsStaleObjectFocusAndPreservesUnknownDenominators) {
     Document doc{{5, 2}, 1};
     Label label{{5, {1, 2}}, 4};
@@ -86,4 +94,5 @@ TEST(Stats, RejectsStaleObjectFocusAndPreservesUnknownDenominators) {
     EXPECT_THROW(a.add(batch, {.stop = stop.get_token()}), Cancelled);
     EXPECT_EQ(a.count(), 0u);
 }
+
 } // namespace didpix::data

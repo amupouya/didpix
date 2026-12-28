@@ -1,6 +1,9 @@
 #pragma once
+
 #include <didpix/data/sample.hpp>
+
 namespace didpix::data {
+
 struct Manifest {
     Version version;
     std::vector<Version> parents;
@@ -8,17 +11,22 @@ struct Manifest {
     bool complete = true;
     bool operator==(const Manifest &) const = default;
 };
+
 enum class Presence { present, absent, unknown };
+
 struct Lookup {
     Presence state;
     std::optional<Ref> ref;
 };
+
 enum class Projection { identity, metadata, full };
+
 struct Cursor {
     Version snapshot;
     Projection projection;
     Key last;
 };
+
 /// A page pins the blocks it references even if the snapshot goes out of scope.
 struct Page {
     std::vector<Samples> owners;
@@ -26,16 +34,19 @@ struct Page {
     std::optional<Cursor> next;
     bool complete;
 };
+
 /// Low-level sorted block replacement. Dataset policy and conflict handling belong to change.
 struct Patch {
     Key key;
     std::optional<Sample> replacement;
 };
+
 struct CopyStats {
     std::size_t shared = 0, rebuilt = 0, copied_rows = 0, copied_bytes = 0, directory_bytes = 0;
 };
+
 class Snapshot {
-  public:
+public:
     /// Adopt already sorted consecutive batches without copying their metadata.
     static Snapshot from_blocks(Manifest manifest, std::span<const Samples> batches,
                                 Limits limits = {});
@@ -52,6 +63,7 @@ class Snapshot {
     [[nodiscard]] const Sample *find(Key k) const &;
     const Sample *find(Key) const && = delete;
     [[nodiscard]] std::vector<Lookup> lookup(std::span<const Key> keys, Limits limits = {}) const;
+
     /// Return the position of the first row whose key is at least k.
     [[nodiscard]] std::size_t lower_bound(Key k) const;
     [[nodiscard]] const Sample &at(std::size_t ordinal) const &;
@@ -61,9 +73,10 @@ class Snapshot {
     [[nodiscard]] Snapshot derive(Manifest next, std::span<const Patch> sorted, CopyStats &stats,
                                   Limits limits = {}) const;
 
-  private:
+private:
     struct Index;
     explicit Snapshot(std::shared_ptr<const Index> index);
     std::shared_ptr<const Index> index_;
 };
+
 } // namespace didpix::data

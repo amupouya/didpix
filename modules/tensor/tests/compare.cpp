@@ -1,11 +1,15 @@
 #include <didpix/tensor/compare.hpp>
 #include <gtest/gtest.h>
 #include <cmath>
+
 namespace {
+
 using namespace didpix::tensor;
+
 template <class T> View input(T &v, DType type) {
     return View(std::as_bytes(std::span{v}), type, Layout({std::size(v)}));
 }
+
 TEST(Compare, StableFiniteSummary) {
     double v[]{1.e12 + 1, 1.e12 + 2, 1.e12 + 3, NAN, INFINITY, -INFINITY};
     auto s = stats(input(v, DType::f64));
@@ -22,6 +26,7 @@ TEST(Compare, StableFiniteSummary) {
     EXPECT_FALSE(empty.mean);
     EXPECT_FALSE(empty.minimum);
 }
+
 TEST(Compare, RelativeToReferenceAndFirstLogicalIndex) {
     const float a[]{4, 2, 1, 7, 5, 4};
     const std::int16_t b[]{1, 2, 3, 4, 5, 6};
@@ -36,6 +41,7 @@ TEST(Compare, RelativeToReferenceAndFirstLogicalIndex) {
     EXPECT_THROW((void)compare(actual, ref, {0, NAN}), std::invalid_argument);
     EXPECT_THROW((void)compare(actual, input(b, DType::i16)), std::invalid_argument);
 }
+
 TEST(Compare, IntegerPrecisionAtStorageLimits) {
     std::uint64_t a[]{UINT64_MAX, 1ULL << 63, 7};
     std::uint64_t b[]{UINT64_MAX - 1, (1ULL << 63) + 1, 7};
@@ -50,6 +56,7 @@ TEST(Compare, IntegerPrecisionAtStorageLimits) {
     std::int64_t z[]{INT64_MIN, -1, -7};
     EXPECT_EQ(compare(input(z, DType::i64), x).mismatches, 3u);
 }
+
 TEST(Compare, ExceptionalValuesAndCancellation) {
     float a[]{NAN, INFINITY, -INFINITY, 0};
     float b[]{NAN, -INFINITY, -INFINITY, -0.f};
@@ -64,4 +71,5 @@ TEST(Compare, ExceptionalValuesAndCancellation) {
     EXPECT_THROW((void)stats(x, stop.get_token()), std::runtime_error);
     EXPECT_THROW((void)compare(x, y, {}, stop.get_token()), std::runtime_error);
 }
+
 } // namespace

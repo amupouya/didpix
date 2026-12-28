@@ -1,6 +1,7 @@
 #include "boxes_ops.hpp"
 
 namespace didpix::geo {
+
 using box_detail::transform;
 
 void convert(std::span<const XYXY> input, std::span<XYWH> output) {

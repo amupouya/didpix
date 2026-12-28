@@ -6,6 +6,7 @@
 #include <stdexcept>
 
 namespace {
+
 using namespace didpix::geo;
 using Limits = std::numeric_limits<double>;
 
@@ -74,4 +75,5 @@ TEST(Distance, MaskedSpatialRowsNeverEnterArithmetic) {
     const std::array<std::uint8_t, 2> first{1, 0};
     EXPECT_THROW(distance(Point3{-Limits::max(), 0, 0}, input, out, first), std::range_error);
 }
+
 } // namespace

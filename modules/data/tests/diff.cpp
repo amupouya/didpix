@@ -1,6 +1,8 @@
 #include <didpix/data/diff.hpp>
 #include <gtest/gtest.h>
+
 namespace didpix::data {
+
 TEST(Diff, LocatorEncodingPixelsAndCalibrationAreIndependent) {
     Slot a{.role = 1,
            .asset = Version{1, 1},
@@ -22,6 +24,7 @@ TEST(Diff, LocatorEncodingPixelsAndCalibrationAreIndependent) {
     b.pixels->profile++;
     EXPECT_TRUE(compare(&x, &y).uncertain(Aspect::pixels));
 }
+
 TEST(Diff, MergeContinuationAndPartialAbsence) {
     Sample rows[]{{{{1, 0}, 1}}, {{{1, 1}, 1}}, {{{1, 2}, 1}}};
     Snapshot s({{1, 1}}, {rows, 2}, 1), t({.version = {1, 2}, .complete = false}, {rows + 1, 2}, 1);
@@ -35,6 +38,7 @@ TEST(Diff, MergeContinuationAndPartialAbsence) {
     EXPECT_EQ(diff(s, s, 3).shared, 2u);
     EXPECT_THROW((void)diff(t, s, 1, false, d.next), std::invalid_argument);
 }
+
 TEST(Diff, AmbiguousExternalMappingsAreReported) {
     Sample a{{{1, 1}, 1}}, b{{{2, 2}, 1}};
     Snapshot s({{1, 1}}, {&a, 1}), t({{2, 1}}, {&b, 1});
@@ -44,8 +48,11 @@ TEST(Diff, AmbiguousExternalMappingsAreReported) {
     EXPECT_TRUE(r[0].uncertain(Aspect::membership));
     EXPECT_THROW((void)diff(s, t, 2), std::invalid_argument);
 }
+
 } // namespace didpix::data
+
 namespace didpix::data {
+
 TEST(Diff, GeometryEditDoesNotBecomeAClassChange) {
     Label before{{1, {3, 2}}, 5}, after{{1, {3, 3}}, 5};
     Document d1{{1, 2}, 1}, d2{{1, 3}, 1};
@@ -66,4 +73,5 @@ TEST(Diff, GeometryEditDoesNotBecomeAClassChange) {
     after.label = 4;
     EXPECT_TRUE(compare(&a, &b).differs(Aspect::classes));
 }
+
 } // namespace didpix::data

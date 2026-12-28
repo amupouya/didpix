@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 namespace {
+
 using namespace didpix::geo;
 
 const Polys square{{{{0, 0}, {2, 0}, {2, 2}, {0, 2}}, {}}};
@@ -93,4 +94,5 @@ TEST(Overlap, ManyCandidatesMatchIndependentRectangleFormula) {
         EXPECT_EQ(scores[i].iou, common / (8 - common));
     }
 }
+
 } // namespace

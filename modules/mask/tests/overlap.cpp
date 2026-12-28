@@ -1,11 +1,14 @@
 #include <didpix/mask/overlap.hpp>
 #include <gtest/gtest.h>
 #include <random>
+
 namespace {
+
 using namespace didpix::mask;
 const Shape s{9, 3};
 const Runs a(s, {{0, 0, 0, 4}, {0, 1, 1, 6}}), b(s, {{0, 0, 2, 6}, {0, 1, 0, 3}, {0, 2, 1, 3}}),
     empty(s);
+
 TEST(Overlap, UndefinedOnlyForTwoEmptySets) {
     const Overlap want{9, 9, 4, 14, 4. / 14, 8. / 18};
     EXPECT_EQ(overlap(a, b), want);
@@ -19,6 +22,7 @@ TEST(Overlap, UndefinedOnlyForTwoEmptySets) {
     const Runs r(large, {{0, 0, 0, UINT32_MAX}, {0, 1, 0, UINT32_MAX}});
     EXPECT_EQ(overlap(r, r).intersection, 2ULL * UINT32_MAX);
 }
+
 TEST(Overlap, IndependentVoxelCountsAcrossDifferentTileLayouts) {
     std::mt19937 gen(37);
     const Shape shape{33, 19, 5};
@@ -43,6 +47,7 @@ TEST(Overlap, IndependentVoxelCountsAcrossDifferentTileLayouts) {
     auto aligned = partition(encode(right, y.size()), l.block(), cap);
     EXPECT_EQ(overlap(l, aligned, {0, 0}), oracle);
 }
+
 TEST(Overlap, SparseTilesMissingFromEitherSide) {
     const TileBudget cap{9, 10};
     auto left = partition(a, {2, 1}, cap), right = partition(b, {2, 1}, cap);
@@ -50,6 +55,7 @@ TEST(Overlap, SparseTilesMissingFromEitherSide) {
     EXPECT_EQ(overlap(Tiles(s, {3, 3}), right, {0, 0}).right, 9u);
     EXPECT_THROW((void)overlap(Tiles({1, 1}, {1, 1}), right, cap), std::invalid_argument);
 }
+
 TEST(Overlap, SelectedPairsDuplicatesAndBoundedBlocks) {
     const Runs left[]{a, empty}, right[]{empty, b, a};
     std::array<Overlap, 8> storage{};
@@ -78,4 +84,5 @@ TEST(Overlap, SelectedPairsDuplicatesAndBoundedBlocks) {
     EXPECT_THROW(overlap_block(left, right, out.first(5)), std::invalid_argument);
     EXPECT_NO_THROW(overlap_block(left, {}, {}));
 }
+
 } // namespace

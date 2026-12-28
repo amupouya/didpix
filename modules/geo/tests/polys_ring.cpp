@@ -6,6 +6,7 @@
 #include <stdexcept>
 
 namespace {
+
 using namespace didpix::geo;
 
 TEST(Ring, OpenAndExplicitClosureHaveTheSameArea) {
@@ -20,6 +21,7 @@ TEST(Ring, OpenAndExplicitClosureHaveTheSameArea) {
     r.push_back(r.front());
     EXPECT_THROW((void)signed_area(r), std::invalid_argument);
 }
+
 TEST(Ring, ConcavityAndLargeCoordinateOffsets) {
     const double s = 1e14;
     const didpix::geo::Ring r{{s, s},         {s + 4, s},     {s + 4, s + 1},
@@ -27,6 +29,7 @@ TEST(Ring, ConcavityAndLargeCoordinateOffsets) {
     EXPECT_EQ(signed_area(r), 6);
     EXPECT_EQ(winding(r), Winding::counterclockwise);
 }
+
 TEST(Ring, DegenerateAndNonfiniteInput) {
     const didpix::geo::Ring line{{0, 0}, {1, 1}, {2, 2}};
     EXPECT_THROW((void)winding(line), std::invalid_argument);
@@ -34,4 +37,5 @@ TEST(Ring, DegenerateAndNonfiniteInput) {
     const didpix::geo::Ring bad{{0, 0}, {1, 0}, {0, std::numeric_limits<double>::infinity()}};
     EXPECT_THROW((void)winding(bad), std::invalid_argument);
 }
+
 } // namespace

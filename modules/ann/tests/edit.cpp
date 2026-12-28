@@ -1,15 +1,21 @@
 #include <didpix/ann/edit.hpp>
 #include <gtest/gtest.h>
 #include <array>
+
 namespace didpix::ann {
+
 namespace {
+
 constexpr EditLimits limits{{1, 16, 16, 128, 8}, 100, 100, 1 << 20};
+
 auto schema() {
     return std::make_shared<const Schema>(1, std::vector<Class>{{1, "cat"}, {2, "dog"}});
 }
+
 Record row(ObjectId id, std::uint64_t version = 0, ClassId label = 1) {
     return Record{Object{{id, version}, 42, 1, {{label}}}};
 }
+
 TEST(Edit, SelectedBatchIsAtomicAndReversible) {
     auto first = row(1);
     first.review.emplace(first.object.key);
@@ -24,13 +30,15 @@ TEST(Edit, SelectedBatchIsAtomicAndReversible) {
     d.publish(edit, 7);
     EXPECT_EQ(d.find(1)->review->stage(), Stage::draft);
     EXPECT_EQ(d.find(1)->review->events().size(), 2u);
-    for (auto id : {1u, 2u, 3u, 4u, 5u})
+    for (auto id : {1u, 2u, 3u, 4u, 5u}) {
         EXPECT_EQ(d.find(id)->object.labels[0].id, id % 2 ? 2u : 1u);
+    }
     EXPECT_THROW(d.publish(edit, 8), Conflict);
     d.publish(edit, 8, Direction::undo);
     EXPECT_TRUE(d.find(1)->review->approved({1, 0}));
     EXPECT_EQ(d.find(5)->object.labels[0].id, 1u);
 }
+
 TEST(Edit, RefusesStaleLockedLossAndInvalidLastRow) {
     auto locked = row(3);
     locked.locked = true;
@@ -43,6 +51,7 @@ TEST(Edit, RefusesStaleLockedLossAndInvalidLastRow) {
     EXPECT_EQ(d.find(1)->object.key.version, 0u);
     EXPECT_EQ(d.head(), 7u);
 }
+
 TEST(Edit, LinkAndUnlinkBeforeDeletion) {
     auto a = row(1, 1);
     a.links.push_back({1, 2, RelationKind::part});
@@ -56,6 +65,7 @@ TEST(Edit, LinkAndUnlinkBeforeDeletion) {
     EXPECT_EQ(d.find(1)->links.front().to, 2u);
     EXPECT_NE(d.find(2), nullptr);
 }
+
 TEST(Edit, NegativeScopeAndStaleGroupedAcceptance) {
     Coverage protected_area{{42, {2}}, Examination::negative};
     Context c{42, 3, 5, 1, 6, 7, 8, 9};
@@ -77,6 +87,7 @@ TEST(Edit, NegativeScopeAndStaleGroupedAcceptance) {
     EXPECT_EQ(d.proposal(8).state(), Disposition::suggested);
     EXPECT_EQ(d.find(7), nullptr);
 }
+
 TEST(Edit, SparseStrokeAndComponentCorrespondence) {
     const mask::Shape size{4096, 4096};
     std::map<ObjectId, mask::Tiles> masks;
@@ -98,6 +109,7 @@ TEST(Edit, SparseStrokeAndComponentCorrespondence) {
     EXPECT_EQ(groups.groups().size(), 2u);
     EXPECT_EQ(merge({groups.select(1, 2)}, {groups.select(2, 2)}, 2), r.cells);
 }
+
 TEST(Edit, DuplicatingAndMovingPreservesOriginalCoordinates) {
     auto before = row(1);
     const Space s{7};
@@ -119,6 +131,7 @@ TEST(Edit, DuplicatingAndMovingPreservesOriginalCoordinates) {
     EXPECT_EQ(d.find(2)->shapes.front().extent()->x1, .25);
     EXPECT_THROW((void)d.preview({6, "loss", {{1, 1, row(1, 2)}}}), std::invalid_argument);
 }
+
 TEST(Edit, SecondTileFailureCannotPublishTheFirstTileOrOtherRecords) {
     std::map<ObjectId, mask::Tiles> masks;
     const mask::Shape grid{8, 1};
@@ -132,5 +145,7 @@ TEST(Edit, SecondTileFailureCannotPublishTheFirstTileOrOtherRecords) {
     EXPECT_TRUE(d.mask(1).occupied({7, 0}));
     EXPECT_EQ(d.find(2)->object.labels.front().id, 1u);
 }
+
 } // namespace
+
 } // namespace didpix::ann

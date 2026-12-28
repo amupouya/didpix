@@ -14,6 +14,7 @@ TEST(Clock, RationalTimeWithoutFrameDrift) {
     EXPECT_EQ(Clock(1, 2000000000).stamp(1), 1);
     EXPECT_THROW(rate.stamp(ticks, ticks), std::invalid_argument);
 }
+
 TEST(Clock, ExtremesBeforeAndAfterOffset) {
     constexpr auto lo = std::numeric_limits<Time>::min(), hi = std::numeric_limits<Time>::max();
     EXPECT_EQ(gap(lo, hi), std::numeric_limits<std::uint64_t>::max());
@@ -25,4 +26,5 @@ TEST(Clock, ExtremesBeforeAndAfterOffset) {
     EXPECT_THROW(Clock(1, 0), std::invalid_argument);
     EXPECT_THROW(Clock(0, 1), std::invalid_argument);
 }
+
 } // namespace didpix::scene

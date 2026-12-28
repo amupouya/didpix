@@ -6,6 +6,7 @@
 #include <type_traits>
 
 namespace {
+
 using namespace didpix::buf;
 constexpr auto limit = std::numeric_limits<std::size_t>::max();
 
@@ -58,4 +59,5 @@ TEST(Range, ChecksBoundsBeforeAddingOffsets) {
     EXPECT_THROW((void)slice(std::span{data}, 1, limit), std::out_of_range);
     EXPECT_THROW((void)slice(std::span{data}, limit, 2), std::out_of_range);
 }
+
 } // namespace

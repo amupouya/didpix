@@ -1,8 +1,11 @@
 #include <didpix/geo/warp.hpp>
 #include <gtest/gtest.h>
 #include <numbers>
+
 namespace {
+
 using namespace didpix::geo;
+
 TEST(WarpRegion, ShearNeedsTheFullQuadrilateral) {
     Map2 shear({1, 1, 0, 0, 1, 0, 0, 0, 1});
     auto q = warp(shear, XYXY{0, 0, 4, 2});
@@ -16,12 +19,14 @@ TEST(WarpRegion, ShearNeedsTheFullQuadrilateral) {
     EXPECT_EQ(clip(q, {6, 0, 8, 2}).fraction, 0.);
     EXPECT_FALSE(from_corners(q.vertices));
 }
+
 TEST(WarpRegion, TwelveObjectsKeepTheirSourceIndices) {
     XYXY boxes[12];
     WarpedBox mapped[12];
     VisibleRegion out[12];
-    for (int i = 0; i < 12; ++i)
+    for (int i = 0; i < 12; ++i) {
         boxes[i] = {10. * i, 1, 10. * i + 8, 9};
+    }
     const auto map = crop({20, 0});
     warp(map, boxes, mapped);
     warp_clip(map, boxes, {0, 0, 74, 10}, out);
@@ -38,12 +43,14 @@ TEST(WarpRegion, TwelveObjectsKeepTheirSourceIndices) {
     EXPECT_THROW(warp(map, boxes, {}), std::invalid_argument);
     EXPECT_THROW((void)warp(map, XYXY{4, 5, 3, 7}), std::invalid_argument);
 }
+
 TEST(WarpRegion, OrientedBoxesAndQuarterTurns) {
     const OBB boxes[]{{2, 3, 4, 2, 0}, {2, 3, 4, 2, .56}};
     const auto quarter = rotate(std::numbers::pi / 2, {4, 4});
     auto m = Map2{};
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 4; ++i) {
         m = then(m, quarter);
+    }
     WarpedBox mapped[2];
     warp(m, boxes, mapped);
     EXPECT_EQ(mapped[0].vertices, corners(boxes[0]));
@@ -55,6 +62,7 @@ TEST(WarpRegion, OrientedBoxesAndQuarterTurns) {
         EXPECT_NEAR(*part.fraction, .5, 1e-13);
     }
 }
+
 TEST(WarpRegion, ReflectionKeepsHoleRolesAndObjectSlots) {
     const Polys objects[]{{{{{0, 0}, {6, 0}, {6, 6}, {0, 6}}, {{{2, 2}, {4, 2}, {4, 4}, {2, 4}}}}},
                           {}};
@@ -72,6 +80,7 @@ TEST(WarpRegion, ReflectionKeepsHoleRolesAndObjectSlots) {
     EXPECT_THROW((void)warp(mirror, Polys{{{{0, 0}, {3, 3}, {0, 3}, {3, 0}}, {}}}),
                  std::invalid_argument);
 }
+
 TEST(WarpRegion, HorizonCheckedPerConnectedComponent) {
     Map2 m({0, 0, 1, 0, 1, 0, 1, 0, 0});
     EXPECT_THROW((void)warp(m, XYXY{-1, 1, 1, 2}), std::domain_error);
@@ -81,4 +90,5 @@ TEST(WarpRegion, HorizonCheckedPerConnectedComponent) {
     input[0].shell[1].x = .3;
     EXPECT_THROW((void)warp(m, input), std::domain_error);
 }
+
 } // namespace

@@ -9,6 +9,7 @@
 #include <random>
 
 namespace {
+
 using namespace didpix::geo;
 using std::numbers::pi;
 
@@ -71,10 +72,11 @@ TEST(Fit, LargeTranslationAndExponentRange) {
 // point pair instead of computing a hull or using the production backend.
 double reference(std::span<const Point2> points) {
     double best = std::numeric_limits<double>::infinity();
-    for (auto a : points)
+    for (auto a : points) {
         for (auto b : points) {
-            if (a == b)
+            if (a == b) {
                 continue;
+            }
             const double x = b.x - a.x, y = b.y - a.y;
             double lo = 0, hi = 0, bottom = 0, top = 0;
             for (auto p : points) {
@@ -86,6 +88,7 @@ double reference(std::span<const Point2> points) {
             }
             best = std::min(best, (hi - lo) * (top - bottom) / (x * x + y * y));
         }
+    }
     return best;
 }
 
@@ -93,8 +96,9 @@ TEST(Fit, IndependentExhaustiveReferenceAndEnclosure) {
     std::mt19937 gen(37);
     for (int sample = 0; sample < 64; ++sample) {
         std::array<Point2, 11> points;
-        for (auto &p : points)
+        for (auto &p : points) {
             p = {double(gen() % 61) - 30, double(gen() % 61) - 30};
+        }
         const auto b = fit_obb(points);
         ASSERT_TRUE(b);
         EXPECT_NEAR(b->w * b->h, reference(points), 1e-9);
@@ -106,4 +110,5 @@ TEST(Fit, IndependentExhaustiveReferenceAndEnclosure) {
         }
     }
 }
+
 } // namespace

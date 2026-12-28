@@ -1,4 +1,5 @@
 #pragma once
+
 #include <didpix/scene/sensor.hpp>
 #include <didpix/tensor/view.hpp>
 #include <string>
@@ -6,28 +7,33 @@
 #include <variant>
 
 namespace didpix::scene {
+
 struct Ref {
     Source source;
     Id index;
     bool operator==(const Ref &) const = default;
 };
+
 /// A scalar [N] or vector [N,K] column. Keep the tensor backing store
 /// alive and unchanged, including padding when columns share a record.
 struct Field {
     std::string name;
     tensor::View data;
 };
+
 struct Band {
     double low, high;
 };
+
 /// Inclusive numeric band or exact unsigned identity. Exact matching
 /// accepts integer fields only, preserving all 64 bits of instance IDs.
 struct Condition {
     std::string_view field;
     std::variant<Band, Id> value;
 };
+
 class Attributes {
-  public:
+public:
     /// Own metadata and optional original IDs. With no IDs use row numbers.
     Attributes(Source source, std::size_t count, std::vector<Field> fields = {},
                std::vector<Id> ids = {});
@@ -38,19 +44,22 @@ class Attributes {
     std::span<const Field> fields() const && = delete;
     [[nodiscard]] const tensor::View &field(std::string_view name) const &;
     const tensor::View &field(std::string_view) const && = delete;
+
     /// Write one 0/1 selection byte per row. All conditions must match.
     void where(std::span<const Condition> conditions, std::span<std::uint8_t> selected,
                const std::stop_token &stop = {}) const;
+
     /// Byte-exact gather into a matching compact tensor, preserving row
     /// order and duplicates. No intermediate conversion of unknown fields.
     void gather(std::string_view name, std::span<const std::size_t> rows,
                 const tensor::Writable &dest, const std::stop_token &stop = {}) const;
 
-  private:
+private:
     void disjoint(std::span<const std::byte> bytes) const;
     Source source_;
     std::size_t count_;
     std::vector<Field> fields_;
     std::vector<Id> ids_;
 };
+
 } // namespace didpix::scene

@@ -1,9 +1,13 @@
 #include <didpix/img/color.hpp>
 #include "cv.hpp"
 #include <algorithm>
+
 namespace didpix::img {
+
 namespace {
+
 using enum Format;
+
 int direct(Format a, Format b) {
     if (a == rgb || a == bgr || a == rgba || a == bgra) {
         const bool red = a == rgb || a == rgba;
@@ -18,16 +22,19 @@ int direct(Format a, Format b) {
             return red ? cv::COLOR_RGB2YCrCb : cv::COLOR_BGR2YCrCb;
         default: {
             const bool swap = red != (b == rgb || b == rgba);
-            if (channels(a) == channels(b))
+            if (channels(a) == channels(b)) {
                 return channels(a) == 3 ? cv::COLOR_RGB2BGR : cv::COLOR_RGBA2BGRA;
-            if (channels(a) == 4)
+            }
+            if (channels(a) == 4) {
                 return swap ? cv::COLOR_RGBA2BGR : cv::COLOR_RGBA2RGB;
+            }
             return swap ? cv::COLOR_RGB2BGRA : cv::COLOR_RGB2RGBA;
         }
         }
     }
-    if (b != rgb && b != bgr && b != rgba && b != bgra)
+    if (b != rgb && b != bgr && b != rgba && b != bgra) {
         return -1;
+    }
     const bool red = b == rgb || b == rgba;
     switch (a) {
     case gray:
@@ -42,7 +49,9 @@ int direct(Format a, Format b) {
         throw std::invalid_argument("Invalid color conversion");
     }
 }
+
 } // namespace
+
 void color(View a, Writable b) {
     check(a, b, Change::format);
     auto src = detail::mat(a), dst = detail::mat(b);
@@ -51,8 +60,9 @@ void color(View a, Writable b) {
         return;
     }
     if (a.dtype() == DType::u16 &&
-        (a.format() == hsv || a.format() == lab || b.format() == hsv || b.format() == lab))
+        (a.format() == hsv || a.format() == lab || b.format() == hsv || b.format() == lab)) {
         throw std::invalid_argument("HSV and Lab require u8 or f32");
+    }
     const auto code = direct(a.format(), b.format());
     if (code >= 0) {
         cv::cvtColor(src, dst, code, dst.channels());
@@ -74,4 +84,5 @@ void color(View a, Writable b) {
         y += h;
     }
 }
+
 } // namespace didpix::img

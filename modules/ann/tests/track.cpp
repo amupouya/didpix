@@ -6,8 +6,11 @@
 #include <array>
 #include <numbers>
 #include <stdexcept>
+
 namespace didpix::ann {
+
 namespace {
+
 Keyframe key(scene::Time time, double x, bool locked = false, bool generated = false) {
     return {{0, time},
             time,
@@ -17,6 +20,7 @@ Keyframe key(scene::Time time, double x, bool locked = false, bool generated = f
             locked,
             generated};
 }
+
 TEST(Track, TimeNotFrameIndexAndExactSource) {
     constexpr scene::Time start = INT64_MAX - 40;
     auto first = key(start, 0);
@@ -32,6 +36,7 @@ TEST(Track, TimeNotFrameIndexAndExactSource) {
     EXPECT_EQ(interpolate(first, key(start + 40, 8), {0, start + 10}, 40).kind,
               SampleKind::barrier);
 }
+
 TEST(Track, CorrectionInvalidatesOnlyNeighbors) {
     const Track t(1, 5,
                   {key(20, 1), key(25, 2, false, true), key(30, 3, true), key(35, 4, false, true),
@@ -49,6 +54,7 @@ TEST(Track, CorrectionInvalidatesOnlyNeighbors) {
     EXPECT_EQ(backward.keys().size(), 9u);
     EXPECT_EQ(forward.keys().size(), 9u);
 }
+
 TEST(Track, LineageAndProtectedCollision) {
     const Track t(1, 5, {key(1, 0), key(2, 2, true)});
     auto [a, b] = t.split({0, 2}, 3, 4);
@@ -59,6 +65,7 @@ TEST(Track, LineageAndProtectedCollision) {
     EXPECT_THROW((void)a.merge(t, 9), std::invalid_argument);
     EXPECT_THROW((void)b.merge(t, 9, Collision::left), std::invalid_argument);
 }
+
 TEST(Track, SpatialInterpolationAndUnsupportedTopology) {
     auto a = key(0, 0), b = key(2, 1);
     const Space s{1, SpaceKind::physical, {}, {}, geo::Frame{1}};
@@ -80,5 +87,7 @@ TEST(Track, SpatialInterpolationAndUnsupportedTopology) {
     b.shape = a.shape;
     EXPECT_EQ(interpolate(a, b, {0, 1}, 2).kind, SampleKind::unsupported);
 }
+
 } // namespace
+
 } // namespace didpix::ann

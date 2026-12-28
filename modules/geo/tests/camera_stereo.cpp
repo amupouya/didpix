@@ -1,9 +1,12 @@
 #include <didpix/geo/camera.hpp>
 #include <gtest/gtest.h>
+
 namespace {
+
 using namespace didpix::geo;
 const Camera c{400, 400, 320, 240};
 const Pose stereo{{1}, {2}, {}, {-.2, 0, 0}};
+
 TEST(Depth, UnitScaleMissingAndDisparity) {
     EXPECT_EQ(metric_depth(4000, .001), 4);
     EXPECT_EQ(metric_depth(4, 1), 4);
@@ -16,6 +19,7 @@ TEST(Depth, UnitScaleMissingAndDisparity) {
     EXPECT_FALSE(depth_from_disparity(0, 400, .2));
     EXPECT_THROW((void)depth_from_disparity(1, 10, 0), std::invalid_argument);
 }
+
 TEST(Stereo, KnownBaselineTriangulationAndResidual) {
     auto p = triangulate(c, {420, 240}, c, {400, 240}, stereo);
     ASSERT_TRUE(p);
@@ -30,6 +34,7 @@ TEST(Stereo, KnownBaselineTriangulationAndResidual) {
     EXPECT_THROW((void)rectify(Pose({1}, {2})), std::invalid_argument);
     EXPECT_THROW((void)rectify(Pose({1, .001}, {2})), std::invalid_argument);
 }
+
 TEST(Stereo, ObliqueBaselineAndRotatedRightCamera) {
     const auto r = axis_angle({0, 1, 0}, .2);
     Pose p{{1}, {2}, r, r.apply({-.3, -.4, 0})};
@@ -45,7 +50,9 @@ TEST(Stereo, ObliqueBaselineAndRotatedRightCamera) {
     const double rectified_z = 5 / std::hypot(1., .8 * std::tan(.1));
     EXPECT_NEAR(a1->x - b1->x, 400 * .5 / rectified_z, 1e-10);
 }
+
 } // namespace
+
 TEST(Depth, RetainsSparseInputRows) {
     using namespace didpix::geo;
     Point2 px[]{{420, 240}, {0, 0}, {320, 240}, {0, 0}};

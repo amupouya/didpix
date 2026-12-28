@@ -2,8 +2,11 @@
 #include <gtest/gtest.h>
 #include <array>
 #include <algorithm>
+
 namespace {
+
 using namespace didpix::tensor;
+
 TEST(Copy, StridedReversalAndPadding) {
     std::array<std::uint16_t, 6> src{1, 2, 3, 4, 5, 6};
     std::array<std::uint16_t, 9> dst{9, 9, 9, 9, 9, 9, 9, 9, 9};
@@ -17,6 +20,7 @@ TEST(Copy, StridedReversalAndPadding) {
     EXPECT_TRUE(std::ranges::equal(owner.read().storage(), ref));
     EXPECT_THROW((void)pack(a, 11), std::length_error);
 }
+
 TEST(Copy, BroadcastIntoLargeVolumeAndPreserveBits) {
     std::array<std::uint64_t, 3> raw{0x8000000000000000ULL, 0x7ff800000000000eULL, 1};
     View a(std::as_bytes(std::span{raw}), DType::f64, Layout({8, 9, 32770}, {0, 0, 0}, 1));
@@ -25,6 +29,7 @@ TEST(Copy, BroadcastIntoLargeVolumeAndPreserveBits) {
     copy(a, b);
     EXPECT_TRUE(std::ranges::all_of(output, [&](auto v) { return v == raw[1]; }));
 }
+
 TEST(Copy, RejectionBeforeWritingAndEmpty) {
     Tensor t(DType::i32, {4}, 16);
     EXPECT_THROW(copy(t.read(), t.write()), std::invalid_argument);
@@ -36,4 +41,5 @@ TEST(Copy, RejectionBeforeWritingAndEmpty) {
     stop.request_stop();
     EXPECT_THROW((void)pack(t.read(), 16, Order::row, stop.get_token()), std::runtime_error);
 }
+
 } // namespace

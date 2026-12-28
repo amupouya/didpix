@@ -4,27 +4,33 @@
 #include <didpix/img/hist.hpp>
 #include <algorithm>
 #include <limits>
+
 namespace didpix::img {
 
 Exposure exposure(View a, int dark, int bright) {
     detail::gray8(a);
-    if (dark < 0 || bright > 255 || dark >= bright)
+    if (dark < 0 || bright > 255 || dark >= bright) {
         throw std::invalid_argument("Invalid exposure thresholds");
+    }
     const auto counts = histogram(a);
     const double n = double(a.rows()) * a.cols();
     double sum = 0, lo = 0, hi = 0, var = 0;
     for (int i = 0; i < 256; ++i) {
         sum += i * double(counts[i]);
-        if (i <= dark)
+        if (i <= dark) {
             lo += counts[i];
-        if (i >= bright)
+        }
+        if (i >= bright) {
             hi += counts[i];
+        }
     }
     const double mean = sum / n;
-    for (int i = 0; i < 256; ++i)
+    for (int i = 0; i < 256; ++i) {
         var += (i - mean) * (i - mean) * counts[i];
+    }
     return {mean, std::sqrt(var / n), lo / n, hi / n};
 }
+
 double sharpness(View a, const std::stop_token &stop) {
     detail::gray8(a);
     tensor::checkpoint(stop);
@@ -55,14 +61,18 @@ double sharpness(View a, const std::stop_token &stop) {
     }
     return m2 / total;
 }
+
 double psnr(View a, View b) {
     if (a.dtype() == DType::f32 || a.dtype() != b.dtype() || a.format() != b.format() ||
-        a.rows() != b.rows() || a.cols() != b.cols())
+        a.rows() != b.rows() || a.cols() != b.cols()) {
         throw std::invalid_argument("Expected matching integer images");
+    }
     const double peak = a.dtype() == DType::u8 ? 255 : 65535;
     const double sse = cv::norm(detail::mat(a), detail::mat(b), cv::NORM_L2SQR);
-    if (sse == 0)
+    if (sse == 0) {
         return std::numeric_limits<double>::infinity();
+    }
     return 10 * std::log10(peak * peak * a.rows() * a.cols() * channels(a.format()) / sse);
 }
+
 } // namespace didpix::img

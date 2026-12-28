@@ -8,6 +8,7 @@
 #include <algorithm>
 
 namespace {
+
 using namespace didpix::geo;
 using std::numbers::pi;
 
@@ -18,8 +19,9 @@ TEST(Corners, WidthFirstAndFourQuarterTurns) {
     Quad expected = initial;
     for (int k = 1; k <= 4; ++k) {
         box.angle = k * pi / 2;
-        for (auto &p : expected)
+        for (auto &p : expected) {
             p = {5 - (p.y - 3), 3 + (p.x - 5)};
+        }
         EXPECT_EQ(corners(box), expected);
     }
     EXPECT_EQ(corners(box), initial);
@@ -90,4 +92,5 @@ TEST(Corners, LargeAnglesKeepTheRepresentedDirection) {
                     1e-14);
     }
 }
+
 } // namespace

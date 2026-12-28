@@ -6,9 +6,13 @@
 #include <random>
 
 namespace {
+
 using namespace didpix;
 using raster::Fill;
-geo::Ring rect(double l, double t, double r, double b) { return {{l, t}, {r, t}, {r, b}, {l, b}}; }
+
+geo::Ring rect(double l, double t, double r, double b) {
+    return {{l, t}, {r, t}, {r, b}, {l, b}};
+}
 
 TEST(Fill, HalfOpenTiesHolesAndReversedWinding) {
     geo::Polys p{{rect(.5, .5, 6.5, 4.5), {rect(1.5, 1.5, 3.5, 2.5)}}};
@@ -101,9 +105,11 @@ TEST(Fill, CompareClippedBatchesToIndependentPointQueries) {
     std::uniform_real_distribution<double> jitter(-.2, .2);
     const mask::Shape grid{48, 37};
     std::vector<geo::Point2> points;
-    for (unsigned y = 0; y < grid.height; ++y)
-        for (unsigned x = 0; x < grid.width; ++x)
+    for (unsigned y = 0; y < grid.height; ++y) {
+        for (unsigned x = 0; x < grid.width; ++x) {
             points.push_back({x + .5, y + .5});
+        }
+    }
     std::vector<geo::Location> locations(points.size());
     for (int i = 0; i < 16; ++i) {
         geo::Ring shell;
@@ -118,13 +124,15 @@ TEST(Fill, CompareClippedBatchesToIndependentPointQueries) {
         for (unsigned y = 0; y < grid.height; y += 6) {
             const auto end = std::min(y + 6, grid.height);
             auto out = fill.runs(mask::rect(2, y, 41, end), 256);
-            for (auto row = y; row < end; ++row)
+            for (auto row = y; row < end; ++row) {
                 for (unsigned x = 2; x < 41; ++x) {
                     auto where = locations[row * grid.width + x];
                     ASSERT_NE(where, geo::Location::boundary);
                     ASSERT_EQ(out.occupied({x, row}), where == geo::Location::inside);
                 }
+            }
         }
     }
 }
+
 } // namespace

@@ -1,11 +1,14 @@
 #include "coords_rows.hpp"
 
 namespace didpix::geo {
+
 namespace {
+
 template <class Point> double checked_norm(Point a, Point b) {
     const double result = point_detail::norm(a, b);
-    if (!std::isfinite(result))
+    if (!std::isfinite(result)) {
         throw std::range_error("Point distance is not representable");
+    }
     return result;
 }
 
@@ -18,10 +21,11 @@ void aligned(std::span<const Point> a, std::span<const Point> b,
         // A missing operand must not hide a malformed partner.
         const bool left = point_detail::checked_present(a, mask_a, i);
         const bool right = point_detail::checked_present(b, mask_b, i);
-        if (left && right)
+        if (left && right) {
             output[i] = checked_norm(a[i], b[i]);
-        else
+        } else {
             output[i].reset();
+        }
     }
 }
 
@@ -31,12 +35,14 @@ void from_reference(Point reference, std::span<const Point> input,
     require_finite(reference);
     point_detail::check_rows(input, output, mask);
     for (std::size_t i = 0; i < input.size(); ++i) {
-        if (point_detail::checked_present(input, mask, i))
+        if (point_detail::checked_present(input, mask, i)) {
             output[i] = checked_norm(reference, input[i]);
-        else
+        } else {
             output[i].reset();
+        }
     }
 }
+
 } // namespace
 
 double distance(Point2 a, Point2 b) {
@@ -70,4 +76,5 @@ void distance(Point3 reference, std::span<const Point3> input,
               std::span<std::optional<double>> output, Presence mask) {
     from_reference(reference, input, output, mask);
 }
+
 } // namespace didpix::geo

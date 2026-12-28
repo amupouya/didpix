@@ -1,6 +1,8 @@
 #include <didpix/img/prep.hpp>
 #include <gtest/gtest.h>
+
 namespace didpix::img {
+
 TEST(Prep, FusedBatchAndChannelOrder) {
     std::array<unsigned char, 14> p{1, 2, 3, 4, 5, 6, 99, 7, 8, 9, 10, 11, 12, 99};
     View image({std::as_bytes(std::span(p)), DType::u8, tensor::Layout({2, 2, 3}, {7, 3, 1})},
@@ -23,6 +25,7 @@ TEST(Prep, FusedBatchAndChannelOrder) {
     channels[0].index = 3;
     EXPECT_THROW(prepare(images, dest, Axes::chw, channels), std::invalid_argument);
 }
+
 TEST(Prep, CalibrationHasKnownSpatialSignals) {
     tensor::Tensor src(DType::u8, {8, 16, 3}, 384);
     Writable out(src.write(), Format::rgb);
@@ -33,6 +36,7 @@ TEST(Prep, CalibrationHasKnownSpatialSignals) {
     EXPECT_EQ(out.row(4)[8], std::byte{255});
     EXPECT_THROW(calibration(out.roi(0, 0, 7, 8)), std::invalid_argument);
 }
+
 TEST(Prep, RawSixteenBitAndFloat) {
     std::array<unsigned short, 2> p{512, 1024};
     View a({std::as_bytes(std::span(p)), DType::u16, tensor::Layout({1, 2})}, Format::gray);
@@ -45,4 +49,5 @@ TEST(Prep, RawSixteenBitAndFloat) {
     View f(dest.read(), Format::gray);
     EXPECT_THROW(prepare(std::array{f}, dest, Axes::hwc, order), std::invalid_argument);
 }
+
 } // namespace didpix::img

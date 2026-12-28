@@ -7,6 +7,7 @@
 #include <stdexcept>
 
 namespace {
+
 using namespace didpix::geo;
 using std::numbers::pi;
 
@@ -26,8 +27,9 @@ TEST(Validate, PerRowDiagnosticsPreserveOrder) {
 
 TEST(Validate, AngleWrapAndSideSwap) {
     const OBB want{3, -7, 8, 2, -pi / 2};
-    for (double a : {pi / 2, -pi / 2, 3 * pi / 2, -3 * pi / 2})
+    for (double a : {pi / 2, -pi / 2, 3 * pi / 2, -3 * pi / 2}) {
         EXPECT_EQ(canonical({3, -7, 8, 2, a}), want);
+    }
     EXPECT_EQ(canonical({3, -7, 2, 8, 0}), want);
     EXPECT_EQ(canonical({3, -7, 2, 8, pi / 2}), (OBB{3, -7, 8, 2, 0}));
     EXPECT_FALSE(std::signbit(canonical({0, 0, 8, 2, -pi}).angle));
@@ -60,4 +62,5 @@ TEST(Validate, BatchesProtectSourcesAndGuardSlots) {
     EXPECT_THROW(canonical(boxes, out), std::invalid_argument);
     EXPECT_NO_THROW(canonical({}, {}));
 }
+
 } // namespace

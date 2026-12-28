@@ -1,4 +1,5 @@
 #pragma once
+
 #include <didpix/geo/paths.hpp>
 #include <didpix/buf/access.hpp>
 #include <algorithm>
@@ -14,7 +15,9 @@ template <class Segment> void check_segment(Segment s) {
 template <class Out, class Op, class... In>
 void aligned(std::span<Out> out, Op op, std::span<const In>... inputs) {
     (buf::check_batch(inputs, out), ...);
-    for (std::size_t i = 0; i < out.size(); ++i)
+    for (std::size_t i = 0; i < out.size(); ++i) {
         out[i] = op(inputs[i]...);
+    }
 }
+
 } // namespace didpix::geo::path_detail

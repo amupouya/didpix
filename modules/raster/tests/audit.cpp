@@ -2,10 +2,14 @@
 #include <gtest/gtest.h>
 
 namespace {
+
 using namespace didpix;
 using raster::audit;
 using raster::Topology;
-geo::Ring box(double l, double t, double r, double b) { return {{l, t}, {r, t}, {r, b}, {l, b}}; }
+
+geo::Ring box(double l, double t, double r, double b) {
+    return {{l, t}, {r, t}, {r, b}, {l, b}};
+}
 
 TEST(Audit, FractionalErrorsAndClippingAreIndependent) {
     // Inside the view the source covers 1.75 units, the actual two cells
@@ -84,4 +88,5 @@ TEST(Audit, ErrorsPropagateWithoutRepair) {
     stop.request_stop();
     EXPECT_THROW((void)audit({}, r, w, {1, 4}, stop.get_token()), std::runtime_error);
 }
+
 } // namespace

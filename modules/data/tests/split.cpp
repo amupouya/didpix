@@ -1,7 +1,9 @@
 #include <didpix/data/split.hpp>
 #include <gtest/gtest.h>
 #include <array>
+
 namespace didpix::data {
+
 TEST(Split, ExhaustiveSmallAssignmentsAgainstIndependentRule) {
     Ref a{{7, 11}, 2}, b{{7, 12}, 1}, c{{7, 21}, 1};
     Partition parts[]{{0}, {1, true}};
@@ -16,6 +18,7 @@ TEST(Split, ExhaustiveSmallAssignmentsAgainstIndependentRule) {
         EXPECT_FALSE(plan.eligible(b, 1));
     }
 }
+
 TEST(Split, DerivedCropCannotJoinOrEscapeClosedHoldout) {
     Ref a{{1, 21}, 2}, b{{1, 22}, 1};
     Node nodes[]{{a, Origin::original}, {b, Origin::derived, Version{3, 1}}};
@@ -32,6 +35,7 @@ TEST(Split, DerivedCropCannotJoinOrEscapeClosedHoldout) {
     Split unknown(rows, {}, nullptr, {parts, hard});
     EXPECT_FALSE(unknown.report().complete);
 }
+
 TEST(Split, ChronologySupportAndOutputCaps) {
     Ref a{{1, 1}, 0}, b{{1, 2}, 0};
     Partition p[]{{0, false, 2, 0}, {1, false, 2, 1}};
@@ -53,9 +57,11 @@ TEST(Split, ChronologySupportAndOutputCaps) {
     support[0].count = UINT64_MAX;
     EXPECT_THROW((void)Split(rows, {}, nullptr, rules), std::overflow_error);
 }
+
 } // namespace didpix::data
 
 namespace didpix::data {
+
 TEST(Split, NewSweepAndCropHaveIndependentLocksAndWitnesses) {
     Ref a{{1, 11}, 0}, b{{1, 12}, 0}, fresh{{1, 13}, 0}, test{{1, 21}, 0}, crop{{1, 22}, 0};
     Node nodes[]{{a, Origin::original},
@@ -85,4 +91,5 @@ TEST(Split, NewSweepAndCropHaveIndependentLocksAndWitnesses) {
     EXPECT_FALSE(merged.eligible(fresh, 0));
     EXPECT_TRUE(merged.components().path(b, test));
 }
+
 } // namespace didpix::data

@@ -7,6 +7,7 @@
 #include <stdexcept>
 
 namespace {
+
 using namespace didpix::geo;
 using Limits = std::numeric_limits<double>;
 
@@ -82,11 +83,13 @@ TEST(Nearest, SlicedCandidatesPreserveGlobalIndexAcrossTies) {
         const auto count = std::min<std::size_t>(2, candidates.size() - offset);
         const auto tile = nearest(Point2{}, std::span(candidates).subspan(offset, count),
                                   std::span(mask).subspan(offset, count));
-        if (tile && (!best || tile->distance < best->distance))
+        if (tile && (!best || tile->distance < best->distance)) {
             best = Nearest{offset + tile->index, tile->distance};
+        }
     }
     ASSERT_TRUE(best);
     EXPECT_EQ(best->index, full->index);
     EXPECT_EQ(best->distance, full->distance);
 }
+
 } // namespace

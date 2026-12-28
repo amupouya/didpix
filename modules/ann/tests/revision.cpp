@@ -1,20 +1,27 @@
 #include <didpix/ann/revision.hpp>
 #include <gtest/gtest.h>
 #include <limits>
+
 namespace didpix::ann {
+
 namespace {
+
 constexpr EditLimits limits{{1, 8, 8, 128, 1}, 10, 10, 1 << 20};
+
 auto schema() {
     return std::make_shared<const Schema>(1, std::vector<Class>{{1, "cat"}, {2, "dog"}});
 }
+
 Record row(std::uint64_t version, ClassId label = 1) {
     return Record{Object{{7, version}, 42, 1, {{label}}}};
 }
+
 auto draft(const Revisions &h, ClassId label = 2) {
     const auto &d = h.document();
     auto v = d.find(7)->object.key.version;
     return std::make_shared<const Edit>(d.preview({d.head(), "fix", {{7, v, row(v + 1, label)}}}));
 }
+
 TEST(Revision, ConcurrentPreviewsAndMonotoneUndo) {
     Revisions h(Document(schema(), 7, limits, {row(0)}), 1 << 20);
     auto a = draft(h), b = draft(h);
@@ -36,6 +43,7 @@ TEST(Revision, ConcurrentPreviewsAndMonotoneUndo) {
     h.acknowledge(10);
     EXPECT_TRUE(h.pending().empty());
 }
+
 TEST(Revision, ForkRetainsUnsavedAuditAndDropsRedo) {
     Revisions h(Document(schema(), 0, limits, {row(0)}), 1 << 20);
     h.apply(draft(h));
@@ -49,6 +57,7 @@ TEST(Revision, ForkRetainsUnsavedAuditAndDropsRedo) {
     EXPECT_LT(h.bytes(), charged);
     EXPECT_EQ(h.undo_count(), 1u);
 }
+
 TEST(Revision, WholeGestureEvictionAndProtectedHead) {
     Revisions probe(Document(schema(), 0, limits, {row(0)}), 1 << 20);
     probe.apply(draft(probe));
@@ -70,6 +79,7 @@ TEST(Revision, WholeGestureEvictionAndProtectedHead) {
     EXPECT_THROW(tiny.apply(draft(tiny)), std::length_error);
     EXPECT_EQ(tiny.bytes(), 0u);
 }
+
 TEST(Revision, RejectsForeignCancelledAndOverflowWithoutPublication) {
     Revisions a(Document(schema(), 0, limits, {row(0)}), 1 << 20);
     Revisions b(Document(schema(), 0, limits, {row(0)}), 1 << 20);
@@ -83,6 +93,7 @@ TEST(Revision, RejectsForeignCancelledAndOverflowWithoutPublication) {
     EXPECT_THROW(full.apply(draft(full)), std::overflow_error);
     EXPECT_TRUE(full.pending().empty());
 }
+
 TEST(Revision, TileGestureUndoAndRedoRoundTrip) {
     std::map<ObjectId, mask::Tiles> masks;
     const mask::Shape size{4096, 4096};
@@ -99,6 +110,7 @@ TEST(Revision, TileGestureUndoAndRedoRoundTrip) {
     EXPECT_TRUE(h.document().mask(7).occupied({128, 0}));
     EXPECT_FALSE(h.document().mask(7).occupied({129, 0}));
 }
+
 TEST(Revision, HumanAcceptanceReviewCorrectionAndUndo) {
     Context c{42, 3, 7, 1, 6, 7, 8, 9};
     Proposal p({8, 9, c, .75, "new"});
@@ -122,5 +134,7 @@ TEST(Revision, HumanAcceptanceReviewCorrectionAndUndo) {
     EXPECT_EQ(doc.proposal(8).history().front().result, doc.find(7)->object.key);
     EXPECT_EQ(doc.head(), 12u);
 }
+
 } // namespace
+
 } // namespace didpix::ann

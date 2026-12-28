@@ -1,6 +1,8 @@
 #include <didpix/data/change.hpp>
 #include <gtest/gtest.h>
+
 namespace didpix::data {
+
 TEST(Change, PreviewAndCompensationPinRevisionsAndRetainDraft) {
     Sample rows[]{{.ref = {{1, 2}, 1}, .locator = "a"}, {{{1, 3}, 2}}};
     Dataset base(Snapshot({{1, 7}}, rows, 1));
@@ -24,6 +26,7 @@ TEST(Change, PreviewAndCompensationPinRevisionsAndRetainDraft) {
     Preview narrow(base, p);
     EXPECT_THROW((void)narrow.compensate(narrow.apply(base), 9), Rejected);
 }
+
 TEST(Change, InvalidLastRowNoOpAndCancellation) {
     Sample rows[]{{{{2, 1}, 2}}, {{{2, 2}, 1}}};
     Dataset s(Snapshot({{2, 4}}, rows));
@@ -43,6 +46,7 @@ TEST(Change, InvalidLastRowNoOpAndCancellation) {
     auto same = Preview(s, {1, {2, 4}, {{2, 5}, {{2, 4}}}, {}}).apply(s);
     EXPECT_EQ(same.snapshot().version(), s.snapshot().version());
 }
+
 TEST(Change, SharedDocumentMustAdvanceTogether) {
     Document old{{8, 3}, 9}, next{{8, 4}, 9};
     Sample rows[]{{.ref = {{1, 0}, 1}, .documents = {&old, 1}},
@@ -62,6 +66,7 @@ TEST(Change, SharedDocumentMustAdvanceTogether) {
     ASSERT_EQ(plan.changes().size(), 2u);
     EXPECT_EQ(plan.candidate().snapshot().at(1).documents[0].head.revision, 4u);
 }
+
 TEST(Change, ProtectedMemberCannotDisappearFromReplacementTables) {
     Sample row{{{1, 5}, 0}};
     Tables t;
@@ -78,9 +83,11 @@ TEST(Change, ProtectedMemberCannotDisappearFromReplacementTables) {
     EXPECT_THROW((void)Preview(base, p), Rejected);
     EXPECT_TRUE(base.snapshot().find(row.ref.key));
 }
+
 } // namespace didpix::data
 
 namespace didpix::data {
+
 TEST(Change, SchemaMigrationChecksEveryDocumentBeforePublication) {
     Document original{{1, 2}, 1}, updated{{1, 3}, 2};
     Sample row{.ref = {{1, 1}, 2}, .documents = {&original, 1}};
@@ -100,6 +107,7 @@ TEST(Change, SchemaMigrationChecksEveryDocumentBeforePublication) {
     EXPECT_TRUE(preview.manifest_changes().test(static_cast<std::size_t>(Aspect::schema)));
     EXPECT_THROW((void)Preview(state, p, Limits{.bytes = 1}), std::length_error);
 }
+
 TEST(Change, GroupMovesValidateFinalAssignmentsAndKeepFrozenMembers) {
     Sample rows[]{{{{1, 1}, 1}}, {{{1, 2}, 1}}, {{{1, 3}, 1}}};
     Tables t;
@@ -123,10 +131,12 @@ TEST(Change, GroupMovesValidateFinalAssignmentsAndKeepFrozenMembers) {
     EXPECT_EQ(plan.candidate().tables().assignments[2].assigned, 3u);
     EXPECT_EQ(state.tables().assignments[0].assigned, 1u);
 }
+
 TEST(Change, SparsePreviewOwnsBytesAndRejectsDuplicateKeys) {
     std::vector<Sample> rows(4096);
-    for (Id i = 0; i < rows.size(); ++i)
+    for (Id i = 0; i < rows.size(); ++i) {
         rows[i].ref = {{1, i}, 0};
+    }
     Dataset base(Snapshot({{1, 0}}, rows, 128));
     std::string value = "new path";
     Sample replacement{.ref = {{1, 8}, 1}, .locator = value};
@@ -139,4 +149,5 @@ TEST(Change, SparsePreviewOwnsBytesAndRejectsDuplicateKeys) {
     EXPECT_EQ(plan.copies().copied_rows, 128u);
     EXPECT_EQ(plan.candidate().snapshot().at(8).locator, "new path");
 }
+
 } // namespace didpix::data

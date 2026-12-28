@@ -1,6 +1,8 @@
 #include <didpix/data/select.hpp>
 #include <gtest/gtest.h>
+
 namespace didpix::data {
+
 TEST(Select, OrderedSetAlgebraAndRevisionResolution) {
     Subject a{{{1, 1}, 2}}, b{{{1, 2}, 1}}, c{{{1, 3}, 3}};
     Subject xs[]{b, a, b}, ys[]{a, c};
@@ -18,6 +20,7 @@ TEST(Select, OrderedSetAlgebraAndRevisionResolution) {
     EXPECT_EQ(r[2].state, Resolution::removed);
     EXPECT_THROW((void)x.complement(s), std::invalid_argument);
 }
+
 TEST(Select, SameObjectAndUnknownUnderNegation) {
     Document docs[]{{{1, 1}, 3}};
     Label labels[]{{{1, {10, 1}}, 5}, {{1, {20, 1}}, 6}};
@@ -35,6 +38,7 @@ TEST(Select, SameObjectAndUnknownUnderNegation) {
                {{Field::width, Op::range, {Id{2}, Id{9}}}, {Field::id, Op::negate}});
     EXPECT_EQ(neg.page(s, 2).unknown, 2u);
 }
+
 TEST(Select, CursorsPinQueryAndAdvanceOnNoMatches) {
     Sample rows[]{{{{1, 1}, 0}}, {{{1, 2}, 0}}};
     Snapshot s({{1, 1}}, rows);
@@ -48,6 +52,7 @@ TEST(Select, CursorsPinQueryAndAdvanceOnNoMatches) {
     p.next->query.revision++;
     EXPECT_THROW(f.page(s, 3, {}, p.next), std::invalid_argument);
 }
+
 TEST(Select, StableRankAndObjectFocus) {
     Subject a{{{1, 2}, 1}, Focus{1, {1, 2}}}, b{a.sample, Focus{1, {2, 2}}},
         c{{{1, 5}, 1}, Focus{1, {1, 2}}};
@@ -60,8 +65,11 @@ TEST(Select, StableRankAndObjectFocus) {
     auto flat = x.samples();
     EXPECT_EQ(flat.items().size(), 2u);
 }
+
 } // namespace didpix::data
+
 namespace didpix::data {
+
 TEST(Select, IndexedTextOwnsStringsAndCombinesSortedKeysInLeftOrder) {
     Subject rows[]{{{{1, 1}, 1}}, {{{1, 2}, 1}}, {{{1, 3}, 1}}, {{{1, 4}, 1}}};
     std::string label = "test";
@@ -83,8 +91,11 @@ TEST(Select, IndexedTextOwnsStringsAndCombinesSortedKeysInLeftOrder) {
     EXPECT_EQ(intersect.items()[0], rows[2]);
     EXPECT_THROW((void)index.equal(Id{1}), std::invalid_argument);
 }
+
 } // namespace didpix::data
+
 namespace didpix::data {
+
 TEST(Select, NeighborCorrectionDoesNotChangeTheSelectedObjectVersion) {
     Document d{{5, 2}, 1};
     Label labels[]{{{5, {1, 2}}, 4}, {{5, {2, 1}}, 5}};
@@ -99,4 +110,5 @@ TEST(Select, NeighborCorrectionDoesNotChangeTheSelectedObjectVersion) {
     EXPECT_EQ(items[1].state, Resolution::unchanged);
     EXPECT_EQ(items[1].current->sample.revision, 2u);
 }
+
 } // namespace didpix::data

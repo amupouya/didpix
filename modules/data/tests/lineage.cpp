@@ -1,6 +1,8 @@
 #include <didpix/data/lineage.hpp>
 #include <gtest/gtest.h>
+
 namespace didpix::data {
+
 TEST(Lineage, DiamondPreservesSlotOrderAndOneRoot) {
     Ref a{{1, 0}, 0}, b{{1, 0}, 1}, c{{1, 2}, 1}, d{{1, 3}, 1};
     Node n[]{{d, Origin::derived, Version{3, 2}},
@@ -20,6 +22,7 @@ TEST(Lineage, DiamondPreservesSlotOrderAndOneRoot) {
     edges[0].ordinal = 0;
     EXPECT_THROW((void)Lineage(n, edges), std::invalid_argument);
 }
+
 TEST(Lineage, ExplicitBoundaryAndCycles) {
     Ref a{{1, 1}, 2}, b{{1, 2}, 1};
     Node n[]{{a, Origin::derived, Version{4, 1}}, {b, Origin::derived, Version{5, 1}}};
@@ -33,23 +36,27 @@ TEST(Lineage, ExplicitBoundaryAndCycles) {
     EXPECT_EQ(t.gaps, std::vector<Ref>{b});
     EXPECT_TRUE(g.families().front().unresolved);
 }
+
 TEST(Lineage, IterativeLongHistory) {
     std::vector<Node> n;
     std::vector<Edge> e;
     for (Id i = 0; i < 12000; ++i) {
         Ref r{{1, 4}, i};
         n.push_back({r, i ? Origin::derived : Origin::generated, Version{1, 1}});
-        if (i)
+        if (i) {
             e.push_back({r, n[i - 1].ref, 0, 0});
+        }
     }
     Lineage g(n, e);
     auto t = g.trace(n.back().ref);
     EXPECT_EQ(t.visited.size(), 12000u);
     EXPECT_EQ(t.roots.front().revision, 0u);
 }
+
 } // namespace didpix::data
 
 namespace didpix::data {
+
 TEST(Lineage, MosaicHoldsParentOrdinalsAndRecordedCorrespondences) {
     std::vector<Node> nodes;
     std::vector<Edge> edges;
@@ -76,8 +83,11 @@ TEST(Lineage, MosaicHoldsParentOrdinalsAndRecordedCorrespondences) {
     stop.request_stop();
     EXPECT_THROW((void)graph.trace(output, Walk::ancestors, {.stop = stop.get_token()}), Cancelled);
 }
+
 } // namespace didpix::data
+
 namespace didpix::data {
+
 TEST(Lineage, CropReplayKeepsTheSameDrawsAndExplicitEvidenceGaps) {
     Ref source{{1, 4}, 0}, crop{{1, 5}, 0}, replay{{1, 6}, 0}, hidden{{2, 1}, 0},
         redacted{{1, 7}, 0};
@@ -106,4 +116,5 @@ TEST(Lineage, CropReplayKeepsTheSameDrawsAndExplicitEvidenceGaps) {
     ASSERT_EQ(t.gaps.size(), 1u);
     EXPECT_EQ(t.gaps[0], hidden);
 }
+
 } // namespace didpix::data

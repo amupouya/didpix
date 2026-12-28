@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 namespace {
+
 using namespace didpix::geo;
 
 TEST(Validate, KeepsMalformedAndOutsideRowsDistinct) {
@@ -23,8 +24,9 @@ TEST(Validate, KeepsMalformedAndOutsideRowsDistinct) {
     EXPECT_EQ(out[3].issue, BoxIssue::none);
     EXPECT_EQ(out[3].in_bounds, false);
     validate(in, out);
-    for (auto check : out)
+    for (auto check : out) {
         EXPECT_FALSE(check.in_bounds.has_value());
+    }
 }
 
 TEST(Validate, BoundsRespectEachRepresentationAndWindowOrigin) {
@@ -48,4 +50,5 @@ TEST(Validate, TinyPositiveExtentsAtAnExclusiveBoundaryAreOutside) {
     validate(std::array{CXCYWH{1, 80, 1, 1e-20}}, out, bounds);
     EXPECT_EQ(out[0].in_bounds, false);
 }
+
 } // namespace

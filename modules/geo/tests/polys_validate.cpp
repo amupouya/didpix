@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 namespace {
+
 using namespace didpix::geo;
 
 const Ring outer{{0, 0}, {10, 0}, {10, 8}, {0, 8}};
@@ -47,4 +48,5 @@ TEST(Validate, RejectsInvalidHoleAndComponentRelationships) {
     EXPECT_EQ(validate(Polys{{outer, {inner}}, {nested, {}}}).issue, PolyIssue::none);
     EXPECT_EQ(validate(Polys{{outer, {}}, {outside, {}}}).issue, PolyIssue::none);
 }
+
 } // namespace

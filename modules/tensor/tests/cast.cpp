@@ -2,13 +2,17 @@
 #include <gtest/gtest.h>
 #include <cmath>
 #include <limits>
+
 namespace {
+
 using namespace didpix::tensor;
+
 template <class S, class D>
 void run(S &a, D &b, DType from, DType to, Overflow mode = Overflow::reject) {
     cast(View(std::as_bytes(std::span{a}), from, Layout({std::size(a)})),
          Writable(std::as_writable_bytes(std::span{b}), to, Layout({std::size(b)})), mode);
 }
+
 TEST(Cast, HalfPatternsAndRounding) {
     EXPECT_EQ(half(1.).bits, 0x3c00);
     EXPECT_EQ(half(65504).bits, 0x7bff);
@@ -33,6 +37,7 @@ TEST(Cast, HalfPatternsAndRounding) {
         }
     }
 }
+
 TEST(Cast, WideIntegersStraddleBfloatMidpoints) {
     constexpr auto tie = (1ULL << 63) + (1ULL << 55);
     std::uint64_t x[]{tie - 1, tie, tie + 1};
@@ -46,6 +51,7 @@ TEST(Cast, WideIntegersStraddleBfloatMidpoints) {
     run(y, negative, DType::i64, DType::bf16);
     EXPECT_EQ(negative[0].bits, 0xde81);
 }
+
 TEST(Cast, IntegerExtremesAvoidFloatingIntermediates) {
     std::uint64_t a[]{0, 0x7fffffffffffffffULL, 0x8000000000000000ULL, UINT64_MAX};
     std::int64_t b[4]{};
@@ -64,6 +70,7 @@ TEST(Cast, IntegerExtremesAvoidFloatingIntermediates) {
     EXPECT_EQ(a[1], 1ULL << 63);
     EXPECT_EQ(a[2], UINT64_MAX);
 }
+
 TEST(Cast, ExceptionalValuesAndBooleanStorage) {
     float a[]{-INFINITY, -1.7f, 0, 254.9f, INFINITY};
     std::uint8_t b[5]{};
@@ -80,6 +87,7 @@ TEST(Cast, ExceptionalValuesAndBooleanStorage) {
     a[0] = NAN;
     EXPECT_THROW(run(a, b, DType::f32, DType::i8, Overflow::saturate), std::range_error);
 }
+
 TEST(Cast, StridedAndUnaligned) {
     std::int16_t a[]{1, 2, 3, 4};
     std::array<std::byte, 17> b{};
@@ -90,4 +98,5 @@ TEST(Cast, StridedAndUnaligned) {
     EXPECT_EQ(load<float>(b.data() + 9), 1);
     EXPECT_EQ(load<float>(b.data() + 13), 3);
 }
+
 } // namespace

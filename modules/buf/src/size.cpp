@@ -7,11 +7,13 @@ namespace didpix::buf {
 
 std::size_t elements(std::span<const std::size_t> shape) {
     // A later zero makes even a very large prefix irrelevant.
-    if (std::ranges::find(shape, 0u) != shape.end())
+    if (std::ranges::find(shape, 0u) != shape.end()) {
         return 0;
+    }
     std::size_t count = 1;
-    for (const auto extent : shape)
+    for (const auto extent : shape) {
         count = mul(count, extent);
+    }
     return count;
 }
 

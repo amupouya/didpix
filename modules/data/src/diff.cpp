@@ -1,29 +1,42 @@
 #include <didpix/data/diff.hpp>
 #include <algorithm>
 #include <tuple>
+
 namespace didpix::data {
+
 namespace {
-void mark(Aspects &fields, Aspect a) { fields.set(static_cast<std::size_t>(a)); }
-void check(bool valid) {
-    if (!valid)
-        throw std::invalid_argument("Invalid comparison input");
+
+void mark(Aspects &fields, Aspect a) {
+    fields.set(static_cast<std::size_t>(a));
 }
+
+void check(bool valid) {
+    if (!valid) {
+        throw std::invalid_argument("Invalid comparison input");
+    }
+}
+
 // A geometry correction can advance the object version without relabeling it.
 auto order(const Label &x) {
     return std::tuple(x.focus.document, x.focus.object.id, x.label, x.uncertain);
 }
+
 auto order(const Coverage &x) {
     return std::tuple(x.document, x.file, x.state, x.scope, x.ignored);
 }
+
 template <class T> bool equal(std::span<const T> a, std::span<const T> b, Limits l) {
-    if (a.size() != b.size())
+    if (a.size() != b.size()) {
         return false;
+    }
     auto matches = [](auto &x, auto &y) { return order(x) == order(y); };
-    if (std::ranges::equal(a, b, matches))
+    if (std::ranges::equal(a, b, matches)) {
         return true;
+    }
     auto less = [](auto &x, auto &y) { return order(x) < order(y); };
-    if (std::ranges::is_sorted(a, less) && std::ranges::is_sorted(b, less))
+    if (std::ranges::is_sorted(a, less) && std::ranges::is_sorted(b, less)) {
         return false;
+    }
     std::size_t used = 0;
     l.charge(used, a.size(), 2 * sizeof(T));
     std::vector<T> x(a.begin(), a.end()), y(b.begin(), b.end());
@@ -31,51 +44,65 @@ template <class T> bool equal(std::span<const T> a, std::span<const T> b, Limits
     std::ranges::sort(y, less);
     return std::ranges::equal(x, y, matches);
 }
+
 } // namespace
+
 Aspects compare(const Manifest &a, const Manifest &b) {
     Aspects bits;
-    if (a.classes != b.classes)
+    if (a.classes != b.classes) {
         mark(bits, Aspect::classes);
-    if (a.schema != b.schema)
+    }
+    if (a.schema != b.schema) {
         mark(bits, Aspect::schema);
-    if (a.groups != b.groups)
+    }
+    if (a.groups != b.groups) {
         mark(bits, Aspect::groups);
-    if (a.lineage != b.lineage)
+    }
+    if (a.lineage != b.lineage) {
         mark(bits, Aspect::lineage);
-    if (a.partitions != b.partitions)
+    }
+    if (a.partitions != b.partitions) {
         mark(bits, Aspect::partition);
-    if (a.complete != b.complete)
+    }
+    if (a.complete != b.complete) {
         mark(bits, Aspect::membership);
+    }
     return bits;
 }
+
 Difference compare(const Sample *a, const Sample *b, bool known, Limits l) {
     check(a || b);
     l.check();
     Difference d{};
-    if (a)
+    if (a) {
         d.before = a->ref;
-    if (b)
+    }
+    if (b) {
         d.after = b->ref;
+    }
     if (!a || !b) {
         d.kind = known ? (a ? Kind::removed : Kind::added) : Kind::unresolved;
         mark(known ? d.changed : d.unknown, Aspect::membership);
         return d;
     }
     auto change = [&](Aspect bit, bool differs) {
-        if (differs)
+        if (differs) {
             mark(d.changed, bit);
+        }
     };
     auto evidence = [&](Aspect bit, auto x, auto y) {
-        if (x && y)
+        if (x && y) {
             change(bit, x != y);
-        else if (x || y)
+        } else if (x || y) {
             mark(d.unknown, bit);
+        }
     };
     auto fingerprint = [&](Aspect bit, auto x, auto y) {
-        if (!x || !y || x->algorithm != y->algorithm || x->profile != y->profile)
+        if (!x || !y || x->algorithm != y->algorithm || x->profile != y->profile) {
             mark(d.unknown, bit);
-        else
+        } else {
             change(bit, x->value != y->value);
+        }
     };
     change(Aspect::locator, a->locator != b->locator);
     change(Aspect::alias, a->alias != b->alias);
@@ -86,10 +113,11 @@ Difference compare(const Sample *a, const Sample *b, bool known, Limits l) {
     change(Aspect::coverage,
            !equal(a->coverage, b->coverage, l) || a->labels_complete != b->labels_complete);
     if (!equal(a->labels, b->labels, l)) {
-        if (a->labels_complete && b->labels_complete)
+        if (a->labels_complete && b->labels_complete) {
             mark(d.changed, Aspect::classes);
-        else
+        } else {
             mark(d.unknown, Aspect::classes);
+        }
     }
     bool same_source = a->slots.size() == b->slots.size();
     for (auto &x : a->slots) {
@@ -109,11 +137,14 @@ Difference compare(const Sample *a, const Sample *b, bool known, Limits l) {
         change(Aspect::calibration, x.calibration != y->calibration ||
                                         x.coordinates != y->coordinates || x.units != y->units);
         evidence(Aspect::dimensions, x.extent, y->extent);
-        if (x.encoded || y->encoded || !x.asset || x.asset != y->asset || a->locator != b->locator)
+        if (x.encoded || y->encoded || !x.asset || x.asset != y->asset ||
+            a->locator != b->locator) {
             fingerprint(Aspect::encoded, x.encoded, y->encoded);
+        }
         if (!x.asset || x.asset != y->asset || x.frame != y->frame || x.stream != y->stream ||
-            x.pixels || y->pixels || a->locator != b->locator)
+            x.pixels || y->pixels || a->locator != b->locator) {
             fingerprint(Aspect::pixels, x.pixels, y->pixels);
+        }
     }
     if (!same_source) {
         mark(d.changed, Aspect::source);
@@ -135,20 +166,24 @@ Difference compare(const Sample *a, const Sample *b, bool known, Limits l) {
         change(Aspect::schema, x.schema != y->schema);
         change(Aspect::review, x.review != y->review);
         if (x.head != y->head) {
-            if (!a->geometry || !b->geometry)
+            if (!a->geometry || !b->geometry) {
                 mark(d.unknown, Aspect::geometry);
-            if (!a->labels_complete || !b->labels_complete)
+            }
+            if (!a->labels_complete || !b->labels_complete) {
                 mark(d.unknown, Aspect::classes);
+            }
         }
     }
-    if (d.changed.any())
+    if (d.changed.any()) {
         d.kind = Kind::modified;
-    else if (d.unknown.any() || a->ref != b->ref)
+    } else if (d.unknown.any() || a->ref != b->ref) {
         d.kind = Kind::unresolved;
-    else
+    } else {
         d.kind = Kind::equivalent;
+    }
     return d;
 }
+
 Differences diff(const Snapshot &a, const Snapshot &b, std::size_t count, bool include,
                  std::optional<DiffCursor> after, Limits l) {
     l.check();
@@ -197,10 +232,11 @@ Differences diff(const Snapshot &a, const Snapshot &b, std::size_t count, bool i
             continue;
         }
         if (x && y && x->ref.key != y->ref.key) {
-            if (x->ref.key < y->ref.key)
+            if (x->ref.key < y->ref.key) {
                 y = nullptr;
-            else
+            } else {
                 x = nullptr;
+            }
         }
         auto d = compare(x, y, x ? b.manifest().complete : a.manifest().complete, l);
         if (include || d.kind != Kind::equivalent) {
@@ -208,14 +244,17 @@ Differences diff(const Snapshot &a, const Snapshot &b, std::size_t count, bool i
             l.charge(bytes, 1, sizeof(Difference));
             out.rows.push_back(d);
         }
-        if (x)
+        if (x) {
             advance(a, cursor.left_block, cursor.left_row);
-        if (y)
+        }
+        if (y) {
             advance(b, cursor.right_block, cursor.right_row);
+        }
         ++out.examined;
     }
     return out;
 }
+
 std::vector<Difference> align(const Snapshot &a, const Snapshot &b,
                               std::span<const Correspondence> pairs, Limits l) {
     l.check(pairs.size());
@@ -237,15 +276,19 @@ std::vector<Difference> align(const Snapshot &a, const Snapshot &b,
             std::ranges::equal_range(right, p.after).size() != 1) {
             Difference d{};
             d.kind = Kind::unresolved;
-            if (x)
+            if (x) {
                 d.before = x->ref;
-            if (y)
+            }
+            if (y) {
                 d.after = y->ref;
+            }
             mark(d.unknown, Aspect::membership);
             result.push_back(d);
-        } else
+        } else {
             result.push_back(compare(x, y, true, l));
+        }
     }
     return result;
 }
+
 } // namespace didpix::data

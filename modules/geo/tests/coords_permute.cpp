@@ -7,6 +7,7 @@
 #include <stdexcept>
 
 namespace {
+
 using namespace didpix::geo;
 
 TEST(Permute, ThreeCycleCarriesMissingCoordinatesAndMask) {
@@ -75,4 +76,5 @@ TEST(Permute, RejectsAliasingBeforeUsingMaskAsScratch) {
     EXPECT_EQ(rows, before);
     EXPECT_EQ(flags, (std::array<std::uint8_t, 2>{1, 0}));
 }
+
 } // namespace

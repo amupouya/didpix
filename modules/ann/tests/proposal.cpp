@@ -2,7 +2,9 @@
 #include <gtest/gtest.h>
 #include <array>
 #include <stdexcept>
+
 namespace didpix::ann {
+
 TEST(Proposal, DeferralRequiresFreshPromptAndHumanResult) {
     Context c{2, 3, 4, 5, 6, 7, 8, 9, ObjectKey{11, 12}};
     Proposal p({1, 42, c, .85, "mask:v1"});
@@ -21,6 +23,7 @@ TEST(Proposal, DeferralRequiresFreshPromptAndHumanResult) {
     human.layer = Layer::reference;
     EXPECT_THROW((void)p.decide(c, edit, &human), std::invalid_argument);
 }
+
 TEST(Proposal, RejectionsAreScopedAndExact) {
     Candidate c{1, 2, {3, 4, 5, 6, 7, 8, 9, 10}, .75, "box:abcd"};
     Proposal original(c);
@@ -37,4 +40,5 @@ TEST(Proposal, RejectionsAreScopedAndExact) {
     ++c.context.model;
     EXPECT_FALSE(rejected.suppress(c));
 }
+
 } // namespace didpix::ann

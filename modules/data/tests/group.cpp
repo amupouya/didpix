@@ -2,7 +2,9 @@
 #include <algorithm>
 #include <gtest/gtest.h>
 #include <array>
+
 namespace didpix::data {
+
 TEST(Group, CandidateIsNotEquivalenceAndWitnessUsesRealEdges) {
     Ref a{{1, 1}, 0}, b{{1, 2}, 0}, c{{1, 3}, 0}, d{{1, 4}, 0};
     Ref keys[]{d, b, a, c};
@@ -28,6 +30,7 @@ TEST(Group, CandidateIsNotEquivalenceAndWitnessUsesRealEdges) {
         Groups(keys, facts).components(std::array{Relation::video, Relation::duplicate}).leader(c),
         c);
 }
+
 TEST(Group, RejectsStaleAndContradictoryEvidence) {
     Ref keys[]{{{1, 1}, 0}};
     Membership facts[]{{{}, keys[0], 1}, {{}, keys[0], 1, false}};
@@ -35,6 +38,7 @@ TEST(Group, RejectsStaleAndContradictoryEvidence) {
     facts[1].member.revision = 1;
     EXPECT_THROW((void)Groups(keys, facts), std::invalid_argument);
 }
+
 TEST(Group, SkewedMembershipAvoidsPairs) {
     std::vector<Ref> keys;
     std::vector<Membership> facts;
@@ -46,13 +50,16 @@ TEST(Group, SkewedMembershipAvoidsPairs) {
     EXPECT_EQ(groups.leader(keys.back()), keys.front());
     EXPECT_THROW((void)groups.path(keys.front(), keys.back(), {.output = 0}), std::length_error);
 }
+
 } // namespace didpix::data
 
 namespace didpix::data {
+
 TEST(Group, PermutedComponentsMatchIndependentFloodFill) {
     std::vector<Ref> keys;
-    for (Id i = 0; i < 64; ++i)
+    for (Id i = 0; i < 64; ++i) {
         keys.push_back({{4, i}, 0});
+    }
     std::vector<Membership> facts;
     bool adjacency[64][64]{};
     for (Id i = 0; i < 54; ++i) {
@@ -68,15 +75,18 @@ TEST(Group, PermutedComponentsMatchIndependentFloodFill) {
             std::vector<std::size_t> queue{i};
             bool seen[64]{};
             seen[i] = true;
-            for (std::size_t j = 0; j < queue.size(); ++j)
-                for (std::size_t k = 0; k < 64; ++k)
+            for (std::size_t j = 0; j < queue.size(); ++j) {
+                for (std::size_t k = 0; k < 64; ++k) {
                     if (adjacency[queue[j]][k] && !seen[k]) {
                         seen[k] = true;
                         queue.push_back(k);
                     }
+                }
+            }
             EXPECT_EQ(graph.leader(keys[i]), keys[*std::min_element(queue.begin(), queue.end())]);
         }
         std::reverse(facts.begin(), facts.end());
     }
 }
+
 } // namespace didpix::data

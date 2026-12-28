@@ -1,6 +1,7 @@
 #include <didpix/img/quality.hpp>
 #include <gtest/gtest.h>
 #include <cmath>
+
 namespace didpix::img {
 
 TEST(Quality, ExactExposureAndPSNR) {
@@ -16,6 +17,7 @@ TEST(Quality, ExactExposureAndPSNR) {
     EXPECT_TRUE(std::isinf(psnr(a, a)));
     EXPECT_THROW((void)exposure(a, 200, 100), std::invalid_argument);
 }
+
 TEST(Quality, ImpulseAcrossBothTileSeams) {
     tensor::Tensor input(DType::u8, {260, 516}, 260 * 516);
     View a(input.read(), Format::gray);
@@ -27,4 +29,5 @@ TEST(Quality, ImpulseAcrossBothTileSeams) {
     stop.request_stop();
     EXPECT_THROW((void)sharpness(a, stop.get_token()), std::runtime_error);
 }
+
 } // namespace didpix::img

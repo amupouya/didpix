@@ -7,8 +7,9 @@ namespace didpix::scene {
 TEST(Volume, PhysicalSectionsPreserveStridesAndChannels) {
     geo::Grid3 grid({3, 2, 2}, {10, 20, 30}, {2, 3, 7});
     std::array<std::byte, 24> data{};
-    for (std::size_t i = 0; i < data.size(); ++i)
+    for (std::size_t i = 0; i < data.size(); ++i) {
         data[i] = std::byte(i);
+    }
     tensor::View view(data, tensor::DType::u8, tensor::Layout({2, 2, 3, 2}));
     Volume v({1, 2, 3}, {4}, grid, view);
     auto x = v.section(geo::Axis::x, 1);
@@ -21,6 +22,7 @@ TEST(Volume, PhysicalSectionsPreserveStridesAndChannels) {
     EXPECT_EQ(z.values->flat().data(), data.data() + 12);
     EXPECT_THROW((void)v.section(geo::Axis::y, 2), std::out_of_range);
 }
+
 TEST(Volume, SparseThreeStateSectionsAcrossAllAxes) {
     geo::Grid3 grid({3, 2, 2}, {}, {1, 1, 1});
     mask::Shape shape{3, 2, 2};
@@ -42,6 +44,7 @@ TEST(Volume, SparseThreeStateSectionsAcrossAllAxes) {
     EXPECT_THROW(Volume({}, {1}, grid, {}, Occupancy{mask::Runs(shape), o.occupied}),
                  std::invalid_argument);
 }
+
 TEST(Volume, LinearFieldAndUnknownSupport) {
     std::array<float, 8> data{0, 2, 4, 6, 8, 10, 12, 14};
     geo::Grid3 grid({2, 2, 2}, {}, {2, 4, 6});
@@ -64,6 +67,7 @@ TEST(Volume, LinearFieldAndUnknownSupport) {
     EXPECT_EQ(out[1], 0);
     EXPECT_THROW(v.sample(points, 1, Sampling::linear, out), std::out_of_range);
 }
+
 TEST(Volume, SparseHugeGridDoesNotRequireDenseStorage) {
     mask::Shape shape{1000000, 1000000, 2};
     geo::Grid3 grid({shape.width, shape.height, shape.depth}, {}, {1, 1, 1});
@@ -72,4 +76,5 @@ TEST(Volume, SparseHugeGridDoesNotRequireDenseStorage) {
     EXPECT_EQ(v.state({999999, 999999, 1}), State::occupied);
     EXPECT_EQ(v.state({0, 0, 0}), State::unknown);
 }
+
 } // namespace didpix::scene

@@ -26,6 +26,7 @@ TEST(Cloud, OverlappingSweepsPreserveEverySource) {
     EXPECT_THROW(Preview(sweeps, grid, 4), std::length_error);
     EXPECT_THROW((void)preview.clusters(mask::Connectivity::six, {1, 2}), std::length_error);
 }
+
 TEST(Cloud, SeparateMissingNonfiniteFilteredAndOutside) {
     std::array<geo::Point3, 5> p{{{0, 0, 0},
                                   {0, 0, 0},
@@ -46,6 +47,7 @@ TEST(Cloud, SeparateMissingNonfiniteFilteredAndOutside) {
     EXPECT_EQ(c.filtered, 1u);
     EXPECT_EQ(c.outside, 1u);
 }
+
 TEST(Cloud, BoundedBlocksAndCancellation) {
     std::vector<geo::Point3> points(65539);
     Attributes table({}, points.size());
@@ -63,4 +65,5 @@ TEST(Cloud, BoundedBlocksAndCancellation) {
                      sources, nullptr, [&](auto) { stop.request_stop(); }, stop.get_token()),
                  std::runtime_error);
 }
+
 } // namespace didpix::scene

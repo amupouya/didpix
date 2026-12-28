@@ -1,6 +1,8 @@
 #include <didpix/img/blend.hpp>
 #include <gtest/gtest.h>
+
 namespace didpix::img {
+
 TEST(Blend, OverAndDifference) {
     unsigned char p[]{255, 20, 40, 128, 255, 255, 255, 0};
     View fg({std::as_bytes(std::span(p)), DType::u8, tensor::Layout({1, 2, 4})}, Format::rgba);
@@ -18,6 +20,7 @@ TEST(Blend, OverAndDifference) {
     EXPECT_EQ(dst.bytes()[0], std::byte{32});
     EXPECT_THROW(blend(bg, dst.read(), temp, 2), std::invalid_argument);
 }
+
 TEST(Blend, SparseAndDensePreserveGaps) {
     unsigned char p[]{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
     View a({std::as_bytes(std::span(p)), DType::u8, tensor::Layout({3, 4})}, Format::gray);
@@ -28,8 +31,9 @@ TEST(Blend, SparseAndDensePreserveGaps) {
     auto dense = mask::dense(bits, {4, 3});
     auto verify = [&](const auto &m) {
         paint(a, dest, m, {{100}, 255});
-        for (int i = 0; i < 12; ++i)
+        for (int i = 0; i < 12; ++i) {
             EXPECT_EQ(dest.bytes()[i], std::byte(bits[i] ? 100 : p[i]));
+        }
     };
     verify(runs);
     verify(dense);
@@ -41,4 +45,5 @@ TEST(Blend, SparseAndDensePreserveGaps) {
     stop.request_stop();
     EXPECT_THROW(paint(a, dest, runs, {{0}}, stop.get_token()), std::runtime_error);
 }
+
 } // namespace didpix::img

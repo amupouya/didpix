@@ -1,8 +1,10 @@
 #pragma once
+
 #include <didpix/geo/polys.hpp>
 #include <didpix/mask/tiles.hpp>
 
 namespace didpix::raster {
+
 /// Limit maximal clipped runs, total output corners and active tile streams.
 /// For dense or run inputs the tile limit is unused. Memory is proportional
 /// to these counts, never to the unoccupied portion of the grid.
@@ -26,4 +28,5 @@ struct ContourBudget {
                                   ContourBudget budget, const std::stop_token &stop = {});
 [[nodiscard]] geo::Polys contours(const mask::Tiles &input, mask::Window window,
                                   ContourBudget budget, const std::stop_token &stop = {});
+
 } // namespace didpix::raster

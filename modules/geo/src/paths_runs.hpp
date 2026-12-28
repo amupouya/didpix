@@ -1,4 +1,5 @@
 #pragma once
+
 #include "paths_ops.hpp"
 #include <type_traits>
 
@@ -22,12 +23,15 @@ void runs(std::span<const Point> path, Presence mask, Run run, Gap gap) {
             require_finite(path[i]);
             continue;
         }
-        if (begin < i)
+        if (begin < i) {
             run(begin, i);
+        }
         gap(i);
         begin = i + 1;
     }
-    if (begin < path.size())
+    if (begin < path.size()) {
         run(begin, path.size());
+    }
 }
+
 } // namespace didpix::geo::path_detail

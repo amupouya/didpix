@@ -7,6 +7,7 @@
 #include <stdexcept>
 
 namespace {
+
 using namespace didpix::geo;
 using Limits = std::numeric_limits<double>;
 
@@ -24,6 +25,7 @@ TEST(Nearest, EdgeProjectionAndJointTie) {
     EXPECT_EQ(joint->source.index, 0u);
     EXPECT_EQ(joint->source.t, 1);
 }
+
 TEST(Nearest, GapCannotBecomeAnEdge) {
     const std::array path{Point3{0, 0, -2}, Point3{Limits::quiet_NaN(), 0, 0}, Point3{0, 0, 2}};
     const std::array<std::uint8_t, 3> mask{1, 0, 1}, none{};
@@ -35,6 +37,7 @@ TEST(Nearest, GapCannotBecomeAnEdge) {
     EXPECT_FALSE(nearest_on_path(Point3{}, path, none));
     EXPECT_FALSE(nearest_on_path(Point2{}, {}));
 }
+
 TEST(Nearest, RepeatedEndpointsAndInvalidTail) {
     const std::array path{Point2{}, Point2{}, Point2{1, 2}};
     const auto hit = nearest_on_path(Point2{}, path);
@@ -46,4 +49,5 @@ TEST(Nearest, RepeatedEndpointsAndInvalidTail) {
     EXPECT_THROW((void)nearest_on_path(Point2{}, bad), std::invalid_argument);
     EXPECT_THROW((void)nearest_on_path(Point2{Limits::quiet_NaN(), 0}, {}), std::invalid_argument);
 }
+
 } // namespace

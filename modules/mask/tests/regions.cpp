@@ -1,9 +1,12 @@
 #include <didpix/mask/regions.hpp>
 #include <gtest/gtest.h>
 #include <random>
+
 namespace {
+
 using namespace didpix::mask;
 using Span = didpix::mask::Run;
+
 TEST(Regions, CropMergesTileSeamsBeforeChargingOutput) {
     const Runs r({10, 3}, {{0, 1, 1, 10}});
     const auto t = partition(r, {3, 2}, {4, 4});
@@ -14,6 +17,7 @@ TEST(Regions, CropMergesTileSeamsBeforeChargingOutput) {
     EXPECT_THROW((void)extract(t, window, {2, 1}), std::length_error);
     EXPECT_THROW((void)extract(t, window, {3, 0}), std::length_error);
 }
+
 TEST(Regions, HoleAndDisconnectedRowsRemainSeparate) {
     Runs r({8, 4},
            {{0, 0, 0, 8}, {0, 1, 0, 2}, {0, 1, 6, 8}, {0, 2, 0, 2}, {0, 2, 6, 8}, {0, 3, 0, 8}});
@@ -34,26 +38,32 @@ TEST(Regions, HoleAndDisconnectedRowsRemainSeparate) {
     EXPECT_EQ(snapshot, r);
     EXPECT_FALSE(tiles.occupied({0, 0}));
 }
+
 TEST(Regions, RandomThreeDimensionalWindowsMatchOriginalCells) {
     const Shape shape{21, 15, 7};
     std::mt19937 gen(913);
     std::vector<std::uint8_t> voxels(cells(shape));
-    for (auto &x : voxels)
+    for (auto &x : voxels) {
         x = gen() % 5 == 0;
+    }
     auto d = dense(voxels, shape);
     auto t = partition(encode(d, voxels.size()), {5, 4, 3}, {60, voxels.size()});
-    for (unsigned z = 0; z < 5; ++z)
-        for (unsigned y = 0; y < 10; ++y)
+    for (unsigned z = 0; z < 5; ++z) {
+        for (unsigned y = 0; y < 10; ++y) {
             for (unsigned x = 0; x < 12; x += 2) {
                 Window w{{x, y, z}, {x + 10, y + 6, z + 3}};
                 std::uint8_t out[180];
                 read(t, w, writable(out, {10, 6, 3}), 60);
-                for (unsigned i = 0; i < 180; ++i)
+                for (unsigned i = 0; i < 180; ++i) {
                     EXPECT_EQ(out[i],
                               voxels[((z + i / 60) * 15 + y + i / 10 % 6) * 21 + x + i % 10]);
+                }
                 EXPECT_EQ(extract(t, w, {60, 180}), extract(d, w, 180));
             }
+        }
+    }
 }
+
 TEST(Regions, CancellationIsNotEndOfStream) {
     std::uint8_t bytes[]{1, 0, 1, 0, 1};
     Span scratch[1];
@@ -71,4 +81,5 @@ TEST(Regions, CancellationIsNotEndOfStream) {
     auto empty = extract(Tiles({0, 4}, {3, 2}), rect(0, 0, 0, 4), {0, 0});
     EXPECT_TRUE(empty.spans().empty());
 }
+
 } // namespace

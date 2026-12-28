@@ -1,19 +1,26 @@
 #include <didpix/data/select.hpp>
 #include <algorithm>
 #include <cmath>
+
 namespace didpix::data {
+
 namespace {
+
 void require(bool ok) {
-    if (!ok)
+    if (!ok) {
         throw std::invalid_argument("Invalid selection scope or predicate");
+    }
 }
+
 std::size_t storage(std::size_t n, std::size_t width, Limits l) {
     l.check(n);
     std::size_t bytes = 0;
     l.charge(bytes, n, width);
     return bytes;
 }
+
 } // namespace
+
 Selection::Selection(Version v, Level level, std::span<const Subject> items, Limits l)
     : version_(v), level_(level) {
     storage(items.size(), 2 * sizeof(Subject) + sizeof(std::size_t), l);
@@ -27,18 +34,23 @@ Selection::Selection(Version v, Level level, std::span<const Subject> items, Lim
         order.push_back(order.size());
     }
     auto key = [&](auto i) { return std::tuple(items[i], i); };
-    if (!std::ranges::is_sorted(order, {}, key))
+    if (!std::ranges::is_sorted(order, {}, key)) {
         std::ranges::sort(order, {}, key);
+    }
     std::vector<bool> skip(items.size());
-    for (std::size_t i = 1; i < order.size(); ++i)
-        if (items[order[i]] == items[order[i - 1]])
+    for (std::size_t i = 1; i < order.size(); ++i) {
+        if (items[order[i]] == items[order[i - 1]]) {
             skip[order[i]] = true;
-    for (std::size_t i = 0; i < items.size(); ++i)
+        }
+    }
+    for (std::size_t i = 0; i < items.size(); ++i) {
         if (!skip[i]) {
             l.emit(items_.size() + 1);
             items_.push_back(items[i]);
         }
+    }
 }
+
 Selection Selection::combine(const Selection &b, SetOp op, Limits l) const {
     require(version_ == b.version_ && level_ == b.level_ && op <= SetOp::subtract);
     auto bytes = storage(items_.size(), sizeof(Subject) * 3, l);
@@ -52,24 +64,30 @@ Selection Selection::combine(const Selection &b, SetOp op, Limits l) const {
         };
         auto right = b.items_.begin();
         if (op == SetOp::unite) {
-            for (auto &x : items_)
+            for (auto &x : items_) {
                 append(x);
+            }
             auto left = items_.begin();
             for (auto &y : b.items_) {
                 l.check();
-                while (left != items_.end() && *left < y)
+                while (left != items_.end() && *left < y) {
                     ++left;
-                if (left == items_.end() || *left != y)
+                }
+                if (left == items_.end() || *left != y) {
                     append(y);
+                }
             }
-        } else
+        } else {
             for (auto &x : items_) {
                 l.check();
-                while (right != b.items_.end() && *right < x)
+                while (right != b.items_.end() && *right < x) {
                     ++right;
-                if ((right != b.items_.end() && *right == x) == (op == SetOp::intersect))
+                }
+                if ((right != b.items_.end() && *right == x) == (op == SetOp::intersect)) {
                     append(x);
+                }
             }
+        }
         return out;
     }
     if (op == SetOp::unite) {
@@ -82,11 +100,13 @@ Selection Selection::combine(const Selection &b, SetOp op, Limits l) const {
     std::vector<Subject> result;
     for (auto &s : items_) {
         l.check();
-        if (std::ranges::binary_search(index, s) == (op == SetOp::intersect))
+        if (std::ranges::binary_search(index, s) == (op == SetOp::intersect)) {
             result.push_back(s);
+        }
     }
     return Selection(version_, level_, result, l);
 }
+
 Selection Selection::samples(Limits l) const {
     storage(items_.size(), sizeof(Subject) * 4, l);
     auto v = items_;
@@ -96,6 +116,7 @@ Selection Selection::samples(Limits l) const {
     }
     return Selection(version_, Level::sample, v, l);
 }
+
 Selection Selection::complement(const Snapshot &s, Limits l) const {
     require(s.version() == version_ && s.manifest().complete && level_ == Level::sample);
     storage(s.size(), sizeof(Subject) * 5, l);
@@ -105,13 +126,16 @@ Selection Selection::complement(const Snapshot &s, Limits l) const {
     }
     std::vector<Subject> all;
     all.reserve(s.size());
-    for (std::size_t i = 0; i < s.blocks(); ++i)
-        for (auto &r : s.block(i).rows())
+    for (std::size_t i = 0; i < s.blocks(); ++i) {
+        for (auto &r : s.block(i).rows()) {
             all.push_back({r.ref});
+        }
+    }
     auto full = l;
     full.output = Limits::unlimited;
     return Selection(version_, level_, all, full).combine(*this, SetOp::subtract, l);
 }
+
 Selection Selection::ranked(const Column &c, bool desc, Limits l) const {
     c.validate(version_, l);
     storage(items_.size(), sizeof(Subject) * 5 + sizeof(Value), l);
@@ -122,18 +146,22 @@ Selection Selection::ranked(const Column &c, bool desc, Limits l) const {
         pairs.emplace_back(c.lookup(x), x);
     }
     std::ranges::sort(pairs, [&](auto &a, auto &b) {
-        if (a.first == b.first)
+        if (a.first == b.first) {
             return a.second < b.second;
-        if (!a.first.index() || !b.first.index())
+        }
+        if (!a.first.index() || !b.first.index()) {
             return a.first.index() != 0;
+        }
         return desc ? a.first > b.first : a.first < b.first;
     });
     std::vector<Subject> out;
     out.reserve(items_.size());
-    for (auto &p : pairs)
+    for (auto &p : pairs) {
         out.push_back(p.second);
+    }
     return Selection(version_, level_, out, l);
 }
+
 std::vector<Resolved> Selection::resolve(const Snapshot &s, Limits l) const {
     require(s.version().id == version_.id);
     auto bytes = storage(items_.size(), sizeof(Resolved) + sizeof(std::size_t), l);
@@ -141,10 +169,12 @@ std::vector<Resolved> Selection::resolve(const Snapshot &s, Limits l) const {
     std::vector<Resolved> out(items_.size());
     std::vector<std::size_t> order;
     order.reserve(items_.size());
-    for (std::size_t i = 0; i < items_.size(); ++i)
+    for (std::size_t i = 0; i < items_.size(); ++i) {
         order.push_back(i);
-    if (level_ == Level::object)
+    }
+    if (level_ == Level::object) {
         std::ranges::sort(order, {}, [&](auto i) { return items_[i].sample.key; });
+    }
     std::vector<Focus> objects;
     const Sample *previous = nullptr;
     auto identity = [](Focus f) { return std::pair(f.document, f.object.id); };
@@ -169,8 +199,9 @@ std::vector<Resolved> Selection::resolve(const Snapshot &s, Limits l) const {
                     l.charge(bytes, row->labels.size() - objects.capacity(), sizeof(Focus));
                     objects.reserve(row->labels.size());
                 }
-                for (auto &label : row->labels)
+                for (auto &label : row->labels) {
                     objects.push_back(label.focus);
+                }
                 std::ranges::sort(objects);
                 objects.erase(std::ranges::unique(objects).begin(), objects.end());
             }
@@ -198,6 +229,7 @@ std::vector<Resolved> Selection::resolve(const Snapshot &s, Limits l) const {
     }
     return out;
 }
+
 struct Postings::Index {
     Version version;
     Level level;
@@ -206,6 +238,7 @@ struct Postings::Index {
     std::vector<char> text;
     std::vector<Cell> entries;
 };
+
 Postings::Postings(const Column &column, Level level, Limits l) {
     column.validate(column.snapshot, l);
     auto idx = std::make_shared<Index>();
@@ -221,8 +254,9 @@ Postings::Postings(const Column &column, Level level, Limits l) {
             ++idx->missing;
             continue;
         }
-        if (auto v = std::get_if<std::string_view>(&cell.value))
+        if (auto v = std::get_if<std::string_view>(&cell.value)) {
             l.charge(text, v->size(), 1);
+        }
     }
     l.charge(used, text, 1);
     l.charge(used, column.cells.size() - idx->missing, sizeof(Cell));
@@ -230,15 +264,17 @@ Postings::Postings(const Column &column, Level level, Limits l) {
     idx->entries.reserve(column.cells.size() - idx->missing);
     for (auto cell : column.cells) {
         l.check();
-        if (!cell.value.index())
+        if (!cell.value.index()) {
             continue;
+        }
         if (auto v = std::get_if<std::string_view>(&cell.value)) {
             auto start = idx->text.size();
             if (!v->empty()) {
                 idx->text.insert(idx->text.end(), v->begin(), v->end());
                 *v = std::string_view(idx->text.data() + start, v->size());
-            } else
+            } else {
                 *v = {};
+            }
         }
         idx->entries.push_back(cell);
     }
@@ -246,14 +282,28 @@ Postings::Postings(const Column &column, Level level, Limits l) {
     l.check();
     index_ = std::move(idx);
 }
-bool Postings::complete() const { return index_->complete; }
-std::size_t Postings::missing() const { return index_->missing; }
-Selection Postings::equal(Value x, Limits l) const { return query(x, {}, l); }
-Selection Postings::range(Value x, Value y, Limits l) const { return query(x, y, l); }
+
+bool Postings::complete() const {
+    return index_->complete;
+}
+
+std::size_t Postings::missing() const {
+    return index_->missing;
+}
+
+Selection Postings::equal(Value x, Limits l) const {
+    return query(x, {}, l);
+}
+
+Selection Postings::range(Value x, Value y, Limits l) const {
+    return query(x, y, l);
+}
+
 Selection Postings::query(Value x, std::optional<Value> y, Limits l) const {
     require(x.index() == index_->type && (!y || (y->index() == x.index() && x < *y)));
-    if (auto v = std::get_if<double>(&x))
+    if (auto v = std::get_if<double>(&x)) {
         require(std::isfinite(*v) && (!y || std::isfinite(std::get<double>(*y))));
+    }
     auto &rows = index_->entries;
     auto first = std::ranges::lower_bound(rows, x, {}, &Cell::value);
     auto last = y ? std::ranges::lower_bound(rows, *y, {}, &Cell::value)
@@ -269,31 +319,44 @@ Selection Postings::query(Value x, std::optional<Value> y, Limits l) const {
     }
     return Selection(index_->version, index_->level, items, l);
 }
+
 namespace {
+
 enum class Truth { no, unknown, yes };
-Truth truth(bool x) { return x ? Truth::yes : Truth::no; }
+
+Truth truth(bool x) {
+    return x ? Truth::yes : Truth::no;
+}
+
 Value literal(const Literal &x) {
-    if (auto p = std::get_if<std::string>(&x))
+    if (auto p = std::get_if<std::string>(&x)) {
         return std::string_view(*p);
+    }
     return std::visit(
         [](auto &v) -> Value {
-            if constexpr (std::is_same_v<std::decay_t<decltype(v)>, std::string>)
+            if constexpr (std::is_same_v<std::decay_t<decltype(v)>, std::string>) {
                 return {};
-            else
+            } else {
                 return v;
+            }
         },
         x);
 }
+
 Truth compare(Value x, const Term &t) {
-    if (t.op == Op::exists)
+    if (t.op == Op::exists) {
         return truth(x.index() != 0);
-    if (!x.index())
+    }
+    if (!x.index()) {
         return Truth::unknown;
+    }
     require(x.index() == t.args.front().index());
-    if (t.op == Op::range)
+    if (t.op == Op::range) {
         return truth(x >= literal(t.args[0]) && x < literal(t.args[1]));
+    }
     return truth(std::ranges::any_of(t.args, [&](auto &arg) { return x == literal(arg); }));
 }
+
 Truth test(const Sample &r, const Term &t, std::optional<Focus> focus,
            std::span<const Column> columns, std::size_t count) {
     auto slot = r.role(t.role);
@@ -312,56 +375,67 @@ Truth test(const Sample &r, const Term &t, std::optional<Focus> focus,
         v = r.quarantined;
         break;
     case Field::width:
-        if (slot && slot->extent)
+        if (slot && slot->extent) {
             v = slot->extent->width;
+        }
         break;
     case Field::height:
-        if (slot && slot->extent)
+        if (slot && slot->extent) {
             v = slot->extent->height;
+        }
         break;
     case Field::aspect:
-        if (slot && slot->extent)
+        if (slot && slot->extent) {
             v = double(slot->extent->width) / slot->extent->height;
+        }
         break;
     case Field::sensor:
-        if (slot && slot->source)
+        if (slot && slot->source) {
             v = slot->source->sensor;
+        }
         break;
     case Field::modality:
-        if (slot)
+        if (slot) {
             v = Id(slot->modality);
+        }
         break;
     case Field::time:
-        if (slot && slot->time)
+        if (slot && slot->time) {
             v = *slot->time;
+        }
         break;
     case Field::count:
-        if (r.labels_complete)
+        if (r.labels_complete) {
             v = Id(count);
+        }
         break;
     case Field::label:
     case Field::layer: {
         auto labels = r.labels;
-        if (focus)
+        if (focus) {
             labels =
                 std::span<const Label>(std::ranges::equal_range(labels, *focus, {}, &Label::focus));
+        }
         for (auto &a : labels) {
             auto value =
                 t.field == Field::label ? a.label : Id(r.document(a.focus.document)->layer);
-            if (compare(value, t) == Truth::yes)
+            if (compare(value, t) == Truth::yes) {
                 return Truth::yes;
+            }
         }
         return r.labels_complete ? Truth::no : Truth::unknown;
     }
     case Field::file:
     case Field::examination: {
         bool seen = false;
-        for (auto &a : r.coverage)
+        for (auto &a : r.coverage) {
             if (!focus || a.document == focus->document) {
                 seen = true;
-                if (compare(t.field == Field::file ? Id(a.file) : Id(a.state), t) == Truth::yes)
+                if (compare(t.field == Field::file ? Id(a.file) : Id(a.state), t) == Truth::yes) {
                     return Truth::yes;
+                }
             }
+        }
         return seen ? Truth::no : Truth::unknown;
     }
     case Field::projected: {
@@ -373,7 +447,9 @@ Truth test(const Sample &r, const Term &t, std::optional<Focus> focus,
     }
     return compare(v, t);
 }
+
 } // namespace
+
 Filter::Filter(Version q, Match m, std::vector<Term> terms)
     : query_(q), match_(m), terms_(std::move(terms)) {
     require(m <= Match::all_objects);
@@ -382,8 +458,9 @@ Filter::Filter(Version q, Match m, std::vector<Term> terms)
         require(t.op <= Op::negate && t.field <= Field::projected);
         if (t.op >= Op::both) {
             require(t.args.empty() && depth >= (t.op == Op::negate ? 1u : 2u));
-            if (t.op != Op::negate)
+            if (t.op != Op::negate) {
                 --depth;
+            }
             continue;
         }
         ++depth;
@@ -391,9 +468,10 @@ Filter::Filter(Version q, Match m, std::vector<Term> terms)
                                    : t.args.size() == (t.op == Op::range    ? 2u
                                                        : t.op == Op::exists ? 0u
                                                                             : 1u));
-        for (auto &a : t.args)
+        for (auto &a : t.args) {
             require(a.index() != 0 && a.index() == t.args[0].index() &&
                     (!std::holds_alternative<double>(a) || std::isfinite(std::get<double>(a))));
+        }
         if (!t.args.empty() && t.field != Field::projected) {
             auto type = t.field == Field::locator                                        ? 5u
                         : t.field == Field::aspect                                       ? 4u
@@ -402,20 +480,25 @@ Filter::Filter(Version q, Match m, std::vector<Term> terms)
                                                                                          : 2u;
             require(t.args.front().index() == type);
         }
-        if (t.op == Op::range)
+        if (t.op == Op::range) {
             require(t.args[0] < t.args[1]);
+        }
     }
     require(depth == 1);
 }
+
 Matches Filter::page(const Snapshot &s, std::size_t count, std::span<const Column> inputs,
                      std::optional<Resume> after, Limits l) const {
     require(count > 0);
     l.check();
-    for (auto &c : inputs)
+    for (auto &c : inputs) {
         c.validate(s.version(), l);
-    for (auto &t : terms_)
-        if (t.field == Field::projected && t.op < Op::both)
+    }
+    for (auto &t : terms_) {
+        if (t.field == Field::projected && t.op < Op::both) {
             require(std::ranges::count(inputs, t.column, &Column::field) == 1);
+        }
+    }
     std::size_t start = 0;
     if (after) {
         require(after->query == query_ && after->snapshot == s.version() && s.find(after->last));
@@ -447,42 +530,46 @@ Matches Filter::page(const Snapshot &s, std::size_t count, std::span<const Colum
                 std::ranges::sort(ordered, {}, &Label::focus);
                 r.labels = ordered;
             }
-            for (auto &a : r.labels)
+            for (auto &a : r.labels) {
                 keys.push_back(a.focus);
+            }
             keys.erase(std::ranges::unique(keys).begin(), keys.end());
         }
         auto eval = [&](std::optional<Focus> x) {
             stack.clear();
             for (auto &t : terms_) {
-                if (t.op == Op::negate)
+                if (t.op == Op::negate) {
                     stack.back() = Truth(2 - int(stack.back()));
-                else if (t.op == Op::both || t.op == Op::either) {
+                } else if (t.op == Op::both || t.op == Op::either) {
                     auto b = stack.back();
                     stack.pop_back();
                     stack.back() =
                         t.op == Op::both ? std::min(stack.back(), b) : std::max(stack.back(), b);
-                } else
+                } else {
                     stack.push_back(test(r, t, x, inputs, keys.size()));
+                }
             }
             return stack.back();
         };
         Truth result;
-        if (match_ == Match::sample)
+        if (match_ == Match::sample) {
             result = eval({});
-        else {
+        } else {
             bool any = match_ == Match::any_object;
             result = r.labels_complete ? truth(!any) : Truth::unknown;
             for (auto x : keys) {
                 l.check();
                 auto a = eval(x);
                 result = any ? std::max(result, a) : std::min(result, a);
-                if (result == truth(any))
+                if (result == truth(any)) {
                     break;
+                }
             }
         }
         ++out.examined;
-        if (result == Truth::unknown)
+        if (result == Truth::unknown) {
             ++out.unknown;
+        }
         if (result == Truth::yes) {
             l.emit(out.items.size() + 1);
             l.charge(bytes, 1, sizeof(Subject));
@@ -496,4 +583,5 @@ Matches Filter::page(const Snapshot &s, std::size_t count, std::span<const Colum
     out.complete = s.manifest().complete;
     return out;
 }
+
 } // namespace didpix::data

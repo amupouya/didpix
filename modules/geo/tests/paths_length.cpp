@@ -8,6 +8,7 @@
 #include <vector>
 
 namespace {
+
 using namespace didpix::geo;
 using Limits = std::numeric_limits<double>;
 
@@ -21,6 +22,7 @@ TEST(Length, GapsRestartPrefixesWithoutJoiningRuns) {
     EXPECT_THROW((void)length(path), std::invalid_argument);
     EXPECT_THROW((void)length(path, mask, std::span(prefix).first(2)), std::invalid_argument);
 }
+
 TEST(Length, SpatialOpenPathAndEmptyCases) {
     EXPECT_EQ(length(std::span<const Point3>{}), 0);
     EXPECT_EQ(length(std::array{Point3{4, -1, 9}}), 0);
@@ -28,6 +30,7 @@ TEST(Length, SpatialOpenPathAndEmptyCases) {
     const std::array<std::uint8_t, 1> bad{2};
     EXPECT_THROW((void)length(std::array{Point2{}}, bad), std::invalid_argument);
 }
+
 TEST(Length, ShortEdgesSurviveAndOverflowIsExplicit) {
     const std::array path{Point2{},        Point2{1e16, 0}, Point2{1e16, 1},
                           Point2{1e16, 2}, Point2{1e16, 3}, Point2{1e16, 4}};
@@ -39,8 +42,9 @@ TEST(Length, ShortEdgesSurviveAndOverflowIsExplicit) {
 TEST(Length, LargeBatchPreservesSourceAndPrefixGuards) {
     constexpr std::size_t n = 100003;
     std::vector<Point3> input(n);
-    for (std::size_t i = 0; i < n; ++i)
+    for (std::size_t i = 0; i < n; ++i) {
         input[i] = {0, 0, double(i)};
+    }
     const auto original = input;
     std::vector<std::optional<double>> output(n + 2, -1);
     EXPECT_EQ(length(input, {}, std::span(output).subspan(1, n)), n - 1);
@@ -49,4 +53,5 @@ TEST(Length, LargeBatchPreservesSourceAndPrefixGuards) {
     EXPECT_EQ(output[n], n - 1);
     EXPECT_EQ(input, original);
 }
+
 } // namespace

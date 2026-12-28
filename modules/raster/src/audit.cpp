@@ -2,21 +2,26 @@
 #include <algorithm>
 
 namespace didpix::raster {
+
 namespace {
+
 Topology topology(geo::PolyView region) {
     Topology t{region.size(), 0};
-    for (const auto &part : region)
+    for (const auto &part : region) {
         t.holes += part.holes.size();
+    }
     return t;
 }
 
 // Measure the fragments themselves. Subtracting nearly equal total areas
 // would erase small missing islands far below the area of the full scene.
 double outside(geo::PolyView a, geo::PolyView b) {
-    if (a.empty())
+    if (a.empty()) {
         return 0;
-    if (b.empty())
+    }
+    if (b.empty()) {
         return geo::area(a);
+    }
     return geo::area(geo::difference(a, b));
 }
 
@@ -39,8 +44,9 @@ Audit compare(geo::PolyView source, geo::PolyView observed, mask::Window window,
     // A convex window containing every shell vertex contains all of the
     // valid region. The difference operations still validate the source.
     for (const auto &part : source) {
-        if (std::all_of(part.shell.begin(), part.shell.end(), inside))
+        if (std::all_of(part.shell.begin(), part.shell.end(), inside)) {
             continue;
+        }
         crop = geo::clip(source, {l, t, r, b});
         visible = crop;
         mask::checkpoint(stop);
@@ -56,17 +62,22 @@ Audit compare(geo::PolyView source, geo::PolyView observed, mask::Window window,
     mask::checkpoint(stop);
     return report;
 }
+
 } // namespace
+
 Audit audit(geo::PolyView source, const mask::Dense &actual, mask::Window window,
             ContourBudget budget, const std::stop_token &stop) {
     return compare(source, contours(actual, window, budget, stop), window, stop);
 }
+
 Audit audit(geo::PolyView source, const mask::Runs &actual, mask::Window window,
             ContourBudget budget, const std::stop_token &stop) {
     return compare(source, contours(actual, window, budget, stop), window, stop);
 }
+
 Audit audit(geo::PolyView source, const mask::Tiles &actual, mask::Window window,
             ContourBudget budget, const std::stop_token &stop) {
     return compare(source, contours(actual, window, budget, stop), window, stop);
 }
+
 } // namespace didpix::raster

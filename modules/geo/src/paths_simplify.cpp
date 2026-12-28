@@ -3,13 +3,16 @@
 #include "paths_runs.hpp"
 
 namespace didpix::geo {
+
 namespace {
+
 template <class Point>
 std::size_t reduce_path(std::span<const Point> path, double tolerance,
                         std::span<std::size_t> indices, SimplifyScratch scratch, Presence mask) {
     using namespace path_detail;
-    if (!std::isfinite(tolerance) || tolerance < 0)
+    if (!std::isfinite(tolerance) || tolerance < 0) {
         throw std::invalid_argument("Invalid simplification tolerance");
+    }
     auto [keep, pending] = scratch;
     check_output(path, mask, indices);
     check_output(path, mask, keep);
@@ -39,29 +42,38 @@ std::size_t reduce_path(std::span<const Point> path, double tolerance,
                         split = i;
                     }
                 }
-                if (split == first)
+                if (split == first) {
                     continue;
+                }
                 keep[split] = 1;
                 // Each pending interval owns at least one distinct source edge.
-                if (split - first > 1)
+                if (split - first > 1) {
                     pending[size++] = {first, split};
-                if (last - split > 1)
+                }
+                if (last - split > 1) {
                     pending[size++] = {split, last};
+                }
             }
-            for (auto i = begin; i < end; ++i)
-                if (keep[i])
+            for (auto i = begin; i < end; ++i) {
+                if (keep[i]) {
                     indices[count++] = i;
+                }
+            }
         },
         [&](std::size_t i) { keep[i] = 0; });
     return count;
 }
+
 } // namespace
+
 std::size_t simplify(std::span<const Point2> path, double tolerance, std::span<std::size_t> indices,
                      SimplifyScratch scratch, Presence mask) {
     return reduce_path(path, tolerance, indices, scratch, mask);
 }
+
 std::size_t simplify(std::span<const Point3> path, double tolerance, std::span<std::size_t> indices,
                      SimplifyScratch scratch, Presence mask) {
     return reduce_path(path, tolerance, indices, scratch, mask);
 }
+
 } // namespace didpix::geo

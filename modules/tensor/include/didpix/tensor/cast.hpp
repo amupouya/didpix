@@ -1,20 +1,25 @@
 #pragma once
+
 #include <didpix/tensor/view.hpp>
 #include <cstring>
 #include <stdexcept>
 
 namespace didpix::tensor {
+
 /// Native storage encodings. Half conversion uses round-to-nearest-even.
 /// NaN payloads may change on conversion. A same-type copy preserves bits.
 struct F16 {
     std::uint16_t bits;
 };
+
 struct BF16 {
     std::uint16_t bits;
 };
+
 struct Boolean {
     std::uint8_t bits;
 };
+
 [[nodiscard]] float decode(F16 v);
 [[nodiscard]] float decode(BF16 v);
 [[nodiscard]] F16 half(double v);
@@ -60,17 +65,20 @@ template <class Visitor> void visit(DType type, Visitor &&f) {
 template <class T> [[nodiscard]] auto load(const std::byte *address) {
     T value;
     std::memcpy(&value, address, sizeof(T));
-    if constexpr (std::is_same_v<T, F16> || std::is_same_v<T, BF16>)
+    if constexpr (std::is_same_v<T, F16> || std::is_same_v<T, BF16>) {
         return decode(value);
-    else if constexpr (std::is_same_v<T, Boolean>) {
-        if (value.bits > 1)
+    } else if constexpr (std::is_same_v<T, Boolean>) {
+        if (value.bits > 1) {
             throw std::invalid_argument("Invalid boolean byte");
+        }
         return value.bits;
-    } else
+    } else {
         return value;
+    }
 }
 
 enum class Overflow : std::uint8_t { reject, saturate };
+
 /// Convert matching logical shapes. Integral destinations truncate toward
 /// zero then enforce the range. NaN to integer always fails, infinities can
 /// saturate. Boolean conversion tests nonzero and rejects NaNs. Floating
@@ -78,4 +86,5 @@ enum class Overflow : std::uint8_t { reject, saturate };
 /// Output may be partial after a value error or cancellation.
 void cast(const View &source, const Writable &dest, Overflow overflow = Overflow::reject,
           const std::stop_token &stop = {});
+
 } // namespace didpix::tensor

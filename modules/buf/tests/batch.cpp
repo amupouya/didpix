@@ -8,6 +8,7 @@
 #include <vector>
 
 namespace {
+
 using namespace didpix::buf;
 constexpr auto limit = std::numeric_limits<std::size_t>::max();
 
@@ -30,18 +31,21 @@ TEST(Batch, LargeCountsDoNotRequireAFullSizeProduct) {
 }
 
 TEST(Batch, MatchesAnIncrementalBudgetOracle) {
-    for (std::size_t budget = 0; budget <= 64; ++budget)
-        for (std::size_t cost = 0; cost <= 12; ++cost)
+    for (std::size_t budget = 0; budget <= 64; ++budget) {
+        for (std::size_t cost = 0; cost <= 12; ++cost) {
             for (std::size_t fixed = 0; fixed <= 5; ++fixed) {
                 std::size_t rows = 0;
-                for (auto used = fixed; rows < 8 && used + cost <= budget; used += cost)
+                for (auto used = fixed; rows < 8 && used + cost <= budget; used += cost) {
                     ++rows;
+                }
                 if (rows == 0) {
                     EXPECT_THROW((void)batch_size(20, {8, budget}, cost, fixed), std::length_error);
                 } else {
                     EXPECT_EQ(batch_size(20, {8, budget}, cost, fixed), rows);
                 }
             }
+        }
+    }
 }
 
 TEST(Workspace, VerifiesExactWorstCaseAndOverflow) {
@@ -76,8 +80,9 @@ TEST(Batch, ProcessesAnUnevenDatasetWithinCallerStorage) {
     constexpr Limits budget{4096, 4096};
     constexpr auto cost = sizeof(std::uint32_t) * 2;
     std::vector<std::uint32_t> input(count), result(count + 1, 0);
-    for (std::size_t i = 0; i < count; ++i)
+    for (std::size_t i = 0; i < count; ++i) {
         input[i] = static_cast<std::uint32_t>(i + 1);
+    }
     auto destination = output(std::span{result}, count);
     std::size_t offset = 0, batches = 0;
     while (offset < count) {
@@ -93,7 +98,9 @@ TEST(Batch, ProcessesAnUnevenDatasetWithinCallerStorage) {
     }
     EXPECT_EQ(batches, 196u);
     EXPECT_EQ(result.back(), 0u);
-    for (std::size_t i = 0; i < count; ++i)
+    for (std::size_t i = 0; i < count; ++i) {
         ASSERT_EQ(result[i], 2 * (i + 1));
+    }
 }
+
 } // namespace

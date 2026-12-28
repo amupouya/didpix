@@ -4,6 +4,7 @@
 #include <stdexcept>
 
 namespace {
+
 using namespace didpix::geo;
 constexpr XYXY rect{-1, 2, 4, 8};
 
@@ -47,4 +48,5 @@ TEST(Relations, RejectsInvalidGeometry) {
     EXPECT_THROW((void)intersection(XYXY{}, rect), std::invalid_argument);
     EXPECT_THROW((void)enclosing(rect, XYXY{}), std::invalid_argument);
 }
+
 } // namespace

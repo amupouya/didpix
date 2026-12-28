@@ -3,6 +3,7 @@
 #include <stdexcept>
 
 namespace didpix::ann {
+
 TEST(SchemaPreview, ExplicitMergeSplitRetirementAndNoNameGuessing) {
     Schema a(1, {{1, "auto"}, {2, "van"}, {3, "truck"}, {4, "old"}, {5, "plane"}});
     Schema b(2, {{1, "car", {"auto"}}, {6, "light"}, {7, "heavy"}, {8, "plane"}}, {1, 2});
@@ -21,6 +22,7 @@ TEST(SchemaPreview, ExplicitMergeSplitRetirementAndNoNameGuessing) {
     EXPECT_EQ(b.resolve("auto")->id, 1u);
     EXPECT_THROW((void)preview(a, b, links, 8, 0), std::length_error);
 }
+
 TEST(SchemaPreview, ReportsOnlyPotentiallyIncompatibleFields) {
     Class a{1, "a"}, b{1, "b"};
     using enum FieldType;
@@ -44,14 +46,17 @@ TEST(SchemaPreview, ReportsOnlyPotentiallyIncompatibleFields) {
                                                        {link, 5, FieldRisk::required}}));
     EXPECT_THROW((void)preview(x, y, {}, 1, 4), std::length_error);
 }
+
 TEST(SchemaPreview, RejectsAmbiguityAndCancellation) {
     Schema a(0, {{0, "a"}}), b(1, {{1, "b"}});
     EXPECT_THROW((void)preview(a, a, {}, 4, 4), std::invalid_argument);
     for (const auto &bad : std::vector<std::vector<ClassMap>>{
-             {{0, {}}, {0, 1}}, {{0, 1}, {0, 1}}, {{0, 9}}, {{9, 1}}})
+             {{0, {}}, {0, 1}}, {{0, 1}, {0, 1}}, {{0, 9}}, {{9, 1}}}) {
         EXPECT_THROW((void)preview(a, b, bad, 4, 4), std::invalid_argument);
+    }
     std::stop_source stop;
     stop.request_stop();
     EXPECT_THROW((void)preview(a, b, {}, 4, 4, stop.get_token()), std::runtime_error);
 }
+
 } // namespace didpix::ann

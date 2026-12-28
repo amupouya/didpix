@@ -2,7 +2,9 @@
 #include <gtest/gtest.h>
 
 namespace didpix::scene {
+
 namespace {
+
 geo::Mesh triangles() {
     return geo::Mesh({{.1, .1, .2},
                       {.8, .1, .2},
@@ -13,7 +15,9 @@ geo::Mesh triangles() {
                       {4, .8, .2}},
                      {{0, 1, 2}, {0, 2, 3}, {4, 5, 6}});
 }
+
 } // namespace
+
 TEST(Mesh, OriginalFacesAndPerCornerUV) {
     std::array<geo::Point2, 3> uv[]{
         {{{0, 0}, {1, 0}, {1, 1}}}, {{{1, 1}, {0, 0}, {1, 0}}}, {{{0, 0}, {1, 0}, {1, 1}}}};
@@ -35,6 +39,7 @@ TEST(Mesh, OriginalFacesAndPerCornerUV) {
     EXPECT_EQ(surface.faces().field("segment").flat()[1], std::byte{5});
     EXPECT_THROW((void)surface.sample(0, {1, 1, 0}), std::invalid_argument);
 }
+
 TEST(Mesh, LossAndSharedTargets) {
     Surface s(triangles(), Attributes({}, 7), Attributes({}, 3, {}, {100, 101, 102}));
     std::array links{Link{1, 7}, Link{0, 7}, Link{0, 7}, Link{1, 8}};
@@ -57,10 +62,12 @@ TEST(Mesh, LossAndSharedTargets) {
     links[0].face = 3;
     EXPECT_THROW(s.audit(links, report), std::out_of_range);
 }
+
 TEST(Mesh, InvalidAttachments) {
     EXPECT_THROW(Surface(triangles(), Attributes({}, 6), Attributes({}, 3)), std::invalid_argument);
     Id id[]{1, 2, 3};
     EXPECT_THROW(Surface(triangles(), Attributes({}, 7), Attributes({}, 3), {{}, {}, id}),
                  std::invalid_argument);
 }
+
 } // namespace didpix::scene

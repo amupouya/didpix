@@ -7,6 +7,7 @@
 #include <vector>
 
 namespace {
+
 using namespace didpix::geo;
 constexpr XYXY a{0, 0, 2, 2}, b{1, 1, 3, 3}, c{2, 0, 4, 2};
 
@@ -28,17 +29,22 @@ TEST(Overlap, MatchesCellCountsForEveryRectangleOnThreeByThreeGrid) {
         unsigned cells;
     };
     std::vector<Sample> samples;
-    for (int top = 0; top < 3; ++top)
-        for (int left = 0; left < 3; ++left)
-            for (int bottom = top + 1; bottom <= 3; ++bottom)
+    for (int top = 0; top < 3; ++top) {
+        for (int left = 0; left < 3; ++left) {
+            for (int bottom = top + 1; bottom <= 3; ++bottom) {
                 for (int right = left + 1; right <= 3; ++right) {
                     unsigned cells = 0;
-                    for (int y = top; y < bottom; ++y)
-                        for (int x = left; x < right; ++x)
+                    for (int y = top; y < bottom; ++y) {
+                        for (int x = left; x < right; ++x) {
                             cells |= 1u << (3 * y + x);
+                        }
+                    }
                     samples.push_back(
                         {{double(left), double(top), double(right), double(bottom)}, cells});
                 }
+            }
+        }
+    }
 
     ASSERT_EQ(samples.size(), 36u);
     for (const auto &first : samples) {
@@ -79,4 +85,5 @@ TEST(Overlap, DistinguishesIntermediateAndActualOverflow) {
     EXPECT_THROW((void)overlap(huge, {-top, 0, 0, 1}), std::range_error);
     EXPECT_THROW((void)overlap(a, XYXY{}), std::invalid_argument);
 }
+
 } // namespace

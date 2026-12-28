@@ -1,6 +1,8 @@
 #include <didpix/img/tone.hpp>
 #include <gtest/gtest.h>
+
 namespace didpix::img {
+
 TEST(Tone, TransferAndAlpha) {
     auto inverse = curve(-1, 1);
     EXPECT_EQ(inverse[20], 235);
@@ -15,15 +17,18 @@ TEST(Tone, TransferAndAlpha) {
     EXPECT_EQ(b.read().flat()[1], std::byte{0});
     EXPECT_EQ(b.read().flat()[3], std::byte{23});
 }
+
 TEST(Tone, GrayFromRedAndBadCurves) {
     tensor::Tensor a(DType::u8, {1, 1, 3}, 3), b(DType::u8, {1, 1, 3}, 3);
     a.write().flat()[0] = std::byte{255};
     View src(a.read(), Format::rgb);
     Writable dst(b.write(), Format::rgb);
     saturation(src, dst, 0);
-    for (auto v : dst.bytes())
+    for (auto v : dst.bytes()) {
         EXPECT_EQ(v, std::byte{76});
+    }
     EXPECT_THROW(tone(src, dst, {}), std::invalid_argument);
     EXPECT_THROW(saturation(src, dst, -1), std::invalid_argument);
 }
+
 } // namespace didpix::img

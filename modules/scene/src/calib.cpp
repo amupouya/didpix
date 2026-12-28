@@ -7,22 +7,35 @@
 namespace didpix::scene {
 
 namespace {
+
 void extent(geo::Extent2 size) {
-    if (!size.width || !size.height)
+    if (!size.width || !size.height) {
         throw std::invalid_argument("Empty camera extent");
+    }
 }
+
 void metric(geo::Frame frame) {
-    if (frame.hand != geo::Hand::right || frame.meters_per_unit != 1)
+    if (frame.hand != geo::Hand::right || frame.meters_per_unit != 1) {
         throw std::invalid_argument("Expected metric camera frame");
+    }
 }
-auto start(const Calibration &v) { return std::pair(v.segment, v.begin); }
-auto instant(const Key &k) { return std::pair(k.segment, k.time); }
+
+auto start(const Calibration &v) {
+    return std::pair(v.segment, v.begin);
+}
+
+auto instant(const Key &k) {
+    return std::pair(k.segment, k.time);
+}
+
 } // namespace
+
 Optics Optics::transformed(const geo::Map2 &centers, geo::Extent2 output) const {
     extent(size);
     extent(output);
     return {camera.transformed(centers), output};
 }
+
 History::History(Sensor sensor, std::vector<Calibration> versions)
     : sensor_(sensor), versions_(std::move(versions)) {
     validate(sensor);
@@ -32,10 +45,12 @@ History::History(Sensor sensor, std::vector<Calibration> versions)
     const Calibration *previous = nullptr;
     for (const auto &v : versions_) {
         if (v.begin >= v.end || v.to_rig.source() != sensor.frame ||
-            v.to_rig.target() != versions_.front().to_rig.target())
+            v.to_rig.target() != versions_.front().to_rig.target()) {
             throw std::invalid_argument("Inconsistent calibration");
-        if (previous && previous->segment == v.segment && previous->end > v.begin)
+        }
+        if (previous && previous->segment == v.segment && previous->end > v.begin) {
             throw std::invalid_argument("Overlapping calibration intervals");
+        }
         if (v.optics) {
             extent(v.optics->size);
             metric(sensor.frame);
@@ -44,66 +59,82 @@ History::History(Sensor sensor, std::vector<Calibration> versions)
         previous = &v;
     }
     std::ranges::sort(ids);
-    if (std::ranges::adjacent_find(ids) != ids.end())
+    if (std::ranges::adjacent_find(ids) != ids.end()) {
         throw std::invalid_argument("Duplicate calibration version");
+    }
 }
+
 const Calibration *History::at(Id segment, Time time, std::optional<Id> version) const & {
     auto it = std::ranges::upper_bound(versions_, std::pair(segment, time), {}, start);
-    if (it == versions_.begin())
+    if (it == versions_.begin()) {
         return nullptr;
+    }
     --it;
     return it->segment == segment && time < it->end && (!version || *version == it->version)
                ? &*it
                : nullptr;
 }
+
 Trajectory::Trajectory(Id scene, std::vector<Key> keys) : scene_(scene), keys_(std::move(keys)) {
     std::ranges::sort(keys_, {}, instant);
     for (std::size_t i = 1; i < keys_.size(); ++i) {
         const auto &a = keys_[i - 1];
         const auto &b = keys_[i];
         if (instant(a) == instant(b) || a.rig_to_world.source() != b.rig_to_world.source() ||
-            a.rig_to_world.target() != b.rig_to_world.target())
+            a.rig_to_world.target() != b.rig_to_world.target()) {
             throw std::invalid_argument("Inconsistent pose keys");
+        }
     }
 }
+
 std::optional<geo::Pose> Trajectory::at(Id segment, Time t, std::uint64_t limit) const {
     auto it = std::ranges::lower_bound(keys_, std::pair(segment, t), {}, instant);
-    if (it == keys_.end() || it->segment != segment)
+    if (it == keys_.end() || it->segment != segment) {
         return {};
-    if (it->time == t)
+    }
+    if (it->time == t) {
         return it->rig_to_world;
-    if (it == keys_.begin() || (it - 1)->segment != segment)
+    }
+    if (it == keys_.begin() || (it - 1)->segment != segment) {
         return {};
+    }
     const auto &a = *(it - 1);
     const auto length = gap(a.time, it->time);
-    if (length > limit)
+    if (length > limit) {
         return {};
+    }
     // Subtract epoch times in integers before converting the small deltas.
     return geo::interpolate(a.rig_to_world, it->rig_to_world, 0, static_cast<double>(length),
                             static_cast<double>(gap(a.time, t)));
 }
+
 std::optional<Alignment> align(const History &from, Sample a, const History &to, Sample b,
                                const Trajectory *motion, std::uint64_t limit) {
     if (from.sensor().scene != to.sensor().scene ||
-        (motion && motion->scene() != from.sensor().scene))
+        (motion && motion->scene() != from.sensor().scene)) {
         throw std::invalid_argument("Scene mismatch");
-    if (a.segment != b.segment || !a.available || !b.available)
+    }
+    if (a.segment != b.segment || !a.available || !b.available) {
         return {};
+    }
     const auto t = from.sensor().clock.stamp(a.tick), u = to.sensor().clock.stamp(b.tick);
     const auto *first = from.at(a.segment, t, a.calibration);
     const auto *second = to.at(b.segment, u, b.calibration);
-    if (!first || !second)
+    if (!first || !second) {
         return {};
+    }
     auto x = first->to_rig, y = second->to_rig;
     if (motion) {
         auto p = motion->at(a.segment, t, limit), q = motion->at(b.segment, u, limit);
-        if (!p || !q)
+        if (!p || !q) {
             return {};
+        }
         x = geo::then(x, *p);
         y = geo::then(y, *q);
     }
     return Alignment{geo::then(x, geo::inverse(y)), first->version, second->version};
 }
+
 void project(const Optics &optics, const geo::Pose &pose, std::span<const geo::Point3> points,
              std::span<Projection> out, geo::Presence valid) {
     extent(optics.size);
@@ -135,4 +166,5 @@ void project(const Optics &optics, const geo::Pose &pose, std::span<const geo::P
         out[i] = {visible ? Sight::visible : Sight::outside, p};
     }
 }
+
 } // namespace didpix::scene

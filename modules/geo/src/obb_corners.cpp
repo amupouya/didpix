@@ -6,7 +6,9 @@
 #include <numeric>
 
 namespace didpix::geo {
+
 namespace {
+
 // Reduce by quarter turns so axis-aligned edges stay axis-aligned exactly.
 Point2 axis(double angle) {
     int quadrant = 0;
@@ -33,22 +35,26 @@ Quad corners(OBB b) {
     auto vertex = [&](long double x, long double y) {
         const auto px = b.cx + (x * u.x - y * u.y), py = b.cy + (x * u.y + y * u.x);
         constexpr auto max = std::numeric_limits<double>::max();
-        if (!(std::abs(px) <= max && std::abs(py) <= max))
+        if (!(std::abs(px) <= max && std::abs(py) <= max)) {
             throw std::range_error("Oriented box corner is out of range");
+        }
         return Point2{static_cast<double>(px), static_cast<double>(py)};
     };
     const Quad q{vertex(-w, -h), vertex(w, -h), vertex(w, h), vertex(-w, h)};
     // A large translation can collapse a narrow side after conversion to double.
-    for (std::size_t i = 0; i < 4; ++i)
-        if (orientation(q[i], q[(i + 1) % 4], q[(i + 2) % 4]) <= 0)
+    for (std::size_t i = 0; i < 4; ++i) {
+        if (orientation(q[i], q[(i + 1) % 4], q[(i + 2) % 4]) <= 0) {
             throw std::range_error("Oriented box corners lost precision");
+        }
+    }
     return q;
 }
 
 void corners(std::span<const OBB> boxes, std::span<Quad> output) {
     buf::check_batch(boxes, output);
-    for (std::size_t i = 0; i < boxes.size(); ++i)
+    for (std::size_t i = 0; i < boxes.size(); ++i) {
         output[i] = corners(boxes[i]);
+    }
 }
 
 OBB obb_detail::rectangle(const Quad &q) {
@@ -56,18 +62,23 @@ OBB obb_detail::rectangle(const Quad &q) {
     const auto w = std::hypot(dx, dy), h = std::hypot(q[2].x - q[1].x, q[2].y - q[1].y);
     const OBB box{std::midpoint(q[0].x, q[2].x), std::midpoint(q[0].y, q[2].y), w, h,
                   std::atan2(dy, dx)};
-    if (validate(box) != BoxIssue::none)
+    if (validate(box) != BoxIssue::none) {
         throw std::range_error("Rectangle parameters are out of range");
+    }
     return canonical(box);
 }
 
 std::optional<OBB> from_corners(const Quad &q) {
-    for (auto p : q)
+    for (auto p : q) {
         require_finite(p);
+    }
     // Three non-degenerate right angles force the fourth.
-    for (std::size_t i = 0; i < 3; ++i)
-        if (!right_angle(q[i], q[i + 1], q[(i + 2) % 4]))
+    for (std::size_t i = 0; i < 3; ++i) {
+        if (!right_angle(q[i], q[i + 1], q[(i + 2) % 4])) {
             return std::nullopt;
+        }
+    }
     return obb_detail::rectangle(q);
 }
+
 } // namespace didpix::geo

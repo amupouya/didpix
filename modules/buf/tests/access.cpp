@@ -6,25 +6,30 @@
 #include <vector>
 
 namespace {
+
 using namespace didpix::buf;
 
 TEST(Alias, MatchesAnIndependentByteMembershipTableForAllSubranges) {
     std::array<std::byte, 12> storage{};
     const auto all = std::span{storage};
-    for (std::size_t a = 0; a <= all.size(); ++a)
+    for (std::size_t a = 0; a <= all.size(); ++a) {
         for (std::size_t b = a; b <= all.size(); ++b) {
             const auto first = all.subspan(a, b - a);
             std::array<bool, 12> occupied{};
-            for (std::size_t i = a; i < b; ++i)
+            for (std::size_t i = a; i < b; ++i) {
                 occupied[i] = true;
-            for (std::size_t c = 0; c <= all.size(); ++c)
+            }
+            for (std::size_t c = 0; c <= all.size(); ++c) {
                 for (std::size_t d = c; d <= all.size(); ++d) {
                     bool shared = false;
-                    for (std::size_t i = c; i < d; ++i)
+                    for (std::size_t i = c; i < d; ++i) {
                         shared |= occupied[i];
+                    }
                     EXPECT_EQ(overlaps(first, all.subspan(c, d - c)), shared);
                 }
+            }
         }
+    }
 }
 
 TEST(Alias, CrossTypeContactDetectsASingleSharedByte) {
@@ -82,4 +87,5 @@ TEST(Output, ExactBatchRejectsMismatchedAndAliasedDestinations) {
     EXPECT_THROW(check_batch(input, out.subspan(1, 2)), std::invalid_argument);
     EXPECT_EQ(data, (std::array{1, 2, 3, 4}));
 }
+
 } // namespace

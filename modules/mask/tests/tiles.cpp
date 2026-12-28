@@ -1,7 +1,10 @@
 #include <didpix/mask/tiles.hpp>
 #include <gtest/gtest.h>
+
 namespace {
+
 using namespace didpix::mask;
+
 TEST(Tiles, ClipsOwnershipAtEveryEdge) {
     const Runs source({7, 5, 3}, {{0, 0, 1, 7}, {2, 4, 0, 7}});
     const auto t = partition(source, {3, 3, 2}, {6, 6});
@@ -9,13 +12,17 @@ TEST(Tiles, ClipsOwnershipAtEveryEdge) {
     EXPECT_EQ(t.bounds({2, 1, 1}), (Window{{6, 3, 2}, {7, 5, 3}}));
     ASSERT_NE(t.find({2, 1, 1}), nullptr);
     EXPECT_EQ(*t.find({2, 1, 1}), (Runs({1, 2, 1}, {{0, 1, 0, 1}})));
-    for (unsigned z = 0; z < 3; ++z)
-        for (unsigned y = 0; y < 5; ++y)
-            for (unsigned x = 0; x < 7; ++x)
+    for (unsigned z = 0; z < 3; ++z) {
+        for (unsigned y = 0; y < 5; ++y) {
+            for (unsigned x = 0; x < 7; ++x) {
                 EXPECT_EQ(t.occupied({x, y, z}), (z == 0 && y == 0 && x > 0) || (z == 2 && y == 4));
+            }
+        }
+    }
     EXPECT_THROW((void)partition(source, {3, 3, 2}, {6, 5}), std::length_error);
     EXPECT_THROW((void)partition(source, {3, 3, 2}, {5, 6}), std::length_error);
 }
+
 TEST(Tiles, AtomicReplacementAndRemoval) {
     const Tile a{{0, 0}, Runs({2, 2}, {{0, 1, 1, 2}})};
     const Tile clear{{0, 0}, Runs({2, 2})};
@@ -32,6 +39,7 @@ TEST(Tiles, AtomicReplacementAndRemoval) {
     EXPECT_FALSE(grid.occupied({1, 1}));
     EXPECT_THROW((void)Tiles({3, 2}, {0, 1}), std::invalid_argument);
 }
+
 TEST(Tiles, SparseLookupNearUnsignedLimit) {
     const Shape s{UINT32_MAX, UINT32_MAX};
     const auto g =
@@ -44,21 +52,31 @@ TEST(Tiles, SparseLookupNearUnsignedLimit) {
     EXPECT_TRUE(g.occupied({UINT32_MAX - 1, UINT32_MAX - 1}));
     EXPECT_THROW((void)g.bounds({UINT32_MAX, 1}), std::out_of_range);
 }
+
 TEST(Tiles, RangeVisitsSkipMissingRowsAndPlanes) {
     std::vector<Tile> values;
-    for (unsigned z = 0; z < 5; ++z)
-        for (unsigned y = 0; y < 7; ++y)
-            for (unsigned x = 0; x < 11; ++x)
-                if ((x + y + z) % 3 == 0)
+    for (unsigned z = 0; z < 5; ++z) {
+        for (unsigned y = 0; y < 7; ++y) {
+            for (unsigned x = 0; x < 11; ++x) {
+                if ((x + y + z) % 3 == 0) {
                     values.push_back({{x, y, z}, Runs({1, 1}, {{0, 0, 0, 1}})});
+                }
+            }
+        }
+    }
     Tiles g({11, 7, 5}, {1, 1, 1}, std::move(values));
     std::vector<Cell> seen, want;
     g.visit({{3, 2, 1}, {8, 6, 4}}, [&](Cell key, const Runs &) { seen.push_back(key); });
-    for (unsigned z = 1; z < 4; ++z)
-        for (unsigned y = 2; y < 6; ++y)
-            for (unsigned x = 3; x < 8; ++x)
-                if ((x + y + z) % 3 == 0)
+    for (unsigned z = 1; z < 4; ++z) {
+        for (unsigned y = 2; y < 6; ++y) {
+            for (unsigned x = 3; x < 8; ++x) {
+                if ((x + y + z) % 3 == 0) {
                     want.push_back({x, y, z});
+                }
+            }
+        }
+    }
     EXPECT_EQ(seen, want);
 }
+
 } // namespace

@@ -7,6 +7,7 @@
 #include <stdexcept>
 
 namespace {
+
 using namespace didpix::geo;
 using Limits = std::numeric_limits<double>;
 
@@ -22,6 +23,7 @@ TEST(Intersect, ReversedOverlapAndEndpointContact) {
     EXPECT_EQ(intersect(a, {{4, 0}, {4, 2}}).kind, HitKind::point);
     EXPECT_EQ(intersect(a, {{5, 0}, {7, 0}}).kind, HitKind::empty);
 }
+
 TEST(Intersect, ProperCrossingAndSpatialSkew) {
     const Segment3 a{{0, 0, 0}, {4, 0, 0}};
     const auto hit = intersect(a, {{1, 0, -2}, {1, 0, 2}});
@@ -32,6 +34,7 @@ TEST(Intersect, ProperCrossingAndSpatialSkew) {
     EXPECT_EQ(intersect(a, {{1, -1, 1}, {1, 1, 1}}).kind, HitKind::empty);
     EXPECT_EQ(intersect(a, {{1, 1, 0}, {2, 1, 0}}).kind, HitKind::empty);
 }
+
 TEST(Intersect, PointSegmentsAndAlignedRows) {
     const Segment2 a{{1, 1}, {1, 1}}, b{{0, 0}, {2, 2}};
     EXPECT_EQ(intersect(a, a).kind, HitKind::point);
@@ -45,6 +48,7 @@ TEST(Intersect, PointSegmentsAndAlignedRows) {
     EXPECT_THROW(intersect(first, second, {}), std::invalid_argument);
     EXPECT_THROW((void)intersect(b, {{0, 0}, {0, Limits::infinity()}}), std::invalid_argument);
 }
+
 TEST(Intersect, NearCancellationPreservesCrossing) {
     const Segment2 a{{0, 0}, {134217728, 134217727}};
     const Segment2 b{{134217729, 134217728}, {-1, -1}};
@@ -53,4 +57,5 @@ TEST(Intersect, NearCancellationPreservesCrossing) {
     EXPECT_EQ(hit.first.t, 0.5);
     EXPECT_EQ(hit.first.u, 0.5);
 }
+
 } // namespace

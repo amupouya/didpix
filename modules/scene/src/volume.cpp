@@ -16,29 +16,35 @@ Volume::Volume(Source source, geo::Frame frame, geo::Grid3 grid, std::optional<t
       occupancy_(std::move(occupancy)) {
     (void)geo::Pose(frame, frame);
     const auto s = grid.shape();
-    if (!values_ && !occupancy_)
+    if (!values_ && !occupancy_) {
         throw std::invalid_argument("Volume needs values or occupancy");
+    }
     if (values_) {
         const auto &shape = values_->layout().shape();
         if ((shape.size() != 3 && shape.size() != 4) || shape[0] != s.z || shape[1] != s.y ||
-            shape[2] != s.x || (shape.size() == 4 && !shape[3]))
+            shape[2] != s.x || (shape.size() == 4 && !shape[3])) {
             throw std::invalid_argument("Volume shape mismatch");
+        }
     }
     if (occupancy_) {
         const auto &o = *occupancy_;
         const mask::Shape shape{s.x, s.y, s.z};
         if (o.known.shape() != shape || o.occupied.shape() != shape ||
-            mask::tally(o.occupied, o.known).left_only)
+            mask::tally(o.occupied, o.known).left_only) {
             throw std::invalid_argument("Occupied voxels must be a subset of known cells");
+        }
     }
 }
+
 State Volume::state(geo::Cell p) const {
     (void)grid_.linear(p);
     mask::Cell cell{p.x, p.y, p.z};
-    if (!occupancy_ || !occupancy_->known.occupied(cell))
+    if (!occupancy_ || !occupancy_->known.occupied(cell)) {
         return State::unknown;
+    }
     return occupancy_->occupied.occupied(cell) ? State::occupied : State::free;
 }
+
 Section Volume::section(geo::Axis axis, std::uint32_t index) const {
     Section result{grid_.section(axis, index), {}};
     if (values_) {
@@ -47,21 +53,25 @@ Section Volume::section(geo::Axis axis, std::uint32_t index) const {
     }
     return result;
 }
+
 void Volume::states(geo::Axis axis, std::uint32_t index, std::span<State> out,
                     const std::stop_token &stop) const {
     const auto plane = grid_.section(axis, index);
-    if (out.size() != buf::mul(plane.width, plane.height))
+    if (out.size() != buf::mul(plane.width, plane.height)) {
         throw std::invalid_argument("Wrong section output length");
-    if (values_)
+    }
+    if (values_) {
         buf::disjoint(out, values_->footprint());
+    }
     if (occupancy_) {
         buf::disjoint(out, occupancy_->known.spans());
         buf::disjoint(out, occupancy_->occupied.spans());
     }
     mask::checkpoint(stop);
     std::ranges::fill(out, State::unknown);
-    if (!occupancy_)
+    if (!occupancy_) {
         return;
+    }
     auto w = mask::full(occupancy_->known.shape());
     switch (axis) {
     case geo::Axis::x:
@@ -90,21 +100,27 @@ void Volume::states(geo::Axis axis, std::uint32_t index, std::span<State> out,
     expand(occupancy_->known, State::free);
     expand(occupancy_->occupied, State::occupied);
 }
+
 namespace {
+
 struct Bracket {
     std::uint32_t index;
     double fraction;
 };
+
 Bracket bracket(double p, std::uint32_t size) {
     double t = std::clamp(p - .5, 0., double(size - 1));
     const auto lo = static_cast<std::uint32_t>(t);
     return {lo, t - lo};
 }
+
 } // namespace
+
 void Volume::sample(std::span<const geo::Point3> points, std::size_t channel, Sampling method,
                     std::span<std::optional<double>> out, const std::stop_token &stop) const {
-    if (!values_ || method > Sampling::linear)
+    if (!values_ || method > Sampling::linear) {
         throw std::invalid_argument("Missing volume or invalid sampling method");
+    }
     buf::check_batch(points, out);
     buf::disjoint(values_->footprint(), out);
     if (occupancy_) {
@@ -113,49 +129,58 @@ void Volume::sample(std::span<const geo::Point3> points, std::size_t channel, Sa
     }
     const auto &layout = values_->layout();
     const auto &strides = layout.strides();
-    if (channel >= (layout.rank() == 4 ? layout.shape()[3] : 1))
+    if (channel >= (layout.rank() == 4 ? layout.shape()[3] : 1)) {
         throw std::out_of_range("Unknown volume channel");
+    }
     const auto start = layout.origin() + (layout.rank() == 4 ? channel * strides[3] : 0);
     const auto s = grid_.shape();
     tensor::checkpoint(stop);
     tensor::visit(values_->dtype(), [&]<class T>() {
         auto value = [&](geo::Cell p) -> std::optional<double> {
-            if (occupancy_ && !occupancy_->known.occupied({p.x, p.y, p.z}))
+            if (occupancy_ && !occupancy_->known.occupied({p.x, p.y, p.z})) {
                 return {};
+            }
             const auto slot = start + p.z * strides[0] + p.y * strides[1] + p.x * strides[2];
             const auto v =
                 static_cast<double>(tensor::load<T>(values_->storage().data() + slot * sizeof(T)));
-            if (!std::isfinite(v))
+            if (!std::isfinite(v)) {
                 return {};
+            }
             return v;
         };
         auto interpolate = [&](geo::Point3 local) -> std::optional<double> {
             const auto x = bracket(local.x, s.x), y = bracket(local.y, s.y),
                        z = bracket(local.z, s.z);
             double sum = 0;
-            for (unsigned k = 0; k <= (z.fraction > 0); ++k)
-                for (unsigned j = 0; j <= (y.fraction > 0); ++j)
+            for (unsigned k = 0; k <= (z.fraction > 0); ++k) {
+                for (unsigned j = 0; j <= (y.fraction > 0); ++j) {
                     for (unsigned i = 0; i <= (x.fraction > 0); ++i) {
                         const auto v = value({x.index + i, y.index + j, z.index + k});
-                        if (!v)
+                        if (!v) {
                             return {};
+                        }
                         sum += *v * (i ? x.fraction : 1 - x.fraction) *
                                (j ? y.fraction : 1 - y.fraction) *
                                (k ? z.fraction : 1 - z.fraction);
                     }
+                }
+            }
             return sum;
         };
         for (std::size_t i = 0; i < points.size(); ++i) {
-            if ((i & 4095u) == 0)
+            if ((i & 4095u) == 0) {
                 tensor::checkpoint(stop);
+            }
             const auto cell = grid_.locate(points[i]);
-            if (!cell)
+            if (!cell) {
                 out[i].reset();
-            else if (method == Sampling::nearest)
+            } else if (method == Sampling::nearest) {
                 out[i] = value(*cell);
-            else
+            } else {
                 out[i] = interpolate(grid_.local(points[i]));
+            }
         }
     });
 }
+
 } // namespace didpix::scene

@@ -4,8 +4,11 @@
 #include <cmath>
 #include <limits>
 #include <utility>
+
 namespace didpix::tensor {
+
 namespace {
+
 // A direct int64 -> double conversion can turn a near tie into an exact
 // bfloat16 midpoint. Preserve discarded low bits in an odd significand
 // before the final nearest-even rounding.
@@ -18,24 +21,28 @@ template <class T> double intermediate(T value) {
             static_cast<int>(std::bit_width(magnitude)) - std::numeric_limits<double>::digits;
         if (shift > 0) {
             auto top = magnitude >> shift;
-            if ((top << shift) != magnitude)
+            if ((top << shift) != magnitude) {
                 top |= 1;
+            }
             const auto v = std::ldexp(static_cast<double>(top), shift);
             return negative ? -v : v;
         }
     }
     return static_cast<double>(value);
 }
+
 template <class T, class U> T convert(U value, Overflow policy) {
     using Limits = std::numeric_limits<T>;
-    if constexpr (std::is_same_v<T, F16>)
+    if constexpr (std::is_same_v<T, F16>) {
         return half(static_cast<double>(value));
-    else if constexpr (std::is_same_v<T, BF16>)
+    } else if constexpr (std::is_same_v<T, BF16>) {
         return bfloat(intermediate(value));
-    else if constexpr (std::is_same_v<T, Boolean>) {
-        if constexpr (std::is_floating_point_v<U>)
-            if (std::isnan(value))
+    } else if constexpr (std::is_same_v<T, Boolean>) {
+        if constexpr (std::is_floating_point_v<U>) {
+            if (std::isnan(value)) {
                 throw std::range_error("NaN to bool");
+            }
+        }
         return {static_cast<std::uint8_t>(value != 0)};
     } else if constexpr (std::is_floating_point_v<T>) {
         return static_cast<T>(value);
@@ -45,8 +52,9 @@ template <class T, class U> T convert(U value, Overflow policy) {
             below = std::cmp_less(value, Limits::lowest());
             above = std::cmp_greater(value, Limits::max());
         } else {
-            if (std::isnan(value))
+            if (std::isnan(value)) {
                 throw std::range_error("NaN to integer");
+            }
             // Compare against a power of two, since INT64_MAX and UINT64_MAX
             // are not representable in binary64.
             const auto upper = std::ldexp(U{1}, Limits::digits);
@@ -54,19 +62,25 @@ template <class T, class U> T convert(U value, Overflow policy) {
             below = value < (std::is_signed_v<T> ? -upper : U{0});
             above = value >= upper;
         }
-        if (!below && !above)
+        if (!below && !above) {
             return static_cast<T>(value);
-        if (policy == Overflow::reject)
+        }
+        if (policy == Overflow::reject) {
             throw std::range_error("Integer cast out of range");
+        }
         return below ? Limits::lowest() : Limits::max();
     }
 }
+
 } // namespace
+
 void cast(const View &source, const Writable &dest, Overflow policy, const std::stop_token &stop) {
-    if (policy != Overflow::reject && policy != Overflow::saturate)
+    if (policy != Overflow::reject && policy != Overflow::saturate) {
         throw std::invalid_argument("Unknown cast policy");
-    if (source.dtype() == dest.dtype())
+    }
+    if (source.dtype() == dest.dtype()) {
         return copy(source, dest, stop);
+    }
     visit(source.dtype(), [&]<class S> {
         visit(dest.dtype(), [&]<class D> {
             blocks(
@@ -84,4 +98,5 @@ void cast(const View &source, const Writable &dest, Overflow policy, const std::
         });
     });
 }
+
 } // namespace didpix::tensor

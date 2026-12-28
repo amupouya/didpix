@@ -1,18 +1,25 @@
 #include <didpix/data/change.hpp>
 #include <algorithm>
+
 namespace didpix::data {
+
 Rejected::Rejected(Rejection why, std::optional<Key> k)
     : std::runtime_error("Dataset change rejected"), reason(why), key(k) {}
+
 struct Dataset::State {
     Snapshot snapshot;
     std::shared_ptr<const Tables> tables;
     std::shared_ptr<const std::vector<Key>> retired;
 };
+
 namespace {
+
 void require(bool ok, Rejection why, std::optional<Key> key = {}) {
-    if (!ok)
+    if (!ok) {
         throw Rejected(why, key);
+    }
 }
+
 std::size_t charge_tables(const Tables &t, Limits l) {
     std::size_t used = 0;
     auto charge = [&](auto &v) {
@@ -29,25 +36,30 @@ std::size_t charge_tables(const Tables &t, Limits l) {
     charge(t.quotas);
     return used;
 }
+
 void documents(const Snapshot &snapshot, Limits l) {
     l.check(snapshot.size());
     std::vector<Version> heads;
     std::size_t bytes = 0;
-    for (std::size_t i = 0; i < snapshot.blocks(); ++i)
+    for (std::size_t i = 0; i < snapshot.blocks(); ++i) {
         for (auto &r : snapshot.block(i).rows()) {
             l.check();
             for (auto &doc : r.documents) {
-                if (snapshot.manifest().schema)
+                if (snapshot.manifest().schema) {
                     require(doc.schema == snapshot.manifest().schema->revision, Rejection::schema,
                             r.ref.key);
+                }
                 l.charge(bytes, 1, sizeof(Version));
                 heads.push_back(doc.head);
             }
         }
+    }
     std::ranges::sort(heads);
-    for (std::size_t i = 1; i < heads.size(); ++i)
+    for (std::size_t i = 1; i < heads.size(); ++i) {
         require(heads[i - 1].id != heads[i].id || heads[i - 1] == heads[i], Rejection::document);
+    }
 }
+
 void validate(const Snapshot &s, const Tables &t, Limits l) {
     auto &m = s.manifest();
     require(m.complete, Rejection::incomplete);
@@ -56,22 +68,26 @@ void validate(const Snapshot &s, const Tables &t, Limits l) {
                  (t.assignments.empty() && t.partitions.empty() && t.banned.empty() &&
                   t.hard.empty() && t.support.empty() && t.quotas.empty() && !t.chronological)),
             Rejection::auxiliary);
-    if (!m.groups && !m.lineage && !m.partitions)
+    if (!m.groups && !m.lineage && !m.partitions) {
         return;
+    }
     l.check(s.size());
     std::size_t bytes = 0;
     l.charge(bytes, s.size(), sizeof(Ref));
     l.bytes -= bytes;
     std::vector<Ref> keys;
     keys.reserve(s.size());
-    for (std::size_t i = 0; i < s.blocks(); ++i)
-        for (auto &r : s.block(i).rows())
+    for (std::size_t i = 0; i < s.blocks(); ++i) {
+        for (auto &r : s.block(i).rows()) {
             keys.push_back(r.ref);
+        }
+    }
     std::optional<Lineage> graph;
     if (m.lineage) {
         graph.emplace(t.nodes, t.edges, l);
-        for (auto r : keys)
+        for (auto r : keys) {
             require(graph->find(r) != nullptr, Rejection::auxiliary, r.key);
+        }
     }
     if (m.partitions) {
         require(t.assignments.size() == s.size(), Rejection::incomplete);
@@ -88,34 +104,42 @@ void validate(const Snapshot &s, const Tables &t, Limits l) {
         Groups groups(keys, t.groups, l);
     }
 }
+
 bool closed(const Tables &t, const Assignment &a) {
     return a.assigned && std::ranges::any_of(t.partitions, [&](auto &p) {
                return p.id == *a.assigned && p.closed;
            });
 }
+
 void check_locks(const Tables &old, const Tables &next, Limits l) {
-    if (old.partitions.empty())
+    if (old.partitions.empty()) {
         return;
+    }
     // A replacement may strengthen grouping, but cannot bypass a locked policy.
-    for (auto rule : old.hard)
+    for (auto rule : old.hard) {
         require(std::ranges::find(next.hard, rule) != next.hard.end(),
                 Rejection::protected_partition);
+    }
     std::size_t bytes = 0;
     l.charge(bytes, old.assignments.size(), sizeof(const Assignment *));
     l.charge(bytes, next.assignments.size(), sizeof(const Assignment *));
     std::vector<const Assignment *> a, b;
-    for (auto &x : old.assignments)
+    for (auto &x : old.assignments) {
         a.push_back(&x);
-    for (auto &x : next.assignments)
+    }
+    for (auto &x : next.assignments) {
         b.push_back(&x);
+    }
     auto key = [](auto x) { return x->member.key; };
     std::ranges::sort(a, {}, key);
     std::ranges::sort(b, {}, key);
-    for (auto &part : old.partitions)
-        if (part.closed)
+    for (auto &part : old.partitions) {
+        if (part.closed) {
             require(std::ranges::any_of(next.partitions,
                                         [&](auto &p) { return p.id == part.id && p.closed; }),
                     Rejection::protected_partition);
+        }
+    }
     std::size_t i = 0, j = 0;
     while (i < a.size() || j < b.size()) {
         l.check();
@@ -135,6 +159,7 @@ void check_locks(const Tables &old, const Tables &next, Limits l) {
         }
     }
 }
+
 bool same(const Sample &a, const Sample &b) {
     return a.ref == b.ref && a.alias == b.alias && a.locator == b.locator &&
            a.synthetic == b.synthetic && a.quarantined == b.quarantined &&
@@ -143,7 +168,9 @@ bool same(const Sample &a, const Sample &b) {
            std::ranges::equal(a.documents, b.documents) && std::ranges::equal(a.labels, b.labels) &&
            std::ranges::equal(a.coverage, b.coverage);
 }
+
 } // namespace
+
 Dataset::Dataset(Snapshot s, Tables t, std::vector<Key> retired, Limits l) {
     auto bytes = charge_tables(t, l);
     l.charge(bytes, retired.size(), sizeof(Key));
@@ -151,8 +178,9 @@ Dataset::Dataset(Snapshot s, Tables t, std::vector<Key> retired, Limits l) {
     l.bytes -= bytes;
     std::ranges::sort(retired);
     require(std::ranges::adjacent_find(retired) == retired.end(), Rejection::duplicate);
-    for (auto k : retired)
+    for (auto k : retired) {
         require(!s.find(k), Rejection::reused, k);
+    }
     documents(s, l);
     validate(s, t, l);
     l.check();
@@ -160,10 +188,21 @@ Dataset::Dataset(Snapshot s, Tables t, std::vector<Key> retired, Limits l) {
         State{std::move(s), std::make_shared<const Tables>(std::move(t)),
               std::make_shared<const std::vector<Key>>(std::move(retired))});
 }
+
 Dataset::Dataset(std::shared_ptr<const State> s) : state_(std::move(s)) {}
-const Snapshot &Dataset::snapshot() const & { return state_->snapshot; }
-const Tables &Dataset::tables() const & { return *state_->tables; }
-std::span<const Key> Dataset::retired() const & { return *state_->retired; }
+
+const Snapshot &Dataset::snapshot() const & {
+    return state_->snapshot;
+}
+
+const Tables &Dataset::tables() const & {
+    return *state_->tables;
+}
+
+std::span<const Key> Dataset::retired() const & {
+    return *state_->retired;
+}
+
 Preview::Preview(const Dataset &base, const Proposal &p, Limits l)
     : operation_(p.operation), expected_(p.expected), base_(base.state_), candidate_(base) {
     auto &s = base.snapshot();
@@ -175,8 +214,9 @@ Preview::Preview(const Dataset &base, const Proposal &p, Limits l)
     l.charge(used, base.retired().size(), sizeof(Key));
     l.charge(used, p.writes.size(), sizeof(const Write *) + sizeof(Patch) + sizeof(Difference));
     std::vector<const Write *> sorted;
-    for (auto &w : p.writes)
+    for (auto &w : p.writes) {
         sorted.push_back(&w);
+    }
     std::ranges::sort(sorted, {}, [](auto w) { return w->key; });
     std::vector<Patch> patches;
     patches.reserve(sorted.size());
@@ -194,23 +234,30 @@ Preview::Preview(const Dataset &base, const Proposal &p, Limits l)
         require(old || w->replacement, Rejection::missing, k);
         require(!std::ranges::binary_search(base.retired(), k), Rejection::reused, k);
         require(w->documents.size() == (old ? old->documents.size() : 0), Rejection::document, k);
-        if (old)
-            for (auto &d : old->documents)
+        if (old) {
+            for (auto &d : old->documents) {
                 require(std::ranges::count(w->documents, d.head) == 1, Rejection::document, k);
+            }
+        }
         auto row = w->replacement ? &*w->replacement : nullptr;
         if (row) {
             require(row->ref.key == k, Rejection::revision, k);
-            if (old && same(*row, *old))
+            if (old && same(*row, *old)) {
                 continue;
+            }
             require(!old || row->ref.revision > old->ref.revision, Rejection::revision, k);
-            for (auto &doc : row->documents)
-                if (auto before = old ? old->document(doc.head.id) : nullptr)
+            for (auto &doc : row->documents) {
+                if (auto before = old ? old->document(doc.head.id) : nullptr) {
                     require(doc.head.revision >= before->head.revision, Rejection::document, k);
-        } else
+                }
+            }
+        } else {
             removed.push_back(k);
+        }
         if (row && (!old || !std::ranges::equal(row->documents, old->documents)) &&
-            !row->documents.empty())
+            !row->documents.empty()) {
             check_docs = true;
+        }
         if (old && row && !old->documents.empty() &&
             std::ranges::equal(row->documents, old->documents)) {
             require(std::ranges::equal(row->labels, old->labels) &&
@@ -222,10 +269,12 @@ Preview::Preview(const Dataset &base, const Proposal &p, Limits l)
         changes_.push_back(compare(old, row, true, l));
         patches.push_back({k, w->replacement});
     }
-    if (p.retain_inverse)
+    if (p.retain_inverse) {
         before_ = base;
-    if (patches.empty() && fields_.none() && !p.tables)
+    }
+    if (patches.empty() && fields_.none() && !p.tables) {
         return;
+    }
     require(p.next.version.id == s.version().id && p.next.version.revision > s.version().revision,
             Rejection::revision);
     auto tables = base.state_->tables;
@@ -239,14 +288,16 @@ Preview::Preview(const Dataset &base, const Proposal &p, Limits l)
                 Rejection::auxiliary);
         require(m.partitions != p.next.partitions || (!m.partitions && t.assignments.empty()),
                 Rejection::auxiliary);
-        if (m.partitions)
+        if (m.partitions) {
             check_locks(current, t, l);
+        }
         l.charge(used, charge_tables(t, l), 1);
         tables = std::make_shared<const Tables>(t);
-    } else
+    } else {
         require(s.manifest().partitions == p.next.partitions &&
                     s.manifest().groups == p.next.groups && s.manifest().lineage == p.next.lineage,
                 Rejection::auxiliary);
+    }
     auto retired = base.state_->retired;
     if (!removed.empty()) {
         l.charge(used, removed.size(), sizeof(Key) * 2);
@@ -263,24 +314,28 @@ Preview::Preview(const Dataset &base, const Proposal &p, Limits l)
     l.charge(live, copies_.copied_bytes, 1);
     l.charge(live, copies_.directory_bytes, 1);
     l.bytes -= live;
-    if (check_docs)
+    if (check_docs) {
         documents(next, l);
+    }
     validate(next, *tables, l);
     l.check();
     candidate_ = Dataset(std::make_shared<Dataset::State>(
         Dataset::State{std::move(next), std::move(tables), std::move(retired)}));
 }
+
 Dataset Preview::apply(const Dataset &current, Limits l) const {
     l.check();
     require(base_.lock() == current.state_, Rejection::stale);
     return candidate_;
 }
+
 Dataset Preview::compensate(const Dataset &current, Id revision, Limits l) const {
     l.check();
     require(current.state_ == candidate_.state_, Rejection::stale);
     require(before_.has_value(), Rejection::recovery);
-    if (current.state_ == before_->state_)
+    if (current.state_ == before_->state_) {
         return current;
+    }
     auto m = before_->snapshot().manifest();
     require(revision > current.snapshot().version().revision, Rejection::revision);
     m.version.revision = revision;
@@ -289,9 +344,11 @@ Dataset Preview::compensate(const Dataset &current, Id revision, Limits l) const
     auto restored = before_->snapshot().derive(std::move(m), {}, stats, l);
     auto retired = before_->state_->retired;
     std::vector<Key> additions;
-    for (auto &d : changes_)
-        if (d.kind == Kind::added)
+    for (auto &d : changes_) {
+        if (d.kind == Kind::added) {
             additions.push_back(d.after->key);
+        }
+    }
     if (!additions.empty()) {
         std::size_t bytes = 0;
         l.charge(bytes, retired->size(), sizeof(Key));
@@ -304,4 +361,5 @@ Dataset Preview::compensate(const Dataset &current, Id revision, Limits l) const
     return Dataset(std::make_shared<Dataset::State>(
         Dataset::State{std::move(restored), before_->state_->tables, std::move(retired)}));
 }
+
 } // namespace didpix::data

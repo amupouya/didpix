@@ -1,12 +1,15 @@
 #include <didpix/img/morph.hpp>
 #include "cv.hpp"
+
 namespace didpix::img {
+
 void morph(View a, Writable b, Morph op, int w, int h, Element element, int iterations) {
     check(a, b);
     detail::kernel(w);
     detail::kernel(h);
-    if (iterations < 1 || iterations > 64)
+    if (iterations < 1 || iterations > 64) {
         throw std::invalid_argument("Invalid morphology iteration count");
+    }
     int shape, method;
     switch (element) {
     case Element::rect:
@@ -49,4 +52,5 @@ void morph(View a, Writable b, Morph op, int w, int h, Element element, int iter
     cv::morphologyEx(detail::mat(a), detail::mat(b), method,
                      cv::getStructuringElement(shape, {w, h}), {-1, -1}, iterations);
 }
+
 } // namespace didpix::img

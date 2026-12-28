@@ -1,7 +1,9 @@
 #pragma once
+
 #include <didpix/raster/contours.hpp>
 
 namespace didpix::raster {
+
 /// Descriptive counts, not a proof of geometric or topological equivalence.
 struct Topology {
     std::size_t components, holes;
@@ -28,4 +30,5 @@ struct Audit {
                           ContourBudget budget, const std::stop_token &stop = {});
 [[nodiscard]] Audit audit(geo::PolyView source, const mask::Tiles &actual, mask::Window window,
                           ContourBudget budget, const std::stop_token &stop = {});
+
 } // namespace didpix::raster

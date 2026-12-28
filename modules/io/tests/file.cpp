@@ -9,8 +9,10 @@
 namespace didpix::io {
 
 namespace fs = std::filesystem;
+
 struct FileTest : testing::Test {
     fs::path dir, path;
+
     void SetUp() override {
         auto candidate =
             fs::temp_directory_path() / ("didpix-read-" + std::to_string(std::random_device{}()));
@@ -21,12 +23,14 @@ struct FileTest : testing::Test {
         f.write("0123456789", 10);
         ASSERT_TRUE(f.good());
     }
+
     void TearDown() override {
         std::error_code ec;
         fs::remove(path, ec);
         fs::remove(dir, ec);
     }
 };
+
 TEST_F(FileTest, ExtentAndShortSuffix) {
     File input(path);
     std::array<std::byte, 4> out{};
@@ -41,14 +45,16 @@ TEST_F(FileTest, ExtentAndShortSuffix) {
     EXPECT_EQ(input.read_at(10, out), 0u);
     EXPECT_EQ(File(path).size(), 11u);
 }
+
 TEST_F(FileTest, ConcurrentOffsetsAndSharedLifetime) {
     File input(path);
     auto read = [input](std::uint64_t offset) {
         std::array<std::byte, 2> pair{};
         for (int i = 0; i < 100; ++i) {
             if (input.read_at(offset, pair) != 2 || pair[0] != std::byte('0' + offset) ||
-                pair[1] != std::byte('1' + offset))
+                pair[1] != std::byte('1' + offset)) {
                 return false;
+            }
         }
         return true;
     };
@@ -57,6 +63,7 @@ TEST_F(FileTest, ConcurrentOffsetsAndSharedLifetime) {
     EXPECT_TRUE(first.get());
     EXPECT_TRUE(last.get());
 }
+
 TEST_F(FileTest, LargeSparseOffset) {
 #ifndef _WIN32
     constexpr std::uint64_t offset = (std::uint64_t{1} << 32) + 7;
@@ -75,6 +82,7 @@ TEST_F(FileTest, LargeSparseOffset) {
     GTEST_SKIP() << "This sparse fixture requires POSIX hole creation";
 #endif
 }
+
 TEST_F(FileTest, BadSourcesTruncationAndCancellation) {
     EXPECT_THROW((void)File(dir / "missing"), std::system_error);
     EXPECT_THROW((void)File(fs::path(std::string("bad\0path", 8))), std::invalid_argument);
@@ -89,4 +97,5 @@ TEST_F(FileTest, BadSourcesTruncationAndCancellation) {
     fs::resize_file(path, 0);
     EXPECT_EQ(File(path).read_at(0, out), 0u);
 }
+
 } // namespace didpix::io

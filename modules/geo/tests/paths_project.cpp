@@ -7,6 +7,7 @@
 #include <stdexcept>
 
 namespace {
+
 using namespace didpix::geo;
 using Limits = std::numeric_limits<double>;
 
@@ -22,6 +23,7 @@ TEST(Project, SupportingLineAndSegmentHaveDifferentDomains) {
     EXPECT_DOUBLE_EQ(hit.distance, std::sqrt(13.));
     EXPECT_EQ(project(s, {-5, 1}).point, s.a);
 }
+
 TEST(Project, SpatialAxisAndPointSegment) {
     const Segment3 z{{1, 2, -1}, {1, 2, 3}}, single{z.a, z.a};
     const auto hit = project(z, {4, 6, 0});
@@ -32,6 +34,7 @@ TEST(Project, SpatialAxisAndPointSegment) {
     EXPECT_THROW((void)project_line(single, z.b), std::invalid_argument);
     EXPECT_THROW((void)project(z, {0, 0, Limits::quiet_NaN()}), std::invalid_argument);
 }
+
 TEST(Project, ScaledDotProductsAndAlignedBatches) {
     for (double unit : {1e200, 1e-200}) {
         const Segment2 s{{0, 0}, {2 * unit, 0}};
@@ -47,4 +50,5 @@ TEST(Project, ScaledDotProductsAndAlignedBatches) {
     EXPECT_THROW(project(segments, points, {}), std::invalid_argument);
     EXPECT_THROW((void)project(Segment2{}, {Limits::max(), Limits::max()}), std::range_error);
 }
+
 } // namespace

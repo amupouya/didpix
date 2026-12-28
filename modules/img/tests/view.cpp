@@ -1,7 +1,9 @@
 #include <didpix/img/view.hpp>
 #include <gtest/gtest.h>
 #include <array>
+
 namespace didpix::img {
+
 TEST(View, PaddedCropBorrowsExactBytes) {
     std::array<std::byte, 32> data{};
     Writable image({data, DType::u8, tensor::Layout({3, 3, 3}, {10, 3, 1}, 2)}, Format::rgb);
@@ -16,6 +18,7 @@ TEST(View, PaddedCropBorrowsExactBytes) {
     EXPECT_THROW((void)crop.row(-1), std::out_of_range);
     EXPECT_THROW(check(image.read(), image), std::invalid_argument);
 }
+
 TEST(View, RejectsInvalidStorageAndFormats) {
     std::array<std::byte, 64> data{};
     auto make = [&](const tensor::Layout &layout, Format f = Format::gray, DType t = DType::u8) {
@@ -32,6 +35,7 @@ TEST(View, RejectsInvalidStorageAndFormats) {
         View({std::span(unaligned).subspan(1), DType::f32, tensor::Layout({2, 2})}, Format::gray),
         std::invalid_argument);
 }
+
 TEST(View, FrameAndShapeContract) {
     tensor::Tensor image(DType::u16, {720, 1280, 4}, 7372800);
     auto out = Writable(image.write(), Format::rgba);
@@ -40,4 +44,5 @@ TEST(View, FrameAndShapeContract) {
     EXPECT_NO_THROW(check(out.roi(0, 0, 1280, 360).read(), out.roi(0, 360, 1280, 360)));
     EXPECT_THROW(check(out.roi(0, 0, 1, 1).read(), out.roi(0, 1, 2, 1)), std::invalid_argument);
 }
+
 } // namespace didpix::img

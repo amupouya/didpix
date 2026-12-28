@@ -6,6 +6,7 @@
 #include <stdexcept>
 
 namespace {
+
 using namespace didpix::geo;
 constexpr double nan_value = std::numeric_limits<double>::quiet_NaN();
 
@@ -45,4 +46,5 @@ TEST(Extrema, RejectsInvalidRowsAndMasks) {
     EXPECT_THROW((void)extrema(input, bad), std::invalid_argument);
     EXPECT_THROW((void)extrema(input, std::span(bad).first(1)), std::invalid_argument);
 }
+
 } // namespace

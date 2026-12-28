@@ -8,8 +8,9 @@ namespace didpix::io {
 
 TEST(Reader, NestedWindowsAndIndependentCopies) {
     std::array<std::byte, 64> data{};
-    for (std::size_t i = 0; i < data.size(); ++i)
+    for (std::size_t i = 0; i < data.size(); ++i) {
         data[i] = std::byte(i);
+    }
     Reader outer(data);
     outer.seek(33);
     auto child = outer.window({8, 32}).window({4, 6});
@@ -25,6 +26,7 @@ TEST(Reader, NestedWindowsAndIndependentCopies) {
     EXPECT_EQ(child.window({6, 0}).size(), 0u);
     EXPECT_THROW((void)child.window({5, 2}), std::out_of_range);
 }
+
 TEST(Reader, FailedOperationsLeavePositionAndKnownShortOutputIntact) {
     std::array<std::byte, 4> data{std::byte{33}, std::byte{44}};
     Reader input(data);
@@ -44,6 +46,7 @@ TEST(Reader, FailedOperationsLeavePositionAndKnownShortOutputIntact) {
     EXPECT_EQ(input.read(out), 0u);
     EXPECT_TRUE(input.take(0, 0).empty());
 }
+
 TEST(Reader, RetainedFileAndByteParity) {
     std::ifstream ref(__FILE__, std::ios::binary);
     std::array<char, 80> bytes{};
@@ -57,6 +60,7 @@ TEST(Reader, RetainedFileAndByteParity) {
     EXPECT_EQ(part.remaining(), 0u);
     EXPECT_EQ(file.tell(), 0u);
 }
+
 TEST(Reader, EmptyMemory) {
     Reader reader(std::span<const std::byte>{});
     reader.seek(0, Origin::end);
@@ -64,4 +68,5 @@ TEST(Reader, EmptyMemory) {
     EXPECT_TRUE(reader.borrowed()->empty());
     EXPECT_THROW(reader.seek(1), std::out_of_range);
 }
+
 } // namespace didpix::io

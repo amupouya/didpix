@@ -5,91 +5,124 @@
 #include <tuple>
 
 namespace didpix::data {
+
 void Limits::check(std::size_t count) const {
-    if (stop.stop_requested())
+    if (stop.stop_requested()) {
         throw Cancelled();
-    if (count > rows)
+    }
+    if (count > rows) {
         throw std::length_error("Dataset row limit");
+    }
 }
+
 void Limits::emit(std::size_t count) const {
     check();
-    if (count > output)
+    if (count > output) {
         throw std::length_error("Dataset output limit");
+    }
 }
+
 void Limits::charge(std::size_t &used, std::size_t count, std::size_t width) const {
-    if (width && count > (unlimited - used) / width)
+    if (width && count > (unlimited - used) / width) {
         throw std::overflow_error("Dataset byte count");
+    }
     used += count * width;
-    if (used > bytes)
+    if (used > bytes) {
         throw std::length_error("Dataset byte limit");
+    }
 }
+
 const Slot *Sample::role(Id id) const noexcept {
-    for (const auto &s : slots)
-        if (s.role == id)
+    for (const auto &s : slots) {
+        if (s.role == id) {
             return &s;
+        }
+    }
     return nullptr;
 }
+
 const Document *Sample::document(Id id) const noexcept {
-    for (const auto &d : documents)
-        if (d.head.id == id)
+    for (const auto &d : documents) {
+        if (d.head.id == id) {
             return &d;
+        }
+    }
     return nullptr;
 }
+
 void validate_offsets(std::span<const std::size_t> offsets, std::size_t count) {
     if (offsets.empty() || offsets.front() != 0 || offsets.back() != count ||
-        !std::ranges::is_sorted(offsets))
+        !std::ranges::is_sorted(offsets)) {
         throw std::invalid_argument("Invalid column offsets");
+    }
 }
 
 namespace {
+
 template <class T, class F>
 bool repeated(std::span<const T> rows, F key, std::vector<Id> &scratch) {
-    if (rows.size() < 2)
+    if (rows.size() < 2) {
         return false;
+    }
     scratch.clear();
-    for (const auto &v : rows)
+    for (const auto &v : rows) {
         scratch.push_back(key(v));
+    }
     std::ranges::sort(scratch);
     return std::ranges::adjacent_find(scratch) != scratch.end();
 }
+
 std::optional<Fault> problem(const Sample &r, std::vector<Id> &scratch, Limits limits) {
-    if (r.alias && (r.alias->space.empty() || r.alias->text.empty()))
+    if (r.alias && (r.alias->space.empty() || r.alias->text.empty())) {
         return Fault::alias;
-    if (repeated(r.slots, [](const Slot &s) { return s.role; }, scratch))
+    }
+    if (repeated(r.slots, [](const Slot &s) { return s.role; }, scratch)) {
         return Fault::slot;
+    }
     for (const auto &s : r.slots) {
         if (s.modality > Modality::other || s.state > Availability::unknown ||
             (s.state == Availability::available && !s.asset && !s.source) ||
-            (s.time && !s.timebase))
+            (s.time && !s.timebase)) {
             return Fault::slot;
-        if (s.extent && (!s.extent->width || !s.extent->height || !s.extent->depth))
+        }
+        if (s.extent && (!s.extent->width || !s.extent->height || !s.extent->depth)) {
             return Fault::extent;
-        if (s.interval && s.interval->end <= s.interval->begin)
+        }
+        if (s.interval && s.interval->end <= s.interval->begin) {
             return Fault::interval;
+        }
     }
-    if (repeated(r.documents, [](const Document &d) { return d.head.id; }, scratch))
+    if (repeated(r.documents, [](const Document &d) { return d.head.id; }, scratch)) {
         return Fault::document;
-    for (auto &d : r.documents)
-        if (d.layer > ann::Layer::reference)
+    }
+    for (auto &d : r.documents) {
+        if (d.layer > ann::Layer::reference) {
             return Fault::document;
+        }
+    }
     auto known = [&](Id id) {
         return r.documents.size() < 2 ? r.document(id) != nullptr
                                       : std::ranges::binary_search(scratch, id);
     };
-    for (auto &c : r.coverage)
+    for (auto &c : r.coverage) {
         if (!known(c.document) || c.file > ann::LabelFile::present ||
-            c.state > ann::Examination::negative)
+            c.state > ann::Examination::negative) {
             return Fault::coverage;
+        }
+    }
     for (auto &l : r.labels) {
         limits.check();
-        if (!known(l.focus.document))
+        if (!known(l.focus.document)) {
             return Fault::label;
+        }
     }
     return {};
 }
+
 struct Counts {
     std::size_t slots = 0, documents = 0, labels = 0, coverage = 0, text = 0, peak = 0;
 };
+
 Counts measure(std::span<const Sample> rows, Limits l, std::size_t &used) {
     Counts c;
     for (const auto &r : rows) {
@@ -111,31 +144,40 @@ Counts measure(std::span<const Sample> rows, Limits l, std::size_t &used) {
     }
     return c;
 }
+
 template <class T> std::span<const T> append(std::vector<T> &dst, std::span<const T> src) {
     auto start = dst.size();
-    if (!src.empty())
+    if (!src.empty()) {
         dst.insert(dst.end(), src.begin(), src.end());
+    }
     return std::span<const T>(dst).subspan(start);
 }
+
 } // namespace
+
 void Column::validate(Version expected, Limits limits) const {
     limits.check(cells.size());
-    if (snapshot != expected || !type || type >= std::variant_size_v<Value>)
+    if (snapshot != expected || !type || type >= std::variant_size_v<Value>) {
         throw std::invalid_argument("Invalid field scope or type");
+    }
     const Subject *previous = nullptr;
     for (const auto &c : cells) {
         limits.check();
         if (c.subject.sample.key.dataset != snapshot.id || (previous && *previous >= c.subject) ||
             (c.value.index() && c.value.index() != type) ||
-            (std::holds_alternative<double>(c.value) && !std::isfinite(std::get<double>(c.value))))
+            (std::holds_alternative<double>(c.value) &&
+             !std::isfinite(std::get<double>(c.value)))) {
             throw std::invalid_argument("Invalid field projection");
+        }
         previous = &c.subject;
     }
 }
+
 Value Column::lookup(Subject key) const {
     auto it = std::ranges::lower_bound(cells, key, {}, &Cell::subject);
     return it != cells.end() && it->subject == key ? it->value : Value{};
 }
+
 Inspection inspect(std::span<const Sample> rows, Limits limits, bool check_keys) {
     limits.check(rows.size());
     std::size_t used = 0;
@@ -158,14 +200,16 @@ Inspection inspect(std::span<const Sample> rows, Limits limits, bool check_keys)
     for (std::size_t j = 0; j < rows.size(); ++j) {
         limits.check();
         auto i = check_keys ? order[j] : j;
-        if (check_keys && j && rows[i].ref.key == rows[order[j - 1]].ref.key)
+        if (check_keys && j && rows[i].ref.key == rows[order[j - 1]].ref.key) {
             report(i, Fault::duplicate);
-        else if (auto f = problem(rows[i], scratch, limits))
+        } else if (auto f = problem(rows[i], scratch, limits)) {
             report(i, *f);
+        }
         ++out.examined;
     }
-    if (check_keys)
+    if (check_keys) {
         std::ranges::sort(out.issues, {}, &Issue::row);
+    }
     return out;
 }
 
@@ -179,6 +223,7 @@ struct Samples::Storage {
     std::vector<char> text;
     std::size_t bytes = 0;
 };
+
 Samples::Samples(std::span<const Sample> rows, Limits limits) {
     limits.check(rows.size());
     limits.emit(rows.size());
@@ -198,15 +243,17 @@ Samples::Samples(std::span<const Sample> rows, Limits limits) {
     b->labels.reserve(c.labels);
     b->coverage.reserve(c.coverage);
     auto own = [&](std::string_view s) -> std::string_view {
-        if (s.empty())
+        if (s.empty()) {
             return {};
+        }
         auto part = append(b->text, std::span<const char>(s.data(), s.size()));
         return {part.data(), part.size()};
     };
     for (auto r : rows) {
         limits.check();
-        if (problem(r, scratch, limits))
+        if (problem(r, scratch, limits)) {
             throw std::invalid_argument("Malformed sample");
+        }
         if (r.alias) {
             r.alias = Alias{own(r.alias->space), own(r.alias->text)};
             b->aliases.push_back(b->rows.size());
@@ -220,22 +267,29 @@ Samples::Samples(std::span<const Sample> rows, Limits limits) {
         b->rows.push_back(r);
     }
     auto key = [&](auto i) { return b->rows[i].ref.key; };
-    if (!std::ranges::is_sorted(b->keys, {}, key))
+    if (!std::ranges::is_sorted(b->keys, {}, key)) {
         std::ranges::sort(b->keys, {}, key);
-    if (std::ranges::adjacent_find(b->keys, {}, key) != b->keys.end())
+    }
+    if (std::ranges::adjacent_find(b->keys, {}, key) != b->keys.end()) {
         throw std::invalid_argument("Duplicate sample key");
+    }
     std::ranges::sort(b->aliases, {}, [&](auto i) {
         return std::tuple(key(i).dataset, *b->rows[i].alias, key(i).id);
     });
     limits.check();
     store_ = std::move(b);
 }
-std::span<const Sample> Samples::rows() const & { return store_->rows; }
+
+std::span<const Sample> Samples::rows() const & {
+    return store_->rows;
+}
+
 const Sample *Samples::find(Key k) const & {
     auto &idx = store_->keys;
     auto i = std::ranges::lower_bound(idx, k, {}, [&](auto j) { return store_->rows[j].ref.key; });
     return i != idx.end() && store_->rows[*i].ref.key == k ? &store_->rows[*i] : nullptr;
 }
+
 std::vector<Key> Samples::resolve(Id dataset, Alias alias, Limits limits) const {
     limits.check();
     auto matches =
@@ -254,5 +308,9 @@ std::vector<Key> Samples::resolve(Id dataset, Alias alias, Limits limits) const 
     }
     return result;
 }
-std::size_t Samples::bytes() const noexcept { return store_->bytes; }
+
+std::size_t Samples::bytes() const noexcept {
+    return store_->bytes;
+}
+
 } // namespace didpix::data

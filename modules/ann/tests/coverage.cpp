@@ -1,10 +1,12 @@
 #include <didpix/ann/coverage.hpp>
 #include <gtest/gtest.h>
 #include <stdexcept>
+
 namespace didpix::ann {
+
 TEST(Coverage, NoImplicitNegatives) {
     Schema s(1, {{1, "bird"}});
-    for (auto state : {Examination::unseen, Examination::partial, Examination::complete})
+    for (auto state : {Examination::unseen, Examination::partial, Examination::complete}) {
         for (auto file : {LabelFile::missing, LabelFile::empty, LabelFile::present}) {
             Coverage c{{0}, state, file};
             EXPECT_FALSE(assess(c, s, {}, true).eligible());
@@ -12,7 +14,9 @@ TEST(Coverage, NoImplicitNegatives) {
             EXPECT_EQ(c.state, state);
             EXPECT_THROW((void)confirm_negative(c, s, {}, false), std::invalid_argument);
         }
+    }
 }
+
 TEST(Coverage, ScopeAndConflictingEvidence) {
     Schema s(1, {{1, "bird"}, {2, "dog"}});
     Coverage c{{8, {1}, 7, 9, Interval{-1, 5}}, Examination::negative};
@@ -30,4 +34,5 @@ TEST(Coverage, ScopeAndConflictingEvidence) {
     c.scope.time = Interval{5, 5};
     EXPECT_THROW((void)assess(c, s, {}, true), std::invalid_argument);
 }
+
 } // namespace didpix::ann

@@ -16,21 +16,28 @@ using buf::disjoint;
 
 inline BoxIssue issue(XYXY b) {
     if (!std::isfinite(b.x1) || !std::isfinite(b.y1) || !std::isfinite(b.x2) ||
-        !std::isfinite(b.y2))
+        !std::isfinite(b.y2)) {
         return BoxIssue::nonfinite;
+    }
     return b.x1 < b.x2 && b.y1 < b.y2 ? BoxIssue::none : BoxIssue::invalid_extent;
 }
 
 inline BoxIssue issue(XYWH b) {
-    if (!std::isfinite(b.x) || !std::isfinite(b.y) || !std::isfinite(b.w) || !std::isfinite(b.h))
+    if (!std::isfinite(b.x) || !std::isfinite(b.y) || !std::isfinite(b.w) || !std::isfinite(b.h)) {
         return BoxIssue::nonfinite;
+    }
     return b.w > 0 && b.h > 0 ? BoxIssue::none : BoxIssue::invalid_extent;
 }
 
 // In either size-based format the anchor only needs to be finite.
-inline BoxIssue issue(CXCYWH b) { return issue(XYWH{b.cx, b.cy, b.w, b.h}); }
+inline BoxIssue issue(CXCYWH b) {
+    return issue(XYWH{b.cx, b.cy, b.w, b.h});
+}
 
-inline XYXY edges(XYWH b) { return {b.x, b.y, b.x + b.w, b.y + b.h}; }
+inline XYXY edges(XYWH b) {
+    return {b.x, b.y, b.x + b.w, b.y + b.h};
+}
+
 inline XYXY edges(CXCYWH b) {
     const double dx = b.w / 2, dy = b.h / 2;
     return {b.cx - dx, b.cy - dy, b.cx + dx, b.cy + dy};
@@ -40,8 +47,14 @@ inline CXCYWH centered(XYXY b) {
     // Adding two large, same-sign endpoints can overflow before division.
     return {std::midpoint(b.x1, b.x2), std::midpoint(b.y1, b.y2), b.x2 - b.x1, b.y2 - b.y1};
 }
-inline CXCYWH centered(XYWH b) { return {b.x + b.w / 2, b.y + b.h / 2, b.w, b.h}; }
-inline CXCYWH centered(CXCYWH b) { return b; }
+
+inline CXCYWH centered(XYWH b) {
+    return {b.x + b.w / 2, b.y + b.h / 2, b.w, b.h};
+}
+
+inline CXCYWH centered(CXCYWH b) {
+    return b;
+}
 
 inline bool encloses(XYXY outer, XYXY inner) {
     return outer.x1 <= inner.x1 && outer.y1 <= inner.y1 && outer.x2 >= inner.x2 &&
@@ -65,19 +78,23 @@ inline XYXY common_bounds(XYXY a, XYXY b) {
     return {std::max(a.x1, b.x1), std::max(a.y1, b.y1), std::min(a.x2, b.x2), std::min(a.y2, b.y2)};
 }
 
-inline bool has_area(XYXY b) { return b.x1 < b.x2 && b.y1 < b.y2; }
+inline bool has_area(XYXY b) {
+    return b.x1 < b.x2 && b.y1 < b.y2;
+}
 
 inline double area(double width, double height) {
     // Both extents are positive here. A zero product signals underflow.
     const double result = width * height;
-    if (!std::isfinite(result) || result == 0)
+    if (!std::isfinite(result) || result == 0) {
         throw std::range_error("Box area is not representable");
+    }
     return result;
 }
 
 template <class Box> void require_valid(Box b) {
-    if (issue(b) != BoxIssue::none)
+    if (issue(b) != BoxIssue::none) {
         throw std::invalid_argument("Boxes require finite coordinates and positive extents");
+    }
 }
 
 template <class In, class Out, class Transform>
@@ -88,8 +105,9 @@ void transform(std::span<const In> input, std::span<Out> output, Transform op) {
     for (std::size_t i = 0; i < input.size(); ++i) {
         require_valid(input[i]);
         const auto result = op(input[i]);
-        if (issue(result) != BoxIssue::none)
+        if (issue(result) != BoxIssue::none) {
             throw std::range_error("Box cannot be represented in the requested coordinates");
+        }
         output[i] = result;
     }
 }

@@ -7,6 +7,7 @@
 #include <stdexcept>
 
 namespace {
+
 using namespace didpix::geo;
 using Limits = std::numeric_limits<double>;
 
@@ -23,6 +24,7 @@ TEST(Distance, SkewInteriorAndBoundaryMinima) {
     EXPECT_EQ(end.u, 0);
     EXPECT_EQ(end.distance, 5);
 }
+
 TEST(Distance, ParallelTiesAndReversedOverlap) {
     const Segment2 a{{0, 0}, {4, 0}};
     const auto parallel = distance(a, {{3, 2}, {1, 2}});
@@ -34,6 +36,7 @@ TEST(Distance, ParallelTiesAndReversedOverlap) {
     EXPECT_EQ(overlap.t, 0.25);
     EXPECT_EQ(overlap.u, 1);
 }
+
 TEST(Distance, PointSegmentsAndBatchErrors) {
     const std::array a{Segment2{}, Segment2{{0, 1}, {4, 1}}},
         b{Segment2{{3, 4}, {3, 4}}, Segment2{{2, 0}, {2, 2}}};
@@ -66,4 +69,5 @@ TEST(Distance, SpatialAlignedQueriesUseAllCoordinates) {
     EXPECT_EQ(out[0].distance, 0);
     EXPECT_EQ(out[0].u, 0.5);
 }
+
 } // namespace

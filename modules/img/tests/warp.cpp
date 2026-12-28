@@ -1,6 +1,7 @@
 #include <didpix/img/warp.hpp>
 #include <gtest/gtest.h>
 #include <numbers>
+
 namespace didpix::img {
 
 struct Warp : testing::Test {
@@ -9,6 +10,7 @@ struct Warp : testing::Test {
     tensor::Tensor output{DType::u8, {5, 6}, 30};
     Writable b{output.write(), Format::gray};
 };
+
 TEST_F(Warp, AllOrientationsAndLabels) {
     const char *expected[]{"123456", "321654", "654321", "456123",
                            "142536", "415263", "635241", "362514"};
@@ -24,6 +26,7 @@ TEST_F(Warp, AllOrientationsAndLabels) {
     }
     EXPECT_THROW(orient(a, b, 9), std::invalid_argument);
 }
+
 TEST_F(Warp, LetterboxOddAndPad) {
     auto fit = letterbox(a, b, {87}, Sample::nearest);
     EXPECT_EQ(fit.bottom, 1u);
@@ -35,6 +38,7 @@ TEST_F(Warp, LetterboxOddAndPad) {
     EXPECT_EQ(b.row(4)[5], std::byte{6});
     EXPECT_THROW(pad(a, b, -1, 2), std::invalid_argument);
 }
+
 TEST_F(Warp, PixelCentersAndPerspective) {
     auto dest = b.roi(0, 0, 3, 2);
     warp(a, dest, geo::rotate(std::numbers::pi, {1.5, 1}), Sample::nearest);
@@ -45,11 +49,13 @@ TEST_F(Warp, PixelCentersAndPerspective) {
     EXPECT_THROW(warp(a, b, geo::Map2({1, 0, 0, 0, 1, 0, .5, 0, 1})), std::invalid_argument);
     EXPECT_THROW(warp(a, b, {}, Sample::area), std::invalid_argument);
 }
+
 TEST_F(Warp, AverageAndCrop) {
     resize(a.roi(0, 0, 2, 2), b.roi(0, 0, 1, 1), Sample::area);
     EXPECT_EQ(b.row(0)[0], std::byte{3});
     EXPECT_THROW(resize(a, b, static_cast<Sample>(55)), std::invalid_argument);
 }
+
 TEST_F(Warp, RejectsOversizedFixedPointSamplingBeforeWrites) {
     tensor::Tensor wide(DType::u8, {1, 32768}, 32768);
     View source(wide.read(), Format::gray);
@@ -59,4 +65,5 @@ TEST_F(Warp, RejectsOversizedFixedPointSamplingBeforeWrites) {
     EXPECT_THROW(warp(source, b, {}), std::length_error);
     EXPECT_EQ(b.row(0)[0], std::byte{19});
 }
+
 } // namespace didpix::img

@@ -1,12 +1,16 @@
 #pragma once
+
 #include <didpix/tensor/view.hpp>
 #include <didpix/tensor/layout.hpp>
 #include <cstdint>
 #include <span>
 
 namespace didpix::img {
+
 using tensor::DType;
+
 enum class Format : std::uint8_t { gray, rgb, bgr, rgba, bgra, hsv, lab, ycrcb };
+
 [[nodiscard]] int channels(Format format);
 
 /// Non-owning HW (gray) or interleaved HWC image. The caller retains the
@@ -15,7 +19,7 @@ enum class Format : std::uint8_t { gray, rgb, bgr, rgba, bgra, hsv, lab, ycrcb }
 /// Floating RGB and gray use [0,1] for color conversion. OpenCV kernels
 /// accept at most INT_MAX channel samples per invocation. Use an ROI for tiles.
 template <class Byte> class BasicView {
-  public:
+public:
     BasicView(const tensor::BasicView<Byte> &data, Format format);
     [[nodiscard]] int rows() const noexcept { return rows_; }
     [[nodiscard]] int cols() const noexcept { return cols_; }
@@ -23,14 +27,17 @@ template <class Byte> class BasicView {
     [[nodiscard]] DType dtype() const noexcept { return type_; }
     [[nodiscard]] std::size_t step() const noexcept { return step_; }
     [[nodiscard]] std::span<Byte> bytes() const noexcept { return data_; }
+
     /// Excludes row padding.
     [[nodiscard]] std::span<Byte> row(int y) const;
+
     /// A zero-copy crop. Coordinates and extents are in pixels.
     [[nodiscard]] BasicView roi(int x, int y, int width, int height) const;
     [[nodiscard]] BasicView<const std::byte> read() const noexcept;
 
-  private:
+private:
     template <class> friend class BasicView;
+
     BasicView(std::span<Byte> data, int rows, int cols, std::size_t step, Format fmt, DType type)
         : data_(data), rows_(rows), cols_(cols), step_(step), format_(fmt), type_(type) {}
     std::span<Byte> data_;
@@ -39,11 +46,14 @@ template <class Byte> class BasicView {
     Format format_;
     DType type_;
 };
+
 using View = BasicView<const std::byte>;
 using Writable = BasicView<std::byte>;
 
 /// Validate disjoint envelopes and the dimensions permitted to change.
 /// All image operations are out of place unless explicitly documented.
 enum class Change : std::uint8_t { none, extent, format, type };
+
 void check(View source, Writable dest, Change change = Change::none);
+
 } // namespace didpix::img

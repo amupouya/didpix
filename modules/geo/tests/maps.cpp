@@ -1,8 +1,11 @@
 #include <didpix/geo/maps.hpp>
 #include <gtest/gtest.h>
 #include <numbers>
+
 namespace {
+
 using namespace didpix::geo;
+
 TEST(Matrix, CompositionInApplicationOrderAndInverse) {
     const auto m = then(crop({10, 5}), scale(2, 3));
     auto q = map_point(m, {11, 7});
@@ -13,6 +16,7 @@ TEST(Matrix, CompositionInApplicationOrderAndInverse) {
     EXPECT_NEAR(p.point.y, 7, 1e-13);
     EXPECT_EQ(map_point(rotate(std::numbers::pi / 2, {1, 2}), {4, 2}).point, (Point2{1, 5}));
 }
+
 TEST(Matrix, HomogeneousSignAndBatch) {
     const auto offset = then(translate({-5, -8}), scale(3, 5));
     EXPECT_EQ(map_point(offset, {5, 8}).point, (Point2{0, 0}));
@@ -27,6 +31,7 @@ TEST(Matrix, HomogeneousSignAndBatch) {
     EXPECT_EQ(map_point(inverse(m), {.5, 3}).point, (Point2{1, 6}));
     EXPECT_THROW(map_points(m, in, std::span{out}.first(2)), std::invalid_argument);
 }
+
 TEST(Matrix, InvalidAndScaledInputs) {
     EXPECT_THROW((void)scale(0, 1), std::invalid_argument);
     EXPECT_THROW((void)translate({NAN, 0}), std::invalid_argument);
@@ -36,6 +41,7 @@ TEST(Matrix, InvalidAndScaledInputs) {
         EXPECT_EQ(map_point(inverse(m), {2, 3}).point, (Point2{2, 3}));
     }
 }
+
 TEST(Pixels, HalfPixelAndEdgeConventions) {
     EXPECT_EQ(map_point(resize({2, 3}, {4, 9}, Pixels::centers), {0, 0}).point, (Point2{.5, 1}));
     EXPECT_EQ(map_point(resize({2, 3}, {4, 9}), {2, 3}).point, (Point2{4, 9}));
@@ -43,6 +49,7 @@ TEST(Pixels, HalfPixelAndEdgeConventions) {
     EXPECT_EQ(map_point(flip({8, 9}, true, false), {0, 4}).point, (Point2{8, 4}));
     EXPECT_THROW((void)resize({0, 1}, {1, 1}), std::invalid_argument);
 }
+
 TEST(Pixels, ExactIntegerFitAndAsymmetricPadding) {
     auto a = letterbox({4, 2}, {7, 7});
     EXPECT_EQ(a.resized.height, 4u);
@@ -57,4 +64,5 @@ TEST(Pixels, ExactIntegerFitAndAsymmetricPadding) {
     auto c = letterbox({UINT32_MAX, UINT32_MAX}, {UINT32_MAX, UINT32_MAX});
     EXPECT_EQ(c.resized.width, UINT32_MAX);
 }
+
 } // namespace

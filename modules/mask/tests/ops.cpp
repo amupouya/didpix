@@ -1,8 +1,11 @@
 #include <didpix/mask/ops.hpp>
 #include <gtest/gtest.h>
 #include <random>
+
 namespace {
+
 using namespace didpix::mask;
+
 TEST(Ops, SparseEndpointsAndOutputCap) {
     const Shape s{UINT32_MAX, 1000000};
     const Runs a(s, {{0, 1, 1, 8}, {0, 1, 10, 12}}), b(s, {{0, 1, 3, 10}, {0, 2, 20, 21}});
@@ -13,14 +16,17 @@ TEST(Ops, SparseEndpointsAndOutputCap) {
     EXPECT_THROW((void)invert(a, 3), std::length_error);
     EXPECT_TRUE(combine(a, a, Op::exclusive, 0) == Runs(s));
 }
+
 TEST(Ops, DenseAndSparseAgainstBooleanOracle) {
     std::mt19937 gen(33);
     const Shape s{23, 9, 5};
     std::vector<std::uint8_t> a(cells(s)), b(cells(s)), c(cells(s)), d(cells(s));
-    for (auto &x : a)
+    for (auto &x : a) {
         x = gen() % 2;
-    for (auto &x : b)
+    }
+    for (auto &x : b) {
         x = gen() % 3 == 0;
+    }
     auto u = dense(a, s), v = dense(b, s);
     auto left = encode(u, a.size()), right = encode(v, b.size());
     for (auto op : {Op::unite, Op::intersect, Op::subtract, Op::exclusive}) {
@@ -43,6 +49,7 @@ TEST(Ops, DenseAndSparseAgainstBooleanOracle) {
     }
     EXPECT_EQ(tally(u, v), tally(left, right));
 }
+
 TEST(Ops, StridedAndInvalidOperands) {
     std::uint8_t a[]{1, 0, 1, 0}, b[]{1, 0, 1, 1}, out[]{8, 8, 8, 8, 8, 8};
     auto x = dense(a, {4, 1});
@@ -61,4 +68,5 @@ TEST(Ops, StridedAndInvalidOperands) {
     EXPECT_THROW((void)combine(Runs({2, 3}), Runs({2, 3}), static_cast<Op>(8), 2),
                  std::invalid_argument);
 }
+
 } // namespace

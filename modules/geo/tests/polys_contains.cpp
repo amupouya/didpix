@@ -6,6 +6,7 @@
 #include <stdexcept>
 
 namespace {
+
 using namespace didpix::geo;
 
 const Polys frame{{{{0, 0}, {10, 0}, {10, 8}, {0, 8}}, {{{2, 2}, {6, 2}, {6, 4}, {2, 4}}}}};
@@ -35,8 +36,9 @@ TEST(Contains, BatchKeepsGuardsAndRejectsBadQueries) {
 
 TEST(Contains, PolygonCoverageChecksEdgesAndHoles) {
     const Polys across{{{{1, 1}, {8, 1}, {8, 5}, {1, 5}}, {}}};
-    for (auto p : across[0].shell)
+    for (auto p : across[0].shell) {
         EXPECT_TRUE(contains(frame, p));
+    }
     EXPECT_FALSE(covers(frame, across));
     EXPECT_TRUE(covers(frame, frame));
     EXPECT_FALSE(covers(frame, Polys{}));
@@ -49,4 +51,5 @@ TEST(Contains, IslandInsideAHoleIsFilled) {
     EXPECT_EQ(locate(region, {4, 3}), Location::inside);
     EXPECT_EQ(locate(region, {2.5, 3}), Location::outside);
 }
+
 } // namespace

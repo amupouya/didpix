@@ -1,7 +1,10 @@
 #include <didpix/mask/edit.hpp>
 #include <gtest/gtest.h>
+
 namespace {
+
 using namespace didpix::mask;
+
 TEST(Patch, SeamUndoPreservesOriginalInkAndOtherEdits) {
     const Shape s{1000000, 1000000, 20};
     const TileBudget cap{4, 20};
@@ -11,8 +14,9 @@ TEST(Patch, SeamUndoPreservesOriginalInkAndOtherEdits) {
     auto patch = preview(t, ink, Ink::paint, cap);
     // The disk touches four tiles. Its only cell in the first tile was already set.
     EXPECT_EQ(patch.changes.size(), 3u);
-    for (const auto &change : patch.changes)
+    for (const auto &change : patch.changes) {
         EXPECT_NE(change.index, (Cell{0, 0, 2}));
+    }
     EXPECT_EQ(t.size(), 1u);
     EXPECT_THROW(apply(t, patch, {4, 3}), std::length_error);
     EXPECT_EQ(t.size(), 1u);
@@ -29,6 +33,7 @@ TEST(Patch, SeamUndoPreservesOriginalInkAndOtherEdits) {
     EXPECT_FALSE(t.occupied({32, 32, 2}));
     EXPECT_EQ(t.size(), 2u);
 }
+
 TEST(Patch, LateConflictAndCancellationNeverPublishPartialState) {
     const Shape s{8, 1};
     const TileBudget budget{2, 5};
@@ -47,4 +52,5 @@ TEST(Patch, LateConflictAndCancellationNeverPublishPartialState) {
     apply(grid, erase, budget, true);
     EXPECT_TRUE(grid.occupied({4, 0}));
 }
+
 } // namespace

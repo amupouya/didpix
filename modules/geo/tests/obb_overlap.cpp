@@ -7,6 +7,7 @@
 #include <stdexcept>
 
 namespace {
+
 using namespace didpix::geo;
 using std::numbers::pi;
 
@@ -71,8 +72,9 @@ TEST(Overlap, SparseSelectionAndCartesianBlocks) {
     std::array<BoxOverlap, 6> block{};
     overlap_block(std::span(a).first(2), b, block);
     const std::array expected{0.2, 0., 1., 1., 0., 0.2};
-    for (std::size_t i = 0; i < block.size(); ++i)
+    for (std::size_t i = 0; i < block.size(); ++i) {
         EXPECT_EQ(block[i].iou, expected[i]);
+    }
     EXPECT_THROW(overlap_block(a, b, out), std::invalid_argument);
     EXPECT_NO_THROW(overlap_block(a, {}, {}));
 }
@@ -108,17 +110,23 @@ TEST(Overlap, TranslationCannotEraseDifferentWidths) {
     const double m = std::numeric_limits<double>::max();
     EXPECT_EQ(overlap(OBB{-m, 0, 2, 2, 0}, OBB{m, 0, 2, 2, 0}).iou, 0);
 }
+
 // Independent polygon overlay checks all angles and the second column tile.
+
 TEST(Overlap, TiledScoresMatchGeneralPolygonOverlay) {
     const std::array refs{horizontal, vertical, OBB{1, 1, 7, 3, .6}};
     std::array<OBB, 97> boxes;
-    for (int i = 0; i < 97; ++i)
+    for (int i = 0; i < 97; ++i) {
         boxes[i] = {i % 11 - 5., i % 7 - 3., 1. + i % 5, 1.5 + i % 3, .13 * i};
+    }
     std::array<BoxOverlap, 291> result;
     overlap_block(refs, boxes, result);
-    for (std::size_t i = 0; i < refs.size(); ++i)
-        for (std::size_t j = 0; j < boxes.size(); ++j)
+    for (std::size_t i = 0; i < refs.size(); ++i) {
+        for (std::size_t j = 0; j < boxes.size(); ++j) {
             EXPECT_NEAR(result[i * boxes.size() + j].intersection_area,
                         area(intersection(refs[i], boxes[j])), 1e-12);
+        }
+    }
 }
+
 } // namespace

@@ -2,7 +2,9 @@
 #include <map>
 #include <gtest/gtest.h>
 #include <array>
+
 namespace didpix::data {
+
 TEST(Snapshot, OrdersAndPinsBoundedPages) {
     Sample rows[]{
         {.ref = {{5, 9}, 0}, .locator = "end"}, {{{5, 0}, 0}}, {{{5, 7}, 1}}, {{{5, 3}, 4}}};
@@ -21,6 +23,7 @@ TEST(Snapshot, OrdersAndPinsBoundedPages) {
     EXPECT_EQ(old.rows.back().locator, "end");
     EXPECT_THROW((void)s.at(4), std::out_of_range);
 }
+
 TEST(Snapshot, NoFalseAbsenceOrDuplicateAcrossBlocks) {
     Sample rows[]{{{{5, 1}, 2}}, {{{5, 1}, 3}}};
     EXPECT_THROW(Snapshot({{5, 0}}, rows, 1), std::invalid_argument);
@@ -30,10 +33,12 @@ TEST(Snapshot, NoFalseAbsenceOrDuplicateAcrossBlocks) {
     EXPECT_THROW((void)partial.find({1, 1}), std::invalid_argument);
     EXPECT_THROW(Snapshot((Manifest{{5, 2}, {{5, 2}}}), {}), std::invalid_argument);
 }
+
 TEST(Snapshot, SparsePatchSharesUntouchedOwnersAndRejectsStaleCursor) {
     std::vector<Sample> rows(4096);
-    for (Id i = 0; i < rows.size(); ++i)
+    for (Id i = 0; i < rows.size(); ++i) {
         rows[i].ref = {{2, 2 * i}, 0};
+    }
     Snapshot s({{2, 3}}, rows, 128);
     Patch edits[]{{{2, 0}, {}}, {{2, 1}, Sample{{{2, 1}, 1}}}, {{2, 2}, Sample{{{2, 2}, 1}}}};
     CopyStats stats;
@@ -48,6 +53,7 @@ TEST(Snapshot, SparsePatchSharesUntouchedOwnersAndRejectsStaleCursor) {
     EXPECT_THROW((void)s.derive({{2, 4}, {{2, 3}}}, edits, stats, {.bytes = 1}), std::length_error);
     EXPECT_EQ(s.size(), 4096u);
 }
+
 TEST(Snapshot, SortedBatchesAreAdoptedWithoutPayloadCopies) {
     Sample rows[]{{{{4, 0}, 2}}, {{{4, 5}, 1}}};
     Samples batches[]{Samples({rows, 1}), Samples({rows + 1, 1})};
@@ -56,8 +62,11 @@ TEST(Snapshot, SortedBatchesAreAdoptedWithoutPayloadCopies) {
     std::swap(batches[0], batches[1]);
     EXPECT_THROW((void)Snapshot::from_blocks({{4, 2}}, batches), std::invalid_argument);
 }
+
 } // namespace didpix::data
+
 namespace didpix::data {
+
 TEST(Snapshot, MultiBlockMergeAgainstOrderedMap) {
     std::map<Id, Id> expected;
     std::vector<Sample> input;
@@ -89,4 +98,5 @@ TEST(Snapshot, MultiBlockMergeAgainstOrderedMap) {
     EXPECT_THROW((void)base.derive({{5, 4}, {{5, 3}}}, edits, stats, {.stop = stop.get_token()}),
                  Cancelled);
 }
+
 } // namespace didpix::data

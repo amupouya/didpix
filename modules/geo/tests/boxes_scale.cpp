@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 namespace {
+
 using namespace didpix::geo;
 
 template <class Box> void check_scale(Box pixels, Box normalized) {
@@ -52,4 +53,5 @@ TEST(Scale, RejectsOverlapBeforeWritingAndAcceptsAdjacentBuffers) {
     denormalize(first, {2, 3}, std::span(data).last(2));
     EXPECT_EQ(data.back(), (XYXY{2, 6, 6, 12}));
 }
+
 } // namespace

@@ -7,6 +7,7 @@
 #include <stdexcept>
 
 namespace {
+
 using namespace didpix::geo;
 using Limits = std::numeric_limits<double>;
 
@@ -41,6 +42,7 @@ TEST(Simplify, BacktrackingAndCoincidentEndpoints) {
     const std::array straight{Point2{}, Point2{1, 3}, Point2{7, 21}};
     EXPECT_EQ(simplify(straight, 0, b.indices, b.scratch()), 2u);
 }
+
 TEST(Simplify, GapsAndSpatialDeviationsKeepSourceIndices) {
     Buffers<7> b;
     const std::array path{
@@ -53,6 +55,7 @@ TEST(Simplify, GapsAndSpatialDeviationsKeepSourceIndices) {
     EXPECT_EQ(b.indices[4], 6u);
     EXPECT_EQ(b.keep, (std::array<std::uint8_t, 7>{1, 1, 1, 0, 1, 0, 1}));
 }
+
 TEST(Simplify, EveryRemovedVertexRespectsItsOwnChord) {
     std::array path{Point2{0, 0},   Point2{1, 0.1}, Point2{2, 0}, Point2{3, 2},
                     Point2{4, 2.1}, Point2{5, 2},   Point2{6, 0}};
@@ -79,14 +82,17 @@ TEST(Simplify, EveryRemovedVertexRespectsItsOwnChord) {
         }
     }
 }
+
 TEST(Simplify, RejectsInvalidWorkspaceAndTolerance) {
     Buffers<2> b;
     const std::array path{Point2{}, Point2{1, 2}};
     EXPECT_EQ(simplify(std::span<const Point2>{}, 0, {}, {}), 0u);
-    for (double bad : {-1., Limits::infinity(), Limits::quiet_NaN()})
+    for (double bad : {-1., Limits::infinity(), Limits::quiet_NaN()}) {
         EXPECT_THROW((void)simplify(path, bad, b.indices, b.scratch()), std::invalid_argument);
+    }
     EXPECT_THROW((void)simplify(path, 0, b.indices, {b.keep, {}}), std::invalid_argument);
     EXPECT_THROW((void)simplify(path, 0, b.indices, b.scratch(), b.keep), std::invalid_argument);
     EXPECT_THROW((void)simplify(path, 0, {}, b.scratch()), std::invalid_argument);
 }
+
 } // namespace

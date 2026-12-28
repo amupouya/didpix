@@ -7,6 +7,7 @@
 #include <vector>
 
 namespace {
+
 using namespace didpix::geo;
 // The first two rows come from the 100 x 80 detection example. Each layout
 // is specified independently so inverse conversions cannot mask a shared bug.
@@ -92,4 +93,5 @@ TEST(Convert, DirectCenterConversionPreservesSmallExtents) {
     convert(std::array{XYWH{1e25, -1e25, 1, 2}}, out);
     EXPECT_EQ(out[0], (CXCYWH{1e25, -1e25, 1, 2}));
 }
+
 } // namespace

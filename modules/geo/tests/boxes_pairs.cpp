@@ -6,6 +6,7 @@
 #include <vector>
 
 namespace {
+
 using namespace didpix::geo;
 constexpr std::array<XYXY, 2> rows{{{0, 0, 2, 2}, {2, 0, 4, 2}}};
 constexpr std::array<XYXY, 3> cols{{{0, 0, 2, 2}, {1, 1, 3, 3}, {2, 0, 3, 1}}};
@@ -32,8 +33,9 @@ TEST(Pairs, ReorderedAndRepeatedIndices) {
 TEST(Pairs, ExplicitRectangularBlocksAndSlices) {
     std::array<BoxOverlap, 6> out{};
     overlap_block(rows, cols, out);
-    for (std::size_t i = 0; i < out.size(); ++i)
+    for (std::size_t i = 0; i < out.size(); ++i) {
         check_score(out[i], expected[i]);
+    }
     std::array<BoxOverlap, 2> tile{};
     for (std::size_t j = 0; j < cols.size(); ++j) {
         overlap_block(rows, std::span(cols).subspan(j, 1), tile);
@@ -55,8 +57,9 @@ TEST(Pairs, EmptyAndIncorrectOutputSizes) {
 TEST(Pairs, RejectsInvalidIndicesBeforeAccess) {
     std::array<BoxOverlap, 1> out{};
     for (auto pair :
-         {BoxPair{2, 0}, BoxPair{0, 3}, BoxPair{0, std::numeric_limits<std::size_t>::max()}})
+         {BoxPair{2, 0}, BoxPair{0, 3}, BoxPair{0, std::numeric_limits<std::size_t>::max()}}) {
         EXPECT_THROW(overlap_pairs(rows, cols, std::array{pair}, out), std::out_of_range);
+    }
 }
 
 TEST(Pairs, SparseSelectionOnlyVisitsReferencedBoxes) {
@@ -70,4 +73,5 @@ TEST(Pairs, SparseSelectionOnlyVisitsReferencedBoxes) {
     EXPECT_THROW(overlap_pairs(boxes, boxes, (std::array{BoxPair{0, 1}}), out),
                  std::invalid_argument);
 }
+
 } // namespace

@@ -3,14 +3,17 @@
 #include <algorithm>
 
 namespace didpix::geo {
+
 namespace {
+
 template <class Point>
 void reorder(std::span<const Point> input, std::span<const std::size_t> order,
              std::span<Point> output, std::span<std::uint8_t> output_mask, Presence mask) {
     point_detail::check_rows(input, output, mask);
     buf::check_batch(order, output_mask);
-    if (order.size() != input.size())
+    if (order.size() != input.size()) {
         throw std::invalid_argument("Permutation length must match the point count");
+    }
     buf::disjoint(order, output);
     buf::disjoint(input, output_mask);
     buf::disjoint(mask, output_mask);
@@ -20,10 +23,12 @@ void reorder(std::span<const Point> input, std::span<const std::size_t> order,
     // Reuse the caller's mask to avoid allocating a separate visited array.
     std::fill(output_mask.begin(), output_mask.end(), 0);
     for (const auto index : order) {
-        if (index >= input.size())
+        if (index >= input.size()) {
             throw std::out_of_range("Point index outside input");
-        if (output_mask[index])
+        }
+        if (output_mask[index]) {
             throw std::invalid_argument("Repeated point index in permutation");
+        }
         output_mask[index] = 1;
     }
 
@@ -33,6 +38,7 @@ void reorder(std::span<const Point> input, std::span<const std::size_t> order,
         output[i] = input[index];
     }
 }
+
 } // namespace
 
 void permute(std::span<const Point2> input, std::span<const std::size_t> order,
@@ -44,4 +50,5 @@ void permute(std::span<const Point3> input, std::span<const std::size_t> order,
              std::span<Point3> output, std::span<std::uint8_t> output_mask, Presence mask) {
     reorder(input, order, output, output_mask, mask);
 }
+
 } // namespace didpix::geo
