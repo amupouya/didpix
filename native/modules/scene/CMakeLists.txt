@@ -62,3 +62,12 @@ didpix_library(scene.depth
     SOURCES src/depth.cpp
     TESTS tests/depth.cpp
 )
+
+didpix_declare(scene.mesh scene.attr geo.mesh buf tensor.view)
+didpix_library(scene.mesh
+    PUBLIC scene.attr geo.mesh
+    PRIVATE buf tensor.view
+    HEADERS include/didpix/scene/mesh.hpp
+    SOURCES src/mesh.cpp
+    TESTS tests/mesh.cpp
+)
