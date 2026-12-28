@@ -8,3 +8,11 @@ didpix_library(ann.attr
     SOURCES src/attr.cpp
     TESTS tests/attr.cpp
 )
+
+didpix_declare(ann.schema ann.attr)
+didpix_library(ann.schema
+    PUBLIC ann.attr
+    HEADERS include/didpix/ann/schema.hpp
+    SOURCES src/schema.cpp src/schema_preview.cpp
+    TESTS tests/schema.cpp tests/schema_preview.cpp
+)
