@@ -9,3 +9,11 @@ didpix_library(scene.clock
     SOURCES src/clock.cpp
     TESTS tests/clock.cpp
 )
+
+didpix_declare(scene.sensor scene.clock geo.frames)
+didpix_library(scene.sensor
+    PUBLIC scene.clock geo.frames
+    HEADERS include/didpix/scene/sensor.hpp
+    SOURCES src/sensor.cpp
+    TESTS tests/sensor.cpp
+)
