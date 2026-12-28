@@ -75,3 +75,14 @@ didpix_library(mask.edit
         tests/edit/brush.cpp
         tests/edit/patch.cpp
 )
+
+didpix_declare(mask.measure mask.dense mask.runs mask.tiles)
+didpix_library(mask.measure
+    PUBLIC mask.dense mask.runs mask.tiles
+    HEADERS
+        include/didpix/mask/measure.hpp
+    SOURCES
+        src/measure.cpp
+    TESTS
+        tests/measure.cpp
+)
