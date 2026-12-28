@@ -66,3 +66,11 @@ didpix_library(ann.policy
     SOURCES src/policy.cpp
     TESTS tests/policy.cpp
 )
+
+didpix_declare(ann.proposal ann.object)
+didpix_library(ann.proposal
+    PUBLIC ann.object
+    HEADERS include/didpix/ann/proposal.hpp
+    SOURCES src/proposal.cpp
+    TESTS tests/proposal.cpp
+)
