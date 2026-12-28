@@ -18,3 +18,12 @@ didpix_library(tensor.view
     SOURCES src/view.cpp
     TESTS tests/view.cpp
 )
+
+didpix_declare(tensor.slice tensor.layout buf)
+didpix_library(tensor.slice
+    PUBLIC tensor.layout
+    PRIVATE buf
+    HEADERS include/didpix/tensor/slice.hpp
+    SOURCES src/slice.cpp
+    TESTS tests/slice.cpp
+)
