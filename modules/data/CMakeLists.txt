@@ -9,3 +9,11 @@ didpix_library(data.sample
     SOURCES src/sample.cpp
     TESTS tests/sample.cpp
 )
+
+didpix_declare(data.snapshot data.sample)
+didpix_library(data.snapshot
+    PUBLIC data.sample
+    HEADERS include/didpix/data/snapshot.hpp
+    SOURCES src/snapshot.cpp
+    TESTS tests/snapshot.cpp
+)
