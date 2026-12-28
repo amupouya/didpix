@@ -46,3 +46,13 @@ didpix_library(img.warp
     SOURCES src/warp.cpp
     TESTS tests/warp.cpp
 )
+
+didpix_declare(img.filter img.view buf)
+didpix_library(img.filter
+    PUBLIC img.view
+    PRIVATE buf
+    BACKEND opencv.cmake
+    HEADERS include/didpix/img/filter.hpp
+    SOURCES src/filter.cpp
+    TESTS tests/filter.cpp
+)
