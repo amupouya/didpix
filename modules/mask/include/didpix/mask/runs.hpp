@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Canonical scanline intervals and conversions to and from dense binary grids.
+
 #include <didpix/mask/dense.hpp>
 #include <vector>
 
@@ -10,10 +13,15 @@ namespace didpix::mask {
 /// follow Z then Y. This integer representation is independent of wire formats.
 class Runs {
 public:
+    /// Accept only ordered maximal intervals inside the supplied shape.
     explicit Runs(Shape shape, std::vector<Run> runs = {});
     [[nodiscard]] Shape shape() const noexcept { return shape_; }
+
+    /// Borrow the canonical run sequence for the lifetime of this owner.
     [[nodiscard]] std::span<const Run> spans() const & noexcept { return runs_; }
     std::span<const Run> spans() const && = delete;
+
+    /// Test a cell without unpacking its row.
     [[nodiscard]] bool occupied(Cell p) const;
 
     /// First interval containing or following the cell in scan order.
@@ -31,7 +39,11 @@ private:
 class Builder {
 public:
     Builder(Shape shape, std::size_t max_runs) : out_(shape), limit_(max_runs) {}
+
+    /// Coalesce touching intervals on the same scanline.
     void append(Run r);
+
+    /// Transfer the completed interval sequence to its new owner.
     [[nodiscard]] Runs finish() && { return std::move(out_); }
 
 private:
@@ -39,11 +51,14 @@ private:
     std::size_t limit_;
 };
 
+/// Compress a binary grid subject to a limit on the final interval count.
 [[nodiscard]] Runs encode(const Dense &input, std::size_t max_runs,
                           const std::stop_token &stop = {});
 
 /// Write all logical bytes, leaving padding untouched.
 void decode(const Runs &input, const Writable &output, const std::stop_token &stop = {});
+
+/// Decode a global window into a window-sized destination.
 void read(const Runs &input, Window window, const Writable &output,
           const std::stop_token &stop = {});
 

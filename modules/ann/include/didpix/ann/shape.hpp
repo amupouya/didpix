@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Spatial attachments, original element identities and bounded planar hit testing.
+
 #include <didpix/ann/object.hpp>
 #include <didpix/ann/schema.hpp>
 #include <didpix/geo/boxes.hpp>
@@ -15,8 +18,10 @@
 
 namespace didpix::ann {
 
+/// A shape has an identity independent of its owning object and geometry version.
 using ShapeId = std::uint64_t;
 
+/// Select the coordinate convention in which the geometry is interpreted.
 enum class SpaceKind : std::uint8_t { edges, centers, physical };
 
 /// Resource version and calibration version evolve independently.
@@ -29,6 +34,7 @@ struct Space {
     bool operator==(const Space &) const = default;
 };
 
+/// Associate a landmark ID with a position in the declared space.
 template <class P> struct Joint {
     LandmarkId id;
     P point;
@@ -36,16 +42,21 @@ template <class P> struct Joint {
 
 using Joints2 = std::vector<Joint<geo::Point2>>;
 using Joints3 = std::vector<Joint<geo::Point3>>;
+
+/// Preserve vertex order for an open planar path.
 using Line = std::vector<geo::Point2>;
 
+/// Instance regions may overlap. Panoptic regions require disjoint occupancy.
 enum class MaskKind : std::uint8_t { semantic, instance, panoptic, depth, volume };
 
+/// A mask and the segmentation semantics used to interpret it.
 struct Region {
     mask::Runs cells;
     MaskKind kind = MaskKind::instance;
     std::optional<std::uint64_t> segment = {};
 };
 
+/// Kind of original spatial element referenced by the selection.
 enum class Element : std::uint8_t { point, vertex, face };
 
 /// Preserve the original element IDs, never preview row numbers.
@@ -54,9 +65,11 @@ struct Selection {
     std::vector<std::uint64_t> ids;
 };
 
+/// Preserve the native shape representation through editing and review.
 using Geometry = std::variant<geo::XYXY, geo::OBB, geo::Polys, Line, Joints2, Joints3, geo::Cuboid,
                               geo::Pose, Region, Selection>;
 
+/// Bind a versioned shape to an exact object and source space.
 struct Attachment {
     ShapeId id;
     ObjectKey object;
@@ -69,8 +82,13 @@ struct Attachment {
 /// sorted, unique list of original IDs. Prepare once for repeated lookups.
 class Elements {
 public:
+    /// Describe contiguous source element IDs in the half-open interval [0, count).
     Elements(scene::Source source, Element kind, std::uint64_t count);
+
+    /// Own a sparse set of original element IDs for repeated membership checks.
     Elements(scene::Source source, Element kind, std::vector<std::uint64_t> ids);
+
+    /// Check both the source reference and element kind.
     [[nodiscard]] bool contains(scene::Ref ref, Element kind) const;
 
 private:
@@ -89,6 +107,7 @@ struct ShapeSource {
     const Elements *elements = nullptr;
 };
 
+/// Report out-of-frame geometry separately from structurally invalid input.
 [[nodiscard]] bool validate(const Attachment &item, const ShapeSource &source);
 
 /// One source and layer per call. Enforce unique attachment and panoptic
@@ -109,8 +128,11 @@ void validate_layer(std::span<const Attachment> items, std::size_t max_runs,
 /// Return input indices in source order. Tolerance applies to paths and points.
 class ShapeIndex {
 public:
+    /// The input array and its geometries must outlive the index.
     explicit ShapeIndex(std::span<const Attachment> items);
     ShapeIndex(std::vector<Attachment> &&) = delete;
+
+    /// Return matching input positions subject to separate candidate and result limits.
     [[nodiscard]] std::vector<std::size_t> hit(geo::Point2 point, double tolerance,
                                                std::size_t max_candidates, std::size_t max_hits,
                                                const std::stop_token &stop = {}) const;

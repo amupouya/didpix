@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Access checks and aliasing rules for borrowed host storage.
+
 #include <cstddef>
 #include <functional>
 #include <span>

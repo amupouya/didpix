@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Immutable candidate evidence and auditable human decisions.
+
 #include <didpix/ann/object.hpp>
 #include <memory>
 
@@ -14,6 +17,7 @@ struct Context {
     auto operator<=>(const Context &) const = default;
 };
 
+/// Preserve the original confidence, model context and canonical candidate identity.
 struct Candidate {
     std::uint64_t id, payload;
     Context context;
@@ -24,8 +28,10 @@ struct Candidate {
     std::string identity;
 };
 
+/// A deferred suggestion remains available for a later decision.
 enum class Disposition : std::uint8_t { suggested, deferred, rejected, accepted, edited };
 
+/// Associate an author's decision with the resulting object revision when applicable.
 struct Resolution {
     Disposition state;
     std::uint64_t author;
@@ -38,12 +44,17 @@ struct Resolution {
 /// trail when the proposal is resumed against current evidence.
 class Proposal {
 public:
+    /// Validate and retain the original suggestion independently of future decisions.
     explicit Proposal(Candidate candidate);
     [[nodiscard]] const Candidate &candidate() const & noexcept { return *candidate_; }
     const Candidate &candidate() const && = delete;
     [[nodiscard]] Disposition state() const noexcept;
+
+    /// Borrow the decision history in publication order.
     [[nodiscard]] std::span<const Resolution> history() const & noexcept { return history_; }
     std::span<const Resolution> history() const && = delete;
+
+    /// Return a new history only if the current context still matches the candidate.
     [[nodiscard]] Proposal decide(const Context &current, Resolution resolution,
                                   const Object *result = nullptr) const;
 
@@ -56,7 +67,10 @@ private:
 /// Reuse one sorted index per audit selection without copying payloads.
 class Rejections {
 public:
+    /// Index rejected evidence once for repeated candidate checks.
     explicit Rejections(std::span<const Proposal> proposals);
+
+    /// Suppress exact repeated evidence in the same context.
     [[nodiscard]] bool suppress(const Candidate &candidate) const;
 
 private:

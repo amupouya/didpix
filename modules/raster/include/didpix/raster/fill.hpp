@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Pixel-center sampling of bounded regions on individual grid slices.
+
 #include <didpix/geo/polys.hpp>
 #include <didpix/mask/runs.hpp>
 
@@ -14,6 +17,7 @@ namespace didpix::raster {
 /// Holes and disjoint shells must satisfy the geo::PolyView contract.
 class Fill {
 public:
+    /// Validate the region and prepare reusable edge ranges for subsequent queries.
     Fill(geo::PolyView region, mask::Shape grid, std::size_t max_vertices,
          const std::stop_token &stop = {});
 

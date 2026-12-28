@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Checked size arithmetic for element counts and byte ranges.
+
 #include <cstddef>
 #include <limits>
 #include <span>

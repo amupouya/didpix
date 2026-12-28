@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Conversion from rational sensor ticks to scene time in nanoseconds.
+
 #include <cstdint>
 #include <span>
 
@@ -16,10 +19,13 @@ using Time = std::int64_t;
 /// reading to the nearest nanosecond (ties away from zero), then add offset.
 class Clock {
 public:
+    /// Specify seconds per tick as a rational number and the clock offset in nanoseconds.
     Clock(std::uint32_t numerator = 1, std::uint32_t denominator = 1000000000, Time offset_ns = 0);
     [[nodiscard]] std::uint32_t numerator() const noexcept { return num_; }
     [[nodiscard]] std::uint32_t denominator() const noexcept { return den_; }
     [[nodiscard]] Time offset() const noexcept { return offset_; }
+
+    /// Map one raw sensor tick into the shared scene time base.
     [[nodiscard]] Time stamp(std::int64_t tick) const;
 
     /// Equal, disjoint spans. Discard output on overflow.

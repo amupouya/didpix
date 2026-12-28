@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Checked dataset previews, in-memory publication and compensating revisions.
+
 #include <didpix/data/sample.hpp>
 #include <didpix/data/snapshot.hpp>
 #include <didpix/data/group.hpp>
@@ -24,6 +27,7 @@ struct Tables {
     Id gap = 0;
 };
 
+/// Failure categories for stale or inconsistent change requests.
 enum class Rejection {
     stale,
     duplicate,
@@ -38,6 +42,7 @@ enum class Rejection {
     recovery
 };
 
+/// A rejected operation carries the affected key when the fault is local to one sample.
 class Rejected : public std::runtime_error {
 public:
     explicit Rejected(Rejection reason, std::optional<Key> key = {});
@@ -50,11 +55,14 @@ class Preview;
 /// The complete validated in-memory state. Persistence and acknowledgement are external.
 class Dataset {
 public:
+    /// Validate document heads, retired keys and any supplied side tables as a single state.
     explicit Dataset(Snapshot, Tables = {}, std::vector<Key> retired = {}, Limits = {});
     const Snapshot &snapshot() const &;
     const Snapshot &snapshot() const && = delete;
     const Tables &tables() const &;
     const Tables &tables() const && = delete;
+
+    /// Retired keys are unavailable for assignment to a new identity.
     std::span<const Key> retired() const &;
     std::span<const Key> retired() const && = delete;
 
@@ -74,6 +82,7 @@ struct Write {
     std::span<const Version> documents;
 };
 
+/// Borrowed request against an exact base. Supply complete replacement tables when needed.
 struct Proposal {
     Id operation;
     Version expected;
@@ -86,17 +95,28 @@ struct Proposal {
 /// Preparation owns all resulting values and never retains the caller's proposal spans.
 class Preview {
 public:
+    /// Pin validated changes without modifying the base or acknowledging a durable save.
     Preview(const Dataset &base, const Proposal &request, Limits = {});
     Id operation() const { return operation_; }
     Version expected() const { return expected_; }
+
+    /// Inspect the proposed result before applying it to the current dataset.
     const Dataset &candidate() const & { return candidate_; }
     const Dataset &candidate() const && = delete;
+
+    /// Inspect only touched records, in stable key order.
     std::span<const Difference> changes() const & { return changes_; }
     std::span<const Difference> changes() const && = delete;
+
+    /// Separate block sharing and payload copies from directory allocation.
     Aspects manifest_changes() const { return fields_; }
     CopyStats copies() const { return copies_; }
     bool reversible() const { return before_.has_value(); }
+
+    /// Reject a stale base even when a different dataset instance reports the same revision.
     Dataset apply(const Dataset &current, Limits = {}) const;
+
+    /// Restore retained evidence under a fresh revision only while the candidate is current.
     Dataset compensate(const Dataset &current, Id next_revision, Limits = {}) const;
 
 private:

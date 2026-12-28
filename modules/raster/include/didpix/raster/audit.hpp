@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Optional measurements of loss at the vector and raster boundary.
+
 #include <didpix/raster/contours.hpp>
 
 namespace didpix::raster {

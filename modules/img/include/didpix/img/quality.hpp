@@ -1,9 +1,13 @@
 #pragma once
 
+/// @file
+/// @brief Exposure, sharpness and reconstruction quality measurements.
+
 #include <didpix/img/view.hpp>
 
 namespace didpix::img {
 
+/// Mean and standard deviation in sample units, plus dark and bright pixel fractions.
 struct Exposure {
     double mean, stddev;
     double dark, bright;

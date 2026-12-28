@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Shared read-only file handles with independent positional reads.
+
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -15,7 +18,10 @@ namespace didpix::io {
 /// may be visible, so the caller still owns revision checks.
 class File {
 public:
+    /// Open the path once and capture its byte extent.
     explicit File(const std::filesystem::path &path);
+
+    /// Return the length observed at open time.
     [[nodiscard]] std::uint64_t size() const;
 
     /// Fill up to the captured end. An offset beyond it is an error.

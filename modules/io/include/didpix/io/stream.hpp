@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Synchronous, cancellable transfers with bounded working storage.
+
 #include <didpix/io/reader.hpp>
 #include <functional>
 #include <iosfwd>

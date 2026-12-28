@@ -1,11 +1,15 @@
 #pragma once
 
+/// @file
+/// @brief Independent authored and projected visibility for each sensor observation.
+
 #include <didpix/ann/object.hpp>
 #include <didpix/scene/sensor.hpp>
 #include <didpix/scene/calib.hpp>
 
 namespace didpix::ann {
 
+/// Missing sensor evidence alone cannot establish that an object was lost.
 enum class Visibility : std::uint8_t { unknown, visible, occluded, truncated, outside, lost };
 
 struct ViewKey {
@@ -16,11 +20,13 @@ struct ViewKey {
     auto operator<=>(const ViewKey &) const = default;
 };
 
+/// Human-authored visibility with its author and independent revision.
 struct Override {
     Visibility state;
     std::uint64_t author, revision;
 };
 
+/// Retain the calibration identity that produced a geometric sighting.
 struct Evidence {
     scene::Sight sight;
     scene::Id calibration;
@@ -35,8 +41,10 @@ struct Observation {
     std::optional<Evidence> projection = {};
 };
 
+/// Identify which evidence supplied the resolved display state.
 enum class VisibilitySource : std::uint8_t { none, human, projection };
 
+/// Keep observation gaps separate from obsolete calibration evidence.
 struct Display {
     Visibility state;
     VisibilitySource source;
@@ -51,11 +59,16 @@ struct Display {
 /// independently replaceable projection evidence.
 class Views {
 public:
+    /// Validate and order observations for exact per-view lookup.
     explicit Views(std::vector<Observation> rows);
     [[nodiscard]] std::span<const Observation> rows() const & noexcept { return rows_; }
     std::span<const Observation> rows() const && = delete;
+
+    /// Return a borrowed observation, or null when no exact key is present.
     [[nodiscard]] const Observation *find(const ViewKey &key) const & noexcept;
     const Observation *find(const ViewKey &) const && = delete;
+
+    /// Replace sensor and projection evidence while preserving any human override.
     [[nodiscard]] Observation refresh(const ViewKey &key, std::optional<scene::Id> sample,
                                       std::optional<Evidence> evidence) const;
 

@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Sparse masks partitioned into independently addressable blocks.
+
 #include <didpix/mask/dense.hpp>
 #include <didpix/mask/runs.hpp>
 #include <map>
@@ -12,6 +15,7 @@ struct Tile {
     Runs data;
 };
 
+/// Bound the number of blocks and their combined run count separately.
 struct TileBudget {
     std::size_t tiles, runs;
 };
@@ -23,13 +27,21 @@ public:
     Tiles(Shape shape, Shape block, std::vector<Tile> initial = {});
     [[nodiscard]] Shape shape() const noexcept { return shape_; }
     [[nodiscard]] Shape block() const noexcept { return block_; }
+
+    /// Count stored tiles, excluding implicit background.
     [[nodiscard]] std::size_t size() const noexcept { return tiles_.size(); }
+
+    /// Map a global cell to its containing block index.
     [[nodiscard]] Cell index(Cell p) const;
+
+    /// Return global half-open bounds clipped at the grid edges.
     [[nodiscard]] Window bounds(Cell index) const;
 
     /// Borrow until that tile is replaced or the source is destroyed.
     [[nodiscard]] const Runs *find(Cell index) const &;
     const Runs *find(Cell index) const && = delete;
+
+    /// Treat missing tiles as background.
     [[nodiscard]] bool occupied(Cell p) const;
 
     /// Pass a temporary or move the replacement list. Staging consumes its data.

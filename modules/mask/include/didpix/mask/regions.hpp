@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Windowed reads, owned crops and bounded streaming of foreground runs.
+
 #include <didpix/mask/tiles.hpp>
 #include <functional>
 
@@ -16,6 +19,8 @@ void scan(const Tiles &source, Window window, std::size_t max_tiles,
                            const std::stop_token &stop = {});
 [[nodiscard]] Runs extract(const Runs &source, Window window, std::size_t max_runs,
                            const std::stop_token &stop = {});
+
+/// Express cropped tile data in window-local coordinates.
 [[nodiscard]] Runs extract(const Tiles &source, Window window, TileBudget budget,
                            const std::stop_token &stop = {});
 
@@ -28,6 +33,8 @@ void read(const Tiles &source, Window window, const Writable &output, std::size_
 /// expires on return. Do not retain it or overlap scratch with input.
 /// A failure never signals successful end of stream.
 using ChunkSink = std::function<void(std::span<const Run>)>;
+
+/// Stream clipped, globally positioned spans into reusable scratch space.
 void chunks(const Dense &source, Window window, std::span<Run> scratch, const ChunkSink &consume,
             const std::stop_token &stop = {});
 void chunks(const Runs &source, Window window, std::span<Run> scratch, const ChunkSink &consume,

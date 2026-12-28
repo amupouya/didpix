@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Typed annotation attributes and bounded validation of caller-owned rows.
+
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -11,9 +14,13 @@
 
 namespace didpix::ann {
 
+/// Field identity is independent of its position in the schema.
 using FieldId = std::uint64_t;
+
+/// Preserve integer signedness and precision when inspecting imported values.
 using Value = std::variant<bool, std::int64_t, std::uint64_t, double, std::string>;
 
+/// Choice fields restrict values to an explicit vocabulary.
 enum class FieldType : std::uint8_t { boolean, i64, u64, real, text, choice };
 
 /// Required controls presence. Inclusive counts apply only when present.
@@ -37,8 +44,10 @@ struct Assignment {
     std::span<const Value> values;
 };
 
+/// Borrow a sequence of assignments for one subject.
 using AttrRow = std::span<const Assignment>;
 
+/// Per-field validation failures reported at their input positions.
 enum class AttrError : std::uint8_t {
     missing,
     duplicate,
@@ -58,6 +67,7 @@ struct AttrIssue {
     bool operator==(const AttrIssue &) const = default;
 };
 
+/// An incomplete report cannot certify validity, even when it contains no issues.
 struct AttrReport {
     std::vector<AttrIssue> issues;
     bool complete = true;
@@ -75,9 +85,12 @@ struct AttrBudget {
 /// borrow from this object. Field IDs and allowed values are sorted.
 class Attributes {
 public:
+    /// Own and validate field definitions before checking any rows.
     explicit Attributes(std::vector<Field> fields);
     [[nodiscard]] std::span<const Field> fields() const & noexcept { return fields_; }
     std::span<const Field> fields() const && = delete;
+
+    /// Return a borrowed definition or null for an unknown field ID.
     [[nodiscard]] const Field *find(FieldId id) const & noexcept;
     const Field *find(FieldId) const && = delete;
 

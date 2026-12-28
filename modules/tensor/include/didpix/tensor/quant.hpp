@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Affine quantization and reconstruction with shared or per-axis parameters.
+
 #include <didpix/tensor/view.hpp>
 #include <optional>
 

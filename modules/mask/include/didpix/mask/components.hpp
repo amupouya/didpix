@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Connected foreground components with stable labels across representations.
+
 #include <didpix/mask/measure.hpp>
 #include <didpix/buf/view.hpp>
 
@@ -29,8 +32,12 @@ public:
     Labels(Runs &&source, Connectivity connectivity, LabelBudget budget,
            const std::stop_token &stop = {});
     [[nodiscard]] Shape shape() const noexcept { return source_.shape(); }
+
+    /// The metrics at index i describe foreground label i + 1.
     [[nodiscard]] std::span<const Metrics> groups() const & noexcept { return groups_; }
     std::span<const Metrics> groups() const && = delete;
+
+    /// Return zero for a background cell.
     [[nodiscard]] std::uint32_t at(Cell cell) const;
 
     /// Return the selected component in original grid coordinates.
@@ -46,8 +53,11 @@ private:
     std::vector<Metrics> groups_;
 };
 
+/// Label dense binary cells within the supplied run and component limits.
 [[nodiscard]] Labels label(const Dense &source, Connectivity connectivity, LabelBudget budget,
                            const std::stop_token &stop = {});
+
+/// Resolve connections across tile seams before assigning final labels.
 [[nodiscard]] Labels label(const Tiles &source, Connectivity connectivity, LabelBudget budget,
                            std::size_t max_tiles, const std::stop_token &stop = {});
 

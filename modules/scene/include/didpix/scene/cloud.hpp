@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Point selection, voxel grouping and source-preserving cloud previews.
+
 #include <didpix/scene/attr.hpp>
 #include <didpix/geo/grid.hpp>
 #include <didpix/mask/components.hpp>
@@ -16,6 +19,7 @@ struct Sweep {
     geo::Presence valid = {}, selected = {};
 };
 
+/// A transformed point with its source identity and original sweep position.
 struct Point {
     geo::Point3 position;
     Ref ref;
@@ -25,6 +29,7 @@ struct Point {
     std::uint64_t voxel;
 };
 
+/// Account separately for retained points and each reason for exclusion.
 struct Counts {
     std::size_t kept = 0, missing = 0, nonfinite = 0, filtered = 0, outside = 0;
 };
@@ -41,11 +46,16 @@ struct Counts {
 /// representative, ordered by sensor, sample and original element ID.
 class Preview {
 public:
+    /// Group retained points by grid cell under a caller-supplied point limit.
     Preview(std::span<const Sweep> sweeps, geo::Grid3 grid, std::size_t max_points,
             const std::stop_token &stop = {});
     [[nodiscard]] Counts counts() const noexcept { return counts_; }
+
+    /// Count populated cells, independently of the number of retained points.
     [[nodiscard]] std::size_t size() const noexcept { return groups_.size(); }
     [[nodiscard]] geo::Cell cell(std::size_t group) const;
+
+    /// Borrow the points assigned to one populated cell.
     [[nodiscard]] std::span<const Point> members(std::size_t group) const &;
     std::span<const Point> members(std::size_t) const && = delete;
 

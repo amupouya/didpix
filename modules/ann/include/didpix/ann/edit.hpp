@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Reversible edits that keep objects, shape references and mask changes consistent.
+
 #include <didpix/ann/attr.hpp>
 #include <didpix/ann/schema.hpp>
 #include <didpix/ann/object.hpp>
@@ -22,6 +25,7 @@ namespace didpix::ann {
 /// Validate once at attachment time. Source metadata may expire afterwards.
 class BoundShape {
 public:
+    /// Pin validated source geometry. Allowing an extent outside the frame does not clip it.
     BoundShape(Attachment value, const ShapeSource &source, bool allow_outside = false);
     [[nodiscard]] const Attachment &get() const & noexcept { return *value_; }
     const Attachment &get() const && = delete;
@@ -57,6 +61,7 @@ struct Change {
     std::optional<Decision> policy = {};
 };
 
+/// A human response tied to the exact proposal context that prompted it.
 struct Answer {
     std::uint64_t proposal;
     Context current;
@@ -64,6 +69,7 @@ struct Answer {
     std::optional<ObjectId> result = {};
 };
 
+/// One logical gesture can update multiple records and resolve proposals together.
 struct Batch {
     std::uint64_t head;
     std::string reason;
@@ -71,28 +77,33 @@ struct Batch {
     std::vector<Answer> answers = {};
 };
 
+/// Bound the number of records and retained edit evidence independently.
 struct EditLimits {
     AttrBudget attributes;
     std::size_t records, relations, bytes;
 };
 
+/// Pin both sides of one record mutation so undo can restore the original payload.
 struct Difference {
     ObjectId id;
     std::shared_ptr<const Record> before, after;
     std::optional<Decision> policy;
 };
 
+/// Preserve the suggestion and its disposition for forward and reverse application.
 struct ProposalChange {
     std::uint64_t id;
     std::shared_ptr<const Proposal> before, after;
 };
 
+/// Mask edit evidence is scoped to its owning object.
 struct Stroke {
     ObjectId id;
     mask::Patch patch;
     mask::TileBudget budget;
 };
 
+/// The request no longer matches the document state it was prepared against.
 class Conflict : public std::runtime_error {
 public:
     using std::runtime_error::runtime_error;
@@ -102,13 +113,18 @@ public:
 /// publishing. The same immutable records provide field and bounds diffs.
 class Edit {
 public:
+    /// The document head against which the edit was prepared.
     [[nodiscard]] std::uint64_t base() const noexcept { return head_; }
     [[nodiscard]] std::string_view reason() const & noexcept { return reason_; }
     std::string_view reason() const && = delete;
+
+    /// Borrow the ordered record changes while the edit remains alive.
     [[nodiscard]] std::span<const Difference> changes() const & noexcept { return changes_; }
     std::span<const Difference> changes() const && = delete;
     [[nodiscard]] std::span<const ProposalChange> answers() const & noexcept { return answers_; }
     std::span<const ProposalChange> answers() const && = delete;
+
+    /// Return null when this gesture did not modify a mask.
     [[nodiscard]] const Stroke *stroke() const & noexcept { return stroke_ ? &*stroke_ : nullptr; }
     const Stroke *stroke() const && = delete;
 
@@ -128,12 +144,14 @@ private:
     std::size_t bytes_ = 0;
 };
 
+/// Undo and redo are distinct publications in the revision history.
 enum class Direction : std::uint8_t { apply, undo, redo };
 
 /// A single-writer in-memory document. Persisted versions belong to the
 /// caller. Views into records expire upon publication unless separately pinned.
 class Document {
 public:
+    /// Validate the starting records, mask owners and protected negative scopes together.
     Document(std::shared_ptr<const Schema> schema, std::uint64_t head, EditLimits limits,
              std::vector<Record> records = {}, std::vector<Proposal> proposals = {},
              std::vector<Coverage> protected_scopes = {},
@@ -142,12 +160,20 @@ public:
     Document &operator=(const Document &) = delete;
     Document(Document &&) = default;
     [[nodiscard]] std::uint64_t head() const noexcept { return head_; }
+
+    /// Return null for an unknown or removed object.
     [[nodiscard]] const Record *find(ObjectId id) const & noexcept;
     const Record *find(ObjectId) const && = delete;
+
+    /// Look up a retained suggestion. Unknown identifiers throw std::out_of_range.
     [[nodiscard]] const Proposal &proposal(std::uint64_t id) const &;
     const Proposal &proposal(std::uint64_t) const && = delete;
+
+    /// Read the mask for an active owner. A removed owner cannot expose its old mask.
     [[nodiscard]] const mask::Tiles &mask(ObjectId id) const &;
     const mask::Tiles &mask(ObjectId) const && = delete;
+
+    /// Validate the batch as a unit and return a reversible edit without publishing it.
     [[nodiscard]] Edit preview(Batch batch, const std::stop_token &stop = {}) const;
 
     /// Record one decision per selected object without revising geometry
@@ -182,6 +208,8 @@ private:
 /// bounded union. The caller chooses identities in the subsequent batch.
 [[nodiscard]] mask::Labels split(const Region &source, mask::Connectivity connectivity,
                                  mask::LabelBudget budget, const std::stop_token &stop = {});
+
+/// Combine compatible regions subject to the supplied run limit.
 [[nodiscard]] mask::Runs merge(const Region &a, const Region &b, std::size_t max_runs,
                                const std::stop_token &stop = {});
 

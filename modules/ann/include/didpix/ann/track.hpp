@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Time-indexed object tracks with explicit interpolation barriers and locked anchors.
+
 #include <didpix/ann/object.hpp>
 #include <didpix/ann/shape.hpp>
 #include <didpix/ann/visibility.hpp>
@@ -10,6 +13,7 @@
 
 namespace didpix::ann {
 
+/// Track identity is independent of the tracked object and parent tracks.
 using TrackId = std::uint64_t;
 
 struct Instant {
@@ -28,6 +32,7 @@ struct Keyframe {
     bool locked = false, generated = false;
 };
 
+/// Explain whether sampling yielded geometry or encountered an interpolation barrier.
 enum class SampleKind : std::uint8_t {
     exact,
     interpolated,
@@ -37,11 +42,13 @@ enum class SampleKind : std::uint8_t {
     unsupported
 };
 
+/// Geometry is present only for a usable exact or interpolated observation.
 struct TrackSample {
     SampleKind kind;
     std::shared_ptr<const Geometry> geometry = {};
 };
 
+/// Policy for two tracks supplying keys at the same instant.
 enum class Collision : std::uint8_t { reject, left, right };
 
 /// Linear coordinates and extents. OBB angles follow the shortest directed
@@ -51,16 +58,23 @@ enum class Collision : std::uint8_t { reject, left, right };
 
 class Track {
 public:
+    /// Validate and index the supplied anchors for one object.
     Track(TrackId id, ObjectId object, std::vector<Keyframe> keys,
           std::vector<TrackId> parents = {});
     [[nodiscard]] TrackId id() const noexcept { return id_; }
     [[nodiscard]] ObjectId object() const noexcept { return object_; }
     [[nodiscard]] std::span<const Keyframe> keys() const & noexcept { return keys_; }
     std::span<const Keyframe> keys() const && = delete;
+
+    /// Direct track identities retained across split and merge operations.
     [[nodiscard]] std::span<const TrackId> parents() const & noexcept { return parents_; }
     std::span<const TrackId> parents() const && = delete;
+
+    /// Borrow keys in [begin.time, end) within the starting segment.
     [[nodiscard]] std::span<const Keyframe> window(Instant begin, scene::Time end) const &;
     std::span<const Keyframe> window(Instant, scene::Time) const && = delete;
+
+    /// Prefer an exact key. Interpolate only between eligible neighbors within the gap limit.
     [[nodiscard]] TrackSample sample(Instant at, std::uint64_t max_gap_ns) const;
 
     /// Replace or insert a manual anchor. Drop only adjacent generated
@@ -71,7 +85,11 @@ public:
     /// cannot cross another manual key, lock, cut or unsupported gap.
     [[nodiscard]] Track propagate(Instant anchor, std::span<const Keyframe> candidates,
                                   std::uint64_t max_gap_ns) const;
+
+    /// Return two nonempty tracks. The first key at or after the pivot goes to the right.
     [[nodiscard]] std::pair<Track, Track> split(Instant pivot, TrackId left, TrackId right) const;
+
+    /// Combine tracks of the same object using an explicit collision policy.
     [[nodiscard]] Track merge(const Track &other, TrackId result,
                               Collision mode = Collision::reject) const;
 

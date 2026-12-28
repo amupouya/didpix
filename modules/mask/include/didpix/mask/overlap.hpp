@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Pairwise and block overlap scores for binary grids.
+
 #include <didpix/mask/tiles.hpp>
 #include <optional>
 
@@ -26,9 +29,12 @@ struct Overlap {
 /// a row error. No function allocates a Cartesian score matrix.
 void overlap(std::span<const Runs> a, std::span<const Runs> b, std::span<Overlap> out,
              const std::stop_token &stop = {});
+
+/// Score each candidate against one reference, preserving candidate order.
 void overlap(const Runs &reference, std::span<const Runs> candidates, std::span<Overlap> out,
              const std::stop_token &stop = {});
 
+/// Indices into the left and right input collections, respectively.
 struct Pair {
     std::size_t left, right;
 };

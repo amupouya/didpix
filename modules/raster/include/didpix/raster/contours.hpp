@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Extraction of polygon boundaries and holes from binary masks.
+
 #include <didpix/geo/polys.hpp>
 #include <didpix/mask/tiles.hpp>
 

@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Batch sizing and aligned workspace limits.
+
 #include <cstddef>
 #include <span>
 

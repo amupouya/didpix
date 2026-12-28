@@ -1,10 +1,14 @@
 #pragma once
 
+/// @file
+/// @brief Lookup curves for deterministic tone and saturation adjustments.
+
 #include <didpix/img/view.hpp>
 #include <array>
 
 namespace didpix::img {
 
+/// Map each possible input byte directly to an output sample.
 using Curve = std::array<std::uint8_t, 256>;
 
 /// Build a deterministic exposure/contrast curve. For x in [0,1] the

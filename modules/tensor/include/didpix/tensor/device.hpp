@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Synchronous transfers between host storage and external device allocations.
+
 #include <didpix/tensor/view.hpp>
 #include <variant>
 
@@ -24,13 +27,17 @@ struct DeviceView {
     bool read_only = false;
 };
 
+/// Borrow host bytes or identify the start of an external read.
 using Source = std::variant<std::span<const std::byte>, Region>;
+
+/// Supply writable bytes or identify the start of an external write.
 using Target = std::variant<std::span<std::byte>, Region>;
 
 /// Complete the whole byte request before returning, or throw. The provider
 /// must reject unsupported routes. No callback may retain borrowed addresses.
 using Backend = std::function<void(Source, Target, std::size_t)>;
 
+/// Account for completed logical traffic and provider requests separately.
 struct Transfer {
     std::size_t bytes, calls; ///< Logical bytes and external backend calls.
 };
@@ -41,11 +48,17 @@ struct Transfer {
 /// element boundary. On a stop or backend error discard the destination.
 [[nodiscard]] Transfer transfer(const View &source, const Writable &dest,
                                 const std::stop_token &stop = {});
+
+/// Upload compact host data in whole-element requests.
 [[nodiscard]] Transfer transfer(const View &source, const DeviceView &dest, const Backend &backend,
                                 std::size_t max_bytes, const std::stop_token &stop = {});
+
+/// Download into compact host storage through the supplied backend.
 [[nodiscard]] Transfer transfer(const DeviceView &source, const Writable &dest,
                                 const Backend &backend, std::size_t max_bytes,
                                 const std::stop_token &stop = {});
+
+/// Delegate the device route to the backend without implicit host staging.
 [[nodiscard]] Transfer transfer(const DeviceView &source, const DeviceView &dest,
                                 const Backend &backend, std::size_t max_bytes,
                                 const std::stop_token &stop = {});

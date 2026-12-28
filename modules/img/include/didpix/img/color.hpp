@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Color-space transformations with explicit channel ordering.
+
 #include <didpix/img/view.hpp>
 
 namespace didpix::img {

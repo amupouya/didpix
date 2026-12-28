@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Logical copies between tensor layouts with independent physical strides.
+
 #include <didpix/tensor/view.hpp>
 
 namespace didpix::tensor {

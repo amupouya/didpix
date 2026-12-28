@@ -1,9 +1,13 @@
 #pragma once
 
+/// @file
+/// @brief Image derivatives and edge detection.
+
 #include <didpix/img/view.hpp>
 
 namespace didpix::img {
 
+/// Choose the derivative kernel used to estimate local intensity change.
 enum class Derivative : std::uint8_t { sobel_x, sobel_y, scharr_x, scharr_y, laplacian };
 
 /// Signed response on a gray plane, f32 output in original sample units.

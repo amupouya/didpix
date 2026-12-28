@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Finite-value statistics and elementwise comparison against a reference.
+
 #include <didpix/tensor/view.hpp>
 #include <optional>
 
@@ -14,6 +17,7 @@ struct Stats {
 /// One pass over a tensor or a selected slice. Standard deviation is population-based.
 [[nodiscard]] Stats stats(const View &source, const std::stop_token &stop = {});
 
+/// Absolute and relative error allowances with an explicit rule for paired NaNs.
 struct Tolerance {
     double absolute = 0, relative = 0;
     bool equal_nan = false;

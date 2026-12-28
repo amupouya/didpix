@@ -1,11 +1,15 @@
 #pragma once
 
+/// @file
+/// @brief Deterministic image-to-tensor packing and calibration patterns.
+
 #include <didpix/img/view.hpp>
 #include <array>
 #include <didpix/tensor/view.hpp>
 
 namespace didpix::img {
 
+/// Place channels last or first within each output image.
 enum class Axes : std::uint8_t { hwc, chw };
 
 /// Select input channels and apply sample * scale + bias in output order.

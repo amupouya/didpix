@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Foreground counts, tight bounds and first moments in grid coordinates.
+
 #include <didpix/mask/tiles.hpp>
 #include <optional>
 
@@ -11,6 +14,7 @@ struct Center {
     bool operator==(const Center &) const = default;
 };
 
+/// Empty foreground has a count of zero and no spatial estimates.
 struct Metrics {
     std::uint64_t count = 0;
     std::optional<Window> bounds;
@@ -22,7 +26,10 @@ struct Metrics {
 /// The caller guarantees disjointness. Empty aggregates have no bounds or center.
 class Moments {
 public:
+    /// Accumulate the contribution of a complete interval without expanding it.
     void add(Run r);
+
+    /// Read the aggregate without consuming the accumulator.
     [[nodiscard]] Metrics result() const;
 
 private:

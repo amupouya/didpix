@@ -1,10 +1,14 @@
 #pragma once
 
+/// @file
+/// @brief Compact visual fingerprints and bitwise distance.
+
 #include <didpix/img/view.hpp>
 #include <bit>
 
 namespace didpix::img {
 
+/// Bit pattern for comparing visual similarity.
 using Hash = std::uint64_t;
 
 /// Visual descriptors for gray u8, with row-major bits starting at bit 0.
@@ -19,6 +23,7 @@ using Hash = std::uint64_t;
 /// before comparing coefficients strictly above their mean.
 [[nodiscard]] Hash phash(View gray);
 
+/// Count differing bit positions in two fingerprints.
 [[nodiscard]] constexpr int hamming(Hash a, Hash b) noexcept {
     return std::popcount(a ^ b);
 }

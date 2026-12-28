@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Numeric storage encodings and checked conversions between tensor types.
+
 #include <didpix/tensor/view.hpp>
 #include <cstring>
 #include <stdexcept>
@@ -12,17 +15,26 @@ struct F16 {
     std::uint16_t bits;
 };
 
+/// Raw bfloat16 bits with an eight-bit exponent.
 struct BF16 {
     std::uint16_t bits;
 };
 
+/// One byte per logical value, restricted to zero and one.
 struct Boolean {
     std::uint8_t bits;
 };
 
+/// Expand a binary16 value to single precision.
 [[nodiscard]] float decode(F16 v);
+
+/// Expand a bfloat16 value to single precision.
 [[nodiscard]] float decode(BF16 v);
+
+/// Round directly to binary16 using ties to even.
 [[nodiscard]] F16 half(double v);
+
+/// Round directly to bfloat16 using ties to even.
 [[nodiscard]] BF16 bfloat(double v);
 
 /// Select once per operation. The visitor has a templated operator()<T>()
@@ -77,6 +89,7 @@ template <class T> [[nodiscard]] auto load(const std::byte *address) {
     }
 }
 
+/// Choose whether an out-of-range conversion fails or clamps to the destination range.
 enum class Overflow : std::uint8_t { reject, saturate };
 
 /// Convert matching logical shapes. Integral destinations truncate toward

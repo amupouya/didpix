@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Geometry transformations with explicit clipping and source correspondence.
+
 #include <didpix/geo/boxes.hpp>
 #include <didpix/geo/coords.hpp>
 #include <didpix/geo/cuboids.hpp>
@@ -65,7 +68,11 @@ void warp_clip(const Map2 &map, std::span<const Point2> path, XYXY window,
 /// Transfer the complete solid between frame conventions. Under a handedness
 /// change local Z reverses to maintain a proper rotation of the same volume.
 [[nodiscard]] Cuboid warp(const Pose &pose, const Cuboid &box);
+
+/// Map each oriented box with the same change of frame.
 void warp(const Pose &pose, std::span<const Cuboid> input, std::span<Cuboid> output);
+
+/// Transform both endpoints as positions, including translation.
 [[nodiscard]] Segment3 warp(const Pose &pose, Segment3 segment);
 
 } // namespace didpix::geo

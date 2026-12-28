@@ -1,11 +1,16 @@
 #pragma once
 
+/// @file
+/// @brief Versioned decisions over measured label evidence.
+
 #include <didpix/ann/schema.hpp>
 
 namespace didpix::ann {
 
+/// The caller decides how to apply the recommended action to the document.
 enum class Action : std::uint8_t { keep, drop, ignore, review };
 
+/// Identify the condition that determined the result, including missing evidence.
 enum class Reason : std::uint8_t { passed, missing, visibility, size, part, cooccurrence, overlap };
 
 /// Minimums and maximums are inclusive. Size is in caller-declared
@@ -18,6 +23,7 @@ struct Rule {
     std::vector<ClassId> companions = {};
 };
 
+/// Supply measurements in the units of the rule. Absence means unobserved.
 struct Measurement {
     std::uint64_t object;
     ClassId label;
@@ -27,6 +33,7 @@ struct Measurement {
     std::optional<std::span<const ClassId>> parts = {}, neighbors = {};
 };
 
+/// Preserve the object and class behind an outcome for later inspection.
 struct Decision {
     std::uint64_t object;
     ClassId label;
@@ -39,10 +46,15 @@ struct Decision {
 /// read-only. Missing rules or required measurements produce review.
 class Policy {
 public:
+    /// Resolve class and part requirements against the specified schema revision.
     Policy(std::uint64_t version, const Schema &schema, std::vector<Rule> rules);
     [[nodiscard]] std::uint64_t version() const noexcept { return version_; }
     [[nodiscard]] SchemaVersion schema() const noexcept { return schema_; }
+
+    /// Evaluate one object without mutating its labels or evidence.
     [[nodiscard]] Decision decide(const Measurement &m) const;
+
+    /// Require a matching schema version and produce decisions in measurement order.
     [[nodiscard]] std::vector<Decision> evaluate(SchemaVersion version,
                                                  std::span<const Measurement> input,
                                                  std::size_t max_rows,

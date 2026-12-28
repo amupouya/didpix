@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Physical voxel grids, sparse occupancy and sampled tensor sections.
+
 #include <didpix/scene/sensor.hpp>
 #include <didpix/geo/grid.hpp>
 #include <didpix/mask/runs.hpp>
@@ -7,17 +10,21 @@
 
 namespace didpix::scene {
 
+/// Distinguish unobserved cells from observed empty space.
 enum class State : std::uint8_t { unknown, free, occupied };
 
+/// Occupied cells must be a subset of known cells.
 struct Occupancy {
     mask::Runs known, occupied;
 };
 
+/// World-space slice geometry with optional borrowed numeric samples.
 struct Section {
     geo::Section geometry;
     std::optional<tensor::View> values;
 };
 
+/// Select nearest-cell or trilinear interpolation.
 enum class Sampling : std::uint8_t { nearest, linear };
 
 /// Own grid and sparse occupancy. Borrow an optional [Z,Y,X] or [Z,Y,X,C]
@@ -37,6 +44,8 @@ public:
         return occupancy_;
     }
     const std::optional<Occupancy> &occupancy() const && = delete;
+
+    /// Resolve occupancy independently of any numeric channel value.
     [[nodiscard]] State state(geo::Cell cell) const;
 
     /// A physical section and a zero-copy tensor slice in row, column order.

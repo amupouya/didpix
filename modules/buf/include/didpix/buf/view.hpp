@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Fixed-rank views over caller-owned, strided host memory.
+
 #include <didpix/buf/size.hpp>
 
 #include <array>
@@ -41,7 +44,10 @@ Layout inspect(std::span<const std::size_t> shape, std::span<const std::ptrdiff_
 /// @throws std::length_error for insufficient storage, std::overflow_error for size overflow.
 template <class T, std::size_t Rank> class View {
 public:
+    /// Logical extent of each axis in elements.
     using Shape = std::array<std::size_t, Rank>;
+
+    /// Signed change in element position along each axis.
     using Strides = std::array<std::ptrdiff_t, Rank>;
 
     /// Borrow a compact row-major sequence starting at the first element.

@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Time-dependent sensor calibration, rig motion and projection status.
+
 #include <didpix/scene/sensor.hpp>
 #include <didpix/geo/camera.hpp>
 
@@ -9,9 +12,12 @@ namespace didpix::scene {
 struct Optics {
     geo::Camera camera;
     geo::Extent2 size;
+
+    /// Adapt pixel-center coordinates and image extent together.
     [[nodiscard]] Optics transformed(const geo::Map2 &centers, geo::Extent2 output) const;
 };
 
+/// Versioned sensor-to-rig pose and optional camera model for one take.
 struct Calibration {
     Id version, segment;
     Time begin, end;
@@ -26,6 +32,8 @@ class History {
 public:
     History(Sensor sensor, std::vector<Calibration> versions);
     [[nodiscard]] Sensor sensor() const noexcept { return sensor_; }
+
+    /// Look up a calibration by segment and time, optionally requiring an exact version.
     [[nodiscard]] const Calibration *at(Id segment, Time time,
                                         std::optional<Id> version = {}) const &;
     const Calibration *at(Id, Time, std::optional<Id> = {}) const && = delete;
@@ -35,6 +43,7 @@ private:
     std::vector<Calibration> versions_;
 };
 
+/// Rig pose in the world frame at one time in a continuous segment.
 struct Key {
     Id segment;
     Time time;
@@ -47,6 +56,8 @@ class Trajectory {
 public:
     Trajectory(Id scene, std::vector<Key> keys);
     [[nodiscard]] Id scene() const noexcept { return scene_; }
+
+    /// Interpolate within one segment subject to the maximum gap in nanoseconds.
     [[nodiscard]] std::optional<geo::Pose> at(Id segment, Time time,
                                               std::uint64_t max_gap_ns) const;
 
@@ -55,6 +66,7 @@ private:
     std::vector<Key> keys_;
 };
 
+/// Preserve both contributing calibration versions alongside the relative pose.
 struct Alignment {
     geo::Pose pose;
     Id from_version, to_version;
@@ -66,8 +78,10 @@ struct Alignment {
                                              Sample b, const Trajectory *motion = nullptr,
                                              std::uint64_t max_gap_ns = 0);
 
+/// Distinguish invalid source data from geometric projection failures.
 enum class Sight : std::uint8_t { visible, missing, nonfinite, behind, horizon, outside };
 
+/// Keep the visibility classification alongside the projected coordinates.
 struct Projection {
     Sight status;
     std::optional<geo::Point2> pixel;

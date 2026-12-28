@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Surface sampling with source identities, attributes and shading data.
+
 #include <didpix/scene/attr.hpp>
 #include <didpix/geo/mesh.hpp>
 
@@ -14,6 +17,7 @@ struct Shading {
     std::span<const Id> textures = {};
 };
 
+/// A surface observation linked to the original triangle and its three vertices.
 struct SurfaceSample {
     Ref face;
     std::array<Ref, 3> vertices;

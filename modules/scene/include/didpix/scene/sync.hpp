@@ -1,12 +1,17 @@
 #pragma once
 
+/// @file
+/// @brief Directional time matching and batched multi-sensor synchronization.
+
 #include <didpix/scene/sensor.hpp>
 #include <stop_token>
 
 namespace didpix::scene {
 
+/// Restrict eligible observations by their temporal relation to the query.
 enum class Pick : std::uint8_t { nearest, previous, next };
 
+/// Search within one continuous segment using a tolerance in nanoseconds.
 struct Query {
     Id segment;
     Time time;
@@ -14,6 +19,7 @@ struct Query {
     Pick pick = Pick::nearest;
 };
 
+/// Report the selected observation and timing evidence for one sensor.
 struct Match {
     Id sensor;
     std::optional<Record> record;
@@ -38,6 +44,8 @@ public:
     explicit Rig(std::vector<Series> sensors);
     [[nodiscard]] std::span<const Series> streams() const & noexcept { return sensors_; }
     std::span<const Series> streams() const && = delete;
+
+    /// Write one slot per sensor for each query in query-major order.
     void sync(std::span<const Query> queries, std::span<Match> out,
               const std::stop_token &stop = {}) const;
 

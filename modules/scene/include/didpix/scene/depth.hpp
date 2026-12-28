@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Depth interpretation, metric back-projection and target-view registration.
+
 #include <didpix/scene/calib.hpp>
 #include <didpix/mask/dense.hpp>
 #include <didpix/tensor/view.hpp>
@@ -7,14 +10,17 @@
 
 namespace didpix::scene {
 
+/// Scale a raw sample directly to meters.
 struct Metric {
     double meters_per_unit;
 };
 
+/// Convert encoded stereo disparity using a focal length in pixels and a metric baseline.
 struct Disparity {
     double focal_px, baseline_m, pixels_per_unit = 1;
 };
 
+/// Preserve relative depth without assigning an unsupported metric scale.
 struct Relative {};
 
 /// Borrow raw [height,width] axial measurements (u8,u16,i16,i32,f16,
@@ -28,6 +34,7 @@ struct Depth {
     std::optional<buf::View<const float, 2>> confidence = {};
 };
 
+/// Keep raw evidence and confidence separate from optional physical depth.
 struct Reading {
     double raw;
     bool valid;
@@ -39,6 +46,8 @@ struct Reading {
 /// keep their slots. Discard partial results after an error or cancellation.
 void read_depth(const Depth &input, mask::Window region, std::span<Reading> out,
                 const std::stop_token &stop = {});
+
+/// Back-project a depth window to camera coordinates with one slot per pixel.
 void unproject(const Depth &input, mask::Window region, const Optics &optics,
                std::span<std::optional<geo::Point3>> out, const std::stop_token &stop = {});
 
@@ -47,12 +56,14 @@ void unproject(const Depth &input, mask::Window region, const Optics &optics,
 void depth_error(std::span<const Reading> actual, std::span<const Reading> expected,
                  std::span<std::optional<double>> out);
 
+/// Retain the winning source pixel and its target-camera axial depth in meters.
 struct Registered {
     double z_m;
     std::size_t source_pixel;
     std::optional<float> confidence;
 };
 
+/// Account for coverage and occlusion during depth registration.
 struct Registration {
     std::size_t missing = 0, behind = 0, outside = 0, occluded = 0, visible = 0;
 };

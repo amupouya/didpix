@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Image compositing, channel differences and masked overlays.
+
 #include <didpix/img/view.hpp>
 #include <didpix/mask/dense.hpp>
 #include <didpix/mask/runs.hpp>
@@ -9,6 +12,8 @@ namespace didpix::img {
 
 /// Per-channel interpolation, including any alpha channel. Weight in [0,1].
 void blend(View a, View b, Writable dest, double weight);
+
+/// Write the absolute difference of each pair of corresponding samples.
 void difference(View a, View b, Writable dest);
 
 /// Straight RGBA/BGRA foreground over matching opaque RGB/BGR u8.
@@ -22,8 +27,11 @@ struct Paint {
     std::uint8_t opacity = 255;
 };
 
+/// Apply the overlay directly to the foreground intervals.
 void paint(View source, Writable dest, const mask::Runs &area, Paint ink,
            const std::stop_token &stop = {});
+
+/// Apply the overlay where the binary grid contains one.
 void paint(View source, Writable dest, const mask::Dense &area, Paint ink,
            const std::stop_token &stop = {});
 

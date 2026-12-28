@@ -1,11 +1,17 @@
 #pragma once
 
+/// @file
+/// @brief Annotation identity, semantic labels and document-local object relationships.
+
 #include <didpix/ann/attr.hpp>
 #include <didpix/ann/schema.hpp>
 
 namespace didpix::ann {
 
+/// Object identities are scoped to one annotation document.
 using ObjectId = std::uint64_t;
+
+/// A sample can carry classification labels without any spatial attachment.
 using SampleId = std::uint64_t;
 
 struct ObjectKey {
@@ -14,10 +20,13 @@ struct ObjectKey {
     auto operator<=>(const ObjectKey &) const = default;
 };
 
+/// Preserve how an object entered the document independently of its current layer.
 enum class Origin : std::uint8_t { human, imported, synthetic, inferred };
 
+/// Keep suggestions and reference results separate from accepted annotations.
 enum class Layer : std::uint8_t { annotation, suggestion, reference };
 
+/// The entity described by the label, from a whole sample to an individual part.
 enum class Subject : std::uint8_t { sample, instance, part, group, region };
 
 /// Owned assignments remain valid independently of input spans.
@@ -26,6 +35,7 @@ struct Attribute {
     std::vector<Value> values;
 };
 
+/// A class assignment and the attributes belonging to that assignment.
 struct Label {
     ClassId id;
     std::vector<Attribute> attributes = {};
@@ -55,6 +65,7 @@ struct Object {
 void validate(const Object &object, const Schema &schema, AttrBudget budget,
               const std::stop_token &stop = {});
 
+/// Parts and membership form a hierarchy. Directed predicates may form cycles.
 enum class RelationKind : std::uint8_t { part, member, directed };
 
 /// From child to parent for part and member. Directed edges can carry a

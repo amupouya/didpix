@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Indexed triangle surfaces, spatial queries and grid intersections.
+
 #include <didpix/geo/coords.hpp>
 #include <didpix/geo/grid.hpp>
 #include <array>
@@ -11,11 +14,13 @@ namespace didpix::geo {
 /// Indices in original vertex order. Winding determines the face normal.
 using Face = std::array<std::size_t, 3>;
 
+/// Face orientation follows vertex winding. Area uses squared world units.
 struct FaceMetrics {
     Vec3 normal;
     double area;
 };
 
+/// A half-line extending from the origin in the specified direction.
 struct Ray {
     Point3 origin;
     Vec3 direction;
@@ -46,10 +51,15 @@ struct VoxelBudget {
 /// Areas and intermediate vector products must fit in double precision.
 class Mesh {
 public:
+    /// Take ownership of the vertex and index arrays and build the spatial index.
     Mesh(std::vector<Point3> vertices, std::vector<Face> faces);
     [[nodiscard]] std::span<const Point3> vertices() const noexcept { return vertices_; }
     [[nodiscard]] std::span<const Face> faces() const noexcept { return faces_; }
+
+    /// Measure the face at its original index.
     [[nodiscard]] FaceMetrics measure(std::size_t face) const;
+
+    /// Sum triangle areas, including disconnected parts of the surface.
     [[nodiscard]] double area() const noexcept { return area_; }
 
     /// Two-sided first hit at nonnegative distance. Parallel rays miss.

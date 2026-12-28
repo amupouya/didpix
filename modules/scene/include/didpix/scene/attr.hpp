@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Source-stable element references and borrowed tensor attributes.
+
 #include <didpix/scene/sensor.hpp>
 #include <didpix/tensor/view.hpp>
 #include <string>
@@ -21,6 +24,7 @@ struct Field {
     tensor::View data;
 };
 
+/// Numeric bounds for filtering values of one field.
 struct Band {
     double low, high;
 };
@@ -39,9 +43,13 @@ public:
                std::vector<Id> ids = {});
     [[nodiscard]] Source source() const noexcept { return source_; }
     [[nodiscard]] std::size_t size() const noexcept { return count_; }
+
+    /// Resolve a local row to its original source identity.
     [[nodiscard]] Ref ref(std::size_t row) const;
     [[nodiscard]] std::span<const Field> fields() const & noexcept { return fields_; }
     std::span<const Field> fields() const && = delete;
+
+    /// Borrow a named field without copying its tensor data.
     [[nodiscard]] const tensor::View &field(std::string_view name) const &;
     const tensor::View &field(std::string_view) const && = delete;
 
@@ -55,6 +63,7 @@ public:
                 const tensor::Writable &dest, const std::stop_token &stop = {}) const;
 
 private:
+    /// Reject overlapping storage before writing a result.
     void disjoint(std::span<const std::byte> bytes) const;
     Source source_;
     std::size_t count_;

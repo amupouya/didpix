@@ -1,10 +1,14 @@
 #pragma once
 
+/// @file
+/// @brief Staged file writes with explicit destination replacement policy.
+
 #include <didpix/io/stream.hpp>
 #include <filesystem>
 
 namespace didpix::io {
 
+/// Creation protects an existing path. Replacement must be requested explicitly.
 enum class Publish : std::uint8_t { create, replace };
 
 /// Call the sink synchronously, in order, and only during the producer call.

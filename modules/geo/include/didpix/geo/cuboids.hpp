@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Oriented solids, half-space clipping and volumetric overlap.
+
 #include <didpix/geo/coords.hpp>
 #include <didpix/geo/frames.hpp>
 #include <didpix/geo/polys.hpp>
@@ -17,17 +20,26 @@ struct Cuboid {
     Rotation rotation{};
 };
 
+/// World-space corners indexed by the signs of the three local axes.
 using Vertices3 = std::array<Point3, 8>;
 
 /// Each bit of the vertex index selects the positive side of X, Y, Z respectively.
 [[nodiscard]] Vertices3 corners(const Cuboid &box);
+
+/// Measure in cubic units of the shared coordinate frame.
 [[nodiscard]] double volume(const Cuboid &box);
 [[nodiscard]] double surface_area(const Cuboid &box);
 
 /// Classify against local half-extents in computed coordinates.
 [[nodiscard]] Location locate(const Cuboid &box, Point3 point);
+
+/// Test strict interior membership, excluding faces, edges and corners.
 [[nodiscard]] bool contains(const Cuboid &box, Point3 point);
+
+/// Include points on the boundary.
 [[nodiscard]] bool covers(const Cuboid &box, Point3 point);
+
+/// Require the entire inner solid to lie in the closed outer solid.
 [[nodiscard]] bool covers(const Cuboid &outer, const Cuboid &inner);
 
 /// Disjoint spans of equal size. Discard output if any row fails.
@@ -49,16 +61,24 @@ struct Solid {
     double volume;
 };
 
+/// Keep the part of the box on the interior side of the plane.
 [[nodiscard]] Solid clip(const Cuboid &box, Plane plane);
+
+/// Construct the common solid with outward-facing boundary loops.
 [[nodiscard]] Solid intersection(const Cuboid &a, const Cuboid &b);
 
+/// Intersection and union in cubic units, with dimensionless IoU.
 struct VolumeOverlap {
     double intersection_volume, union_volume, iou;
 };
 
 /// Scores use bounded local scratch without exporting the surface.
 [[nodiscard]] VolumeOverlap overlap(const Cuboid &a, const Cuboid &b);
+
+/// Compare corresponding pairs in input order.
 void overlap(std::span<const Cuboid> a, std::span<const Cuboid> b, std::span<VolumeOverlap> out);
+
+/// Score each candidate against the same reference cuboid.
 void overlap(const Cuboid &reference, std::span<const Cuboid> boxes, std::span<VolumeOverlap> out);
 
 } // namespace didpix::geo

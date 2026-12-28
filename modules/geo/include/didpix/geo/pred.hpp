@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Geometric predicates for robust decisions in two and three dimensions.
+
 #include <didpix/geo/coords.hpp>
 
 namespace didpix::geo {

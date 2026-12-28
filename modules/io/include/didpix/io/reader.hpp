@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Bounded file and memory cursors with independent subwindows.
+
 #include <didpix/io/file.hpp>
 #include <didpix/io/range.hpp>
 #include <optional>
@@ -12,9 +15,14 @@ namespace didpix::io {
 /// must remain alive and unchanged for all readers and derived windows.
 class Reader {
 public:
+    /// Share the open file handle while keeping an independent cursor.
     explicit Reader(const File &file);
+
+    /// Borrow the byte span. Its storage must outlive all derived readers.
     explicit Reader(std::span<const std::byte> bytes);
     [[nodiscard]] std::uint64_t size() const noexcept { return range_.size(); }
+
+    /// Report the byte position relative to this window's beginning.
     [[nodiscard]] std::uint64_t tell() const noexcept { return cursor_; }
     [[nodiscard]] std::uint64_t remaining() const noexcept { return size() - cursor_; }
 
@@ -23,7 +31,11 @@ public:
 
     /// Returns the unread suffix without copying for a memory source.
     [[nodiscard]] std::optional<std::span<const std::byte>> borrowed() const;
+
+    /// Seek to an absolute position within this window, including its end.
     void seek(std::uint64_t offset);
+
+    /// Apply a signed displacement without leaving this window.
     void seek(std::int64_t delta, Origin origin);
 
     /// Transfer up to the window end. Reject writes overlapping borrowed input.

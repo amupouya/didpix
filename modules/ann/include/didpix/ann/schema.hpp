@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Versioned class vocabularies, landmark topology and migration previews.
+
 #include <didpix/ann/attr.hpp>
 #include <array>
 #include <compare>
@@ -7,8 +10,13 @@
 
 namespace didpix::ann {
 
+/// Class identity survives display-name changes across schema versions.
 using ClassId = std::uint64_t;
+
+/// Skeleton operations match landmark IDs independently of input positions.
 using LandmarkId = std::uint64_t;
+
+/// Pin class definitions before interpreting an annotation or migration.
 using SchemaVersion = std::uint64_t;
 
 struct Landmark {
@@ -21,6 +29,7 @@ struct Landmark {
     bool operator==(const Landmark &) const = default;
 };
 
+/// An undirected edge expressed in landmark IDs.
 using Bone = std::array<LandmarkId, 2>;
 
 /// Preserve source landmark order, independent of the IDs. Edges are
@@ -28,11 +37,15 @@ using Bone = std::array<LandmarkId, 2>;
 class Skeleton {
 public:
     Skeleton() = default;
+
+    /// Validate unique landmark identities, mirror pairs and bone endpoints.
     explicit Skeleton(std::vector<Landmark> points, std::vector<Bone> edges = {});
     [[nodiscard]] std::span<const Landmark> points() const & noexcept { return points_; }
     std::span<const Landmark> points() const && = delete;
     [[nodiscard]] std::span<const Bone> edges() const & noexcept { return edges_; }
     std::span<const Bone> edges() const && = delete;
+
+    /// Resolve a landmark ID to its index in the declared point order.
     [[nodiscard]] std::optional<std::size_t> index(LandmarkId id) const noexcept;
 
     /// output[i] = input[flip()[i]]. No coordinate transform is implied.
@@ -64,6 +77,7 @@ struct Cardinality {
     bool operator==(const Cardinality &) const = default;
 };
 
+/// The first class-assignment constraint that prevented acceptance.
 enum class LabelError : std::uint8_t { none, count, unknown, duplicate };
 
 /// Immutable, independently owned version. IDs and exact byte names,
@@ -71,19 +85,28 @@ enum class LabelError : std::uint8_t { none, count, unknown, duplicate };
 /// definitions remain valid until the owning instance is replaced or destroyed.
 class Schema {
 public:
+    /// Validate names, aliases, hierarchy and cardinality before publishing lookup indexes.
     Schema(SchemaVersion version, std::vector<Class> classes, Cardinality count = {},
            const std::stop_token &stop = {});
     [[nodiscard]] SchemaVersion version() const noexcept { return version_; }
+
+    /// Allowed number of labels for one subject.
     [[nodiscard]] Cardinality count() const noexcept { return count_; }
     [[nodiscard]] std::span<const Class> classes() const & noexcept { return classes_; }
     std::span<const Class> classes() const && = delete;
+
+    /// Find an exact class ID, returning null when it is absent.
     [[nodiscard]] const Class *find(ClassId id) const & noexcept;
     const Class *find(ClassId) const && = delete;
+
+    /// Resolve a canonical name or alias using exact byte matching.
     [[nodiscard]] const Class *resolve(std::string_view name) const & noexcept;
     const Class *resolve(std::string_view) const && = delete;
 
     /// Includes self. Unknown endpoints throw out_of_range.
     [[nodiscard]] bool is_a(ClassId child, ClassId ancestor) const;
+
+    /// Check label count, membership and uniqueness without modifying caller order.
     [[nodiscard]] LabelError check(std::span<const ClassId> labels) const;
 
 private:
@@ -110,14 +133,17 @@ struct ClassMap {
     auto operator<=>(const ClassMap &) const = default;
 };
 
+/// Distinguish retirement from an unspecified mapping that could not be resolved.
 enum class Mapping : std::uint8_t { mapped, split, retired, unresolved };
 
+/// Changes for one candidate source-to-target mapping.
 struct ClassChange {
     ClassMap link;
     Mapping mapping;
     bool merged = false, renamed = false, hierarchy = false, parts = false, skeleton = false;
 };
 
+/// A field restriction that existing annotations may violate after migration.
 enum class FieldRisk : std::uint8_t { removed, required, type, count, values };
 
 struct FieldConflict {
@@ -127,6 +153,7 @@ struct FieldConflict {
     bool operator==(const FieldConflict &) const = default;
 };
 
+/// A non-mutating comparison of two schemas, including potential field conflicts.
 struct Migration {
     SchemaVersion from, to;
     Cardinality before, after;

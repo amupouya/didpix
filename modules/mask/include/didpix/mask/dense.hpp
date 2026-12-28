@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Binary grid shapes, half-open windows and borrowed strided storage.
+
 #include <didpix/buf/view.hpp>
 #include <cstdint>
 #include <stop_token>
@@ -13,6 +16,7 @@ struct Shape {
     bool operator==(const Shape &) const = default;
 };
 
+/// Discrete grid coordinates, with Z defaulting to the first plane.
 struct Cell {
     std::uint32_t x, y, z = 0;
     bool operator==(const Cell &) const = default;
@@ -30,12 +34,19 @@ struct Run {
     bool operator==(const Run &) const = default;
 };
 
+/// Compute the checked product of the three extents.
 [[nodiscard]] std::uint64_t cells(Shape shape);
+
+/// Select every cell, including all depth planes.
 [[nodiscard]] Window full(Shape shape);
+
+/// Construct a half-open rectangle on the first depth plane.
 [[nodiscard]] Window rect(std::uint32_t x0, std::uint32_t y0, std::uint32_t x1, std::uint32_t y1);
 
 /// Check ordering and containment before subtracting unsigned coordinates.
 [[nodiscard]] Shape extent(Shape shape, Window window);
+
+/// Reject a cell outside any of the three extents.
 void check_cell(Shape shape, Cell cell);
 
 /// Cancellation throws runtime_error. Output buffers may be partially written
@@ -46,12 +57,22 @@ void checkpoint(const std::stop_token &stop);
 /// and signed strides use the buf contract. Only 0 and 1 are binary values.
 /// Keep storage live and unchanged throughout each read.
 using Dense = buf::View<const std::uint8_t, 3>;
+
+/// Borrow mutable binary cells with distinct writable locations.
 using Writable = buf::View<std::uint8_t, 3>;
+
+/// Interpret contiguous bytes in Z, Y, X order without copying.
 [[nodiscard]] Dense dense(std::span<const std::uint8_t> bytes, Shape shape);
+
+/// Bind a contiguous destination in Z, Y, X order.
 [[nodiscard]] Writable writable(std::span<std::uint8_t> bytes, Shape shape);
 [[nodiscard]] Shape shape(const Dense &input);
 [[nodiscard]] Shape shape(const Writable &output);
+
+/// Test a single binary cell at logical coordinates.
 [[nodiscard]] bool occupied(const Dense &input, Cell cell);
+
+/// Check the logical cells for values outside the binary alphabet.
 void validate(const Dense &input, const std::stop_token &stop = {});
 
 /// Copy only the requested window. Destination shape must match exactly.

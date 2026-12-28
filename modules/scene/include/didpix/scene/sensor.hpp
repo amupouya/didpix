@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file
+/// @brief Sensor descriptors and searchable time series with stable source identities.
+
 #include <didpix/scene/clock.hpp>
 #include <didpix/geo/frames.hpp>
 #include <optional>
@@ -9,6 +12,7 @@ namespace didpix::scene {
 
 using Id = std::uint64_t;
 
+/// Group sensor records by acquisition modality.
 enum class Kind : std::uint8_t { camera, lidar, depth, pose, radar, imu, other };
 
 struct Sensor {
@@ -25,6 +29,7 @@ struct Source {
     bool operator==(const Source &) const = default;
 };
 
+/// A raw observation retains its clock tick even when the payload is unavailable.
 struct Sample {
     Id id;
     std::int64_t tick;
@@ -33,6 +38,7 @@ struct Sample {
     std::optional<Id> calibration = {};
 };
 
+/// Pair normalized scene time with the original input row.
 struct Record {
     Sample sample;
     Time time;
@@ -48,6 +54,7 @@ void validate(const Sensor &sensor);
 /// instant and segment, with the smallest available sample ID winning.
 class Series {
 public:
+    /// Build the lookup indexes without retaining the caller's sample span.
     Series(Sensor sensor, std::span<const Sample> samples);
     [[nodiscard]] Sensor sensor() const noexcept { return sensor_; }
     [[nodiscard]] std::span<const Record> records() const & noexcept { return records_; }

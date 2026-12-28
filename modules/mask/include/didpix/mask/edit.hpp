@@ -1,13 +1,19 @@
 #pragma once
 
+/// @file
+/// @brief Binary brush strokes and reversible sparse tile patches.
+
 #include <didpix/mask/tiles.hpp>
 
 namespace didpix::mask {
 
+/// Add covered cells to the foreground or remove them.
 enum class Ink : std::uint8_t { paint, erase };
 
+/// Choose a planar disk or a volumetric sphere.
 enum class Brush : std::uint8_t { disk, sphere };
 
+/// Radius is measured in cells and includes the boundary.
 struct Stamp {
     Cell center;
     std::uint32_t radius;
@@ -22,6 +28,8 @@ struct Stamp {
 /// Preview a binary edit without changing its inputs.
 [[nodiscard]] Runs edit(const Runs &source, const Runs &ink, Ink action, std::size_t max_runs,
                         const std::stop_token &stop = {});
+
+/// Write the edited binary grid into caller-provided storage.
 void edit(const Dense &source, const Dense &ink, Ink action, const Writable &output,
           const std::stop_token &stop = {});
 
