@@ -2,3 +2,4 @@
 # objects, file formats or polygon types.
 didpix_declare(mask buf)
 add_subdirectory(dense)
+add_subdirectory(runs)
