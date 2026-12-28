@@ -71,3 +71,12 @@ didpix_library(scene.mesh
     SOURCES src/mesh.cpp
     TESTS tests/mesh.cpp
 )
+
+didpix_declare(scene.volume scene.sensor geo.grid mask.runs tensor.view mask.ops tensor.slice tensor.cast buf)
+didpix_library(scene.volume
+    PUBLIC scene.sensor geo.grid mask.runs tensor.view
+    PRIVATE mask.ops tensor.slice tensor.cast buf
+    HEADERS include/didpix/scene/volume.hpp
+    SOURCES src/volume.cpp
+    TESTS tests/volume.cpp
+)
