@@ -91,3 +91,11 @@ didpix_library(ann.edit
     SOURCES src/edit.cpp src/edit_size.cpp
     TESTS tests/edit.cpp
 )
+
+didpix_declare(ann.revision ann.edit)
+didpix_library(ann.revision
+    PUBLIC ann.edit
+    HEADERS include/didpix/ann/revision.hpp
+    SOURCES src/revision.cpp
+    TESTS tests/revision.cpp
+)
