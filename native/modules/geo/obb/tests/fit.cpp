@@ -13,8 +13,10 @@ using namespace didpix::geo;
 using std::numbers::pi;
 
 TEST(Fit, RotatedHullIgnoresRepeatedAndInteriorPoints) {
-    const Ring cloud{{1, -4.5}, {2, 1}, {-3, -1.5}, {7, 3.5}, {1, -4.5}, {3, 6.5}};
-    const auto before = cloud;
+    const auto points = [] {
+        return Ring{{1, -4.5}, {2, 1}, {-3, -1.5}, {7, 3.5}, {1, -4.5}, {3, 6.5}};
+    };
+    const auto cloud = points();
     const auto b = fit_obb(cloud);
     ASSERT_TRUE(b);
     EXPECT_NEAR(b->cx, 2, 1e-14);
@@ -22,7 +24,7 @@ TEST(Fit, RotatedHullIgnoresRepeatedAndInteriorPoints) {
     EXPECT_NEAR(b->w, 10, 1e-14);
     EXPECT_NEAR(b->h, 5, 1e-14);
     EXPECT_NEAR(b->angle, std::atan2(4., 3.), 1e-14);
-    EXPECT_EQ(cloud, before);
+    EXPECT_EQ(cloud, points());
 }
 
 TEST(Fit, ExplicitlyLossyForConcavityHolesAndSeparatedParts) {

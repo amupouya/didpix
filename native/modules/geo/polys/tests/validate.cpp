@@ -12,9 +12,8 @@ const Ring inner{{2, 2}, {6, 2}, {6, 4}, {2, 4}};
 
 TEST(Validate, RingRolesAreExplicitAndInputIsPreserved) {
     const Polys input{{outer, {inner}}};
-    const auto copy = input;
     EXPECT_EQ(validate(input).issue, PolyIssue::none);
-    EXPECT_EQ(input, copy);
+    EXPECT_EQ(input, (Polys{{outer, {inner}}}));
     EXPECT_EQ(validate(Polys{}).issue, PolyIssue::none);
 }
 
