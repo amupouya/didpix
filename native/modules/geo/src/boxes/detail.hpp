@@ -1,7 +1,7 @@
 #pragma once
 
 #include <didpix/geo/boxes.hpp>
-#include "../batch.hpp"
+#include "common/batch.hpp"
 
 #include <algorithm>
 #include <cmath>

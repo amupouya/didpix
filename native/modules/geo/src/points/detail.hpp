@@ -1,7 +1,7 @@
 #pragma once
 
 #include <didpix/geo/points.hpp>
-#include "../point_checks.hpp"
+#include "common/point_checks.hpp"
 
 #include <cmath>
 

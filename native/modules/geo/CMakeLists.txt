@@ -25,6 +25,7 @@ add_library(didpix::geo ALIAS didpix_geo)
 target_compile_features(didpix_geo PUBLIC cxx_std_20)
 target_include_directories(didpix_geo PUBLIC
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
+    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src"
 )
 
 if(DIDPIX_BUILD_TESTS)

@@ -1,6 +1,6 @@
 #pragma once
 #include <didpix/geo/paths.hpp>
-#include "../point_checks.hpp"
+#include "common/point_checks.hpp"
 #include <algorithm>
 #include <cmath>
 
