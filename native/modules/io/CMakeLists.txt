@@ -8,3 +8,10 @@ didpix_library(io.range
     SOURCES src/range.cpp
     TESTS tests/range.cpp
 )
+
+didpix_declare(io.file)
+didpix_library(io.file
+    HEADERS include/didpix/io/file.hpp
+    SOURCES src/file.cpp
+    TESTS tests/file.cpp
+)
