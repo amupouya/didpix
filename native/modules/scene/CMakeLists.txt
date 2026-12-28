@@ -53,3 +53,12 @@ didpix_library(scene.cloud
     SOURCES src/cloud.cpp
     TESTS tests/cloud.cpp
 )
+
+didpix_declare(scene.depth scene.calib mask.dense tensor.view buf tensor.cast)
+didpix_library(scene.depth
+    PUBLIC scene.calib mask.dense tensor.view buf
+    PRIVATE tensor.cast
+    HEADERS include/didpix/scene/depth.hpp
+    SOURCES src/depth.cpp
+    TESTS tests/depth.cpp
+)
