@@ -9,3 +9,12 @@ didpix_library(tensor.layout
     SOURCES src/layout.cpp
     TESTS tests/layout.cpp
 )
+
+didpix_declare(tensor.view tensor.layout buf)
+didpix_library(tensor.view
+    PUBLIC tensor.layout
+    PRIVATE buf
+    HEADERS include/didpix/tensor/view.hpp
+    SOURCES src/view.cpp
+    TESTS tests/view.cpp
+)
