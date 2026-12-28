@@ -2,6 +2,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cstdlib>
 #include <limits>
 #include <memory>
 #include <numeric>
@@ -104,6 +105,17 @@ TEST(View, RejectsOverrunOverflowAndWritableAlias) {
     EXPECT_THROW(Matrix(std::span{data}, {2, 2}, {0, 1}), std::invalid_argument);
     // Unique addresses alone do not prove separated stride envelopes.
     EXPECT_THROW(Matrix(std::span{data}, {3, 2}, {2, 3}), std::invalid_argument);
+}
+
+TEST(View, RejectsOversizedLogicalCountsEvenWithRepeatedAddresses) {
+    constexpr auto max = std::numeric_limits<std::size_t>::max();
+    int one[1]{};
+    EXPECT_THROW(Read(std::span{one}, {max, 2}, {0, 0}), std::overflow_error);
+    EXPECT_THROW(Matrix(std::span{one}, {2, max}), std::overflow_error);
+    Read broadcast(std::span{one}, {1, max}, {0, 0});
+    EXPECT_EQ(broadcast.size(), max);
+    EXPECT_EQ(&broadcast.at({0, max - 1}), one);
+    EXPECT_EQ(broadcast.footprint().size(), 1u);
 }
 
 TEST(View, PermutedVolumeAgreesWithEnumeratedSourceIndices) {

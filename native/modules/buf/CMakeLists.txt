@@ -8,6 +8,7 @@ didpix_library(buf
         include/didpix/buf/access.hpp
         include/didpix/buf/batch.hpp
     SOURCES
+        src/detail/alignment.hpp
         src/size.cpp
         src/view.cpp
         src/batch.cpp

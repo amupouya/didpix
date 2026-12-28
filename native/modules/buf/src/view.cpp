@@ -1,14 +1,13 @@
+#include "detail/alignment.hpp"
 #include <didpix/buf/view.hpp>
 
-#include <bit>
 #include <cstdint>
 
 namespace didpix::buf {
 
 void check_storage(std::span<const std::byte> storage, std::size_t required,
                    std::size_t alignment) {
-    if (!std::has_single_bit(alignment))
-        throw std::invalid_argument("Alignment must be a nonzero power of two");
+    detail::check_alignment(alignment);
     if (required > storage.size())
         throw std::length_error("Insufficient byte capacity");
     if (required && reinterpret_cast<std::uintptr_t>(storage.data()) % alignment)
