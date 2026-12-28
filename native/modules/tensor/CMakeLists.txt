@@ -44,3 +44,12 @@ didpix_library(tensor.cast
     SOURCES src/cast.cpp src/cast_float.cpp
     TESTS tests/cast.cpp
 )
+
+didpix_declare(tensor.quant tensor.layout tensor.view tensor.cast buf)
+didpix_library(tensor.quant
+    PUBLIC tensor.layout tensor.view
+    PRIVATE tensor.cast buf
+    HEADERS include/didpix/tensor/quant.hpp
+    SOURCES src/quant.cpp
+    TESTS tests/quant.cpp
+)
