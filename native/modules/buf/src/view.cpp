@@ -1,4 +1,4 @@
-#include "detail/alignment.hpp"
+#include "alignment.hpp"
 #include <didpix/buf/view.hpp>
 
 #include <cstdint>

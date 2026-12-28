@@ -1,4 +1,4 @@
-#include "detail/alignment.hpp"
+#include "alignment.hpp"
 #include <didpix/buf/batch.hpp>
 #include <didpix/buf/size.hpp>
 

@@ -9,20 +9,20 @@ didpix_library(geo.coords
     HEADERS
         include/didpix/geo/coords.hpp
     SOURCES
-        src/coords/detail/rows.hpp
-        src/coords/distance.cpp
-        src/coords/extrema.cpp
-        src/coords/nearest.cpp
-        src/coords/permute.cpp
-        src/coords/validate.cpp
-        src/coords/vector.cpp
+        src/coords_rows.hpp
+        src/coords_distance.cpp
+        src/coords_extrema.cpp
+        src/coords_nearest.cpp
+        src/coords_permute.cpp
+        src/coords_validate.cpp
+        src/coords_vector.cpp
     TESTS
-        tests/coords/distance.cpp
-        tests/coords/extrema.cpp
-        tests/coords/nearest.cpp
-        tests/coords/permute.cpp
-        tests/coords/validate.cpp
-        tests/coords/vector.cpp
+        tests/coords_distance.cpp
+        tests/coords_extrema.cpp
+        tests/coords_nearest.cpp
+        tests/coords_permute.cpp
+        tests/coords_validate.cpp
+        tests/coords_vector.cpp
 )
 
 # Robust orientation, collinearity, coplanarity and classification signs, including
@@ -35,9 +35,9 @@ didpix_library(geo.pred
     HEADERS
         include/didpix/geo/pred.hpp
     SOURCES
-        src/pred/batch.cpp
-        src/pred/detail/determinant.hpp
-        src/pred/sign.cpp
+        src/pred_batch.cpp
+        src/pred_determinant.hpp
+        src/pred_sign.cpp
     TESTS
         tests/pred.cpp
 )
@@ -50,25 +50,25 @@ didpix_library(geo.boxes
     HEADERS
         include/didpix/geo/boxes.hpp
     SOURCES
-        src/boxes/clip.cpp
-        src/boxes/convert.cpp
-        src/boxes/detail/ops.hpp
-        src/boxes/measure.cpp
-        src/boxes/overlap.cpp
-        src/boxes/pairs.cpp
-        src/boxes/relations.cpp
-        src/boxes/scale.cpp
-        src/boxes/validate.cpp
+        src/boxes_clip.cpp
+        src/boxes_convert.cpp
+        src/boxes_ops.hpp
+        src/boxes_measure.cpp
+        src/boxes_overlap.cpp
+        src/boxes_pairs.cpp
+        src/boxes_relations.cpp
+        src/boxes_scale.cpp
+        src/boxes_validate.cpp
     TESTS
-        tests/boxes/clip.cpp
-        tests/boxes/convert.cpp
-        tests/boxes/measure.cpp
-        tests/boxes/overlap.cpp
-        tests/boxes/pairs.cpp
-        tests/boxes/relations.cpp
-        tests/boxes/scale.cpp
-        tests/boxes/validate.cpp
-        tests/boxes/windows.cpp
+        tests/boxes_clip.cpp
+        tests/boxes_convert.cpp
+        tests/boxes_measure.cpp
+        tests/boxes_overlap.cpp
+        tests/boxes_pairs.cpp
+        tests/boxes_relations.cpp
+        tests/boxes_scale.cpp
+        tests/boxes_validate.cpp
+        tests/boxes_windows.cpp
 )
 
 # Affine and projective maps, crop, resize, flip, rotation, padding, inversion and point
@@ -80,8 +80,8 @@ didpix_library(geo.maps
     HEADERS
         include/didpix/geo/maps.hpp
     SOURCES
-        src/maps/image.cpp
-        src/maps/matrix.cpp
+        src/maps_image.cpp
+        src/maps_matrix.cpp
     TESTS
         tests/maps.cpp
 )
@@ -95,8 +95,8 @@ didpix_library(geo.frames
     HEADERS
         include/didpix/geo/frames.hpp
     SOURCES
-        src/frames/pose.cpp
-        src/frames/rotation.cpp
+        src/frames_pose.cpp
+        src/frames_rotation.cpp
     TESTS
         tests/frames.cpp
 )
@@ -110,26 +110,26 @@ didpix_library(geo.paths
     HEADERS
         include/didpix/geo/paths.hpp
     SOURCES
-        src/paths/clip.cpp
-        src/paths/detail/metric.hpp
-        src/paths/detail/ops.hpp
-        src/paths/detail/runs.hpp
-        src/paths/distance.cpp
-        src/paths/intersect.cpp
-        src/paths/length.cpp
-        src/paths/membership.cpp
-        src/paths/nearest.cpp
-        src/paths/project.cpp
-        src/paths/simplify.cpp
+        src/paths_clip.cpp
+        src/paths_metric.hpp
+        src/paths_ops.hpp
+        src/paths_runs.hpp
+        src/paths_distance.cpp
+        src/paths_intersect.cpp
+        src/paths_length.cpp
+        src/paths_membership.cpp
+        src/paths_nearest.cpp
+        src/paths_project.cpp
+        src/paths_simplify.cpp
     TESTS
-        tests/paths/clip.cpp
-        tests/paths/distance.cpp
-        tests/paths/intersect.cpp
-        tests/paths/length.cpp
-        tests/paths/membership.cpp
-        tests/paths/nearest.cpp
-        tests/paths/project.cpp
-        tests/paths/simplify.cpp
+        tests/paths_clip.cpp
+        tests/paths_distance.cpp
+        tests/paths_intersect.cpp
+        tests/paths_length.cpp
+        tests/paths_membership.cpp
+        tests/paths_nearest.cpp
+        tests/paths_project.cpp
+        tests/paths_simplify.cpp
 )
 
 # Intrinsics, distortion, rectification, projection, rays, triangulation, metric depth,
@@ -141,12 +141,12 @@ didpix_library(geo.camera
     HEADERS
         include/didpix/geo/camera.hpp
     SOURCES
-        src/camera/lens.cpp
-        src/camera/project.cpp
-        src/camera/stereo.cpp
+        src/camera_lens.cpp
+        src/camera_project.cpp
+        src/camera_stereo.cpp
     TESTS
-        tests/camera/lens.cpp
-        tests/camera/stereo.cpp
+        tests/camera_lens.cpp
+        tests/camera_stereo.cpp
 )
 
 # Lattice origin, axes, spacing, indexing, voxel membership and sections. No voxel payloads.
@@ -172,23 +172,23 @@ didpix_library(geo.polys
     HEADERS
         include/didpix/geo/polys.hpp
     SOURCES
-        src/polys/boolean.cpp
-        src/polys/contains.cpp
-        src/polys/detail/backend.hpp
-        src/polys/detail/ops.hpp
-        src/polys/measure.cpp
-        src/polys/minimum.cpp
-        src/polys/overlap.cpp
-        src/polys/ring.cpp
-        src/polys/validate.cpp
+        src/polys_boolean.cpp
+        src/polys_contains.cpp
+        src/polys_backend.hpp
+        src/polys_ops.hpp
+        src/polys_measure.cpp
+        src/polys_minimum.cpp
+        src/polys_overlap.cpp
+        src/polys_ring.cpp
+        src/polys_validate.cpp
     TESTS
-        tests/polys/boolean.cpp
-        tests/polys/contains.cpp
-        tests/polys/measure.cpp
-        tests/polys/minimum.cpp
-        tests/polys/overlap.cpp
-        tests/polys/ring.cpp
-        tests/polys/validate.cpp
+        tests/polys_boolean.cpp
+        tests/polys_contains.cpp
+        tests/polys_measure.cpp
+        tests/polys_minimum.cpp
+        tests/polys_overlap.cpp
+        tests/polys_ring.cpp
+        tests/polys_validate.cpp
 )
 
 # Faces, normals, area, ray hits, nearest surface and face-to-voxel correspondence.
@@ -199,13 +199,13 @@ didpix_library(geo.mesh
     HEADERS
         include/didpix/geo/mesh.hpp
     SOURCES
-        src/mesh/query.cpp
-        src/mesh/surface.cpp
-        src/mesh/voxels.cpp
+        src/mesh_query.cpp
+        src/mesh_surface.cpp
+        src/mesh_voxels.cpp
     TESTS
-        tests/mesh/query.cpp
-        tests/mesh/surface.cpp
-        tests/mesh/voxels.cpp
+        tests/mesh_query.cpp
+        tests/mesh_surface.cpp
+        tests/mesh_voxels.cpp
 )
 
 # Oriented rectangles, canonical forms, corners, exact conversion, explicit fitting, clipping
@@ -217,18 +217,18 @@ didpix_library(geo.obb
     HEADERS
         include/didpix/geo/obb.hpp
     SOURCES
-        src/obb/corners.cpp
-        src/obb/detail/ops.hpp
-        src/obb/fit.cpp
-        src/obb/overlap.cpp
-        src/obb/relations.cpp
-        src/obb/validate.cpp
+        src/obb_corners.cpp
+        src/obb_ops.hpp
+        src/obb_fit.cpp
+        src/obb_overlap.cpp
+        src/obb_relations.cpp
+        src/obb_validate.cpp
     TESTS
-        tests/obb/corners.cpp
-        tests/obb/fit.cpp
-        tests/obb/overlap.cpp
-        tests/obb/relations.cpp
-        tests/obb/validate.cpp
+        tests/obb_corners.cpp
+        tests/obb_fit.cpp
+        tests/obb_overlap.cpp
+        tests/obb_relations.cpp
+        tests/obb_validate.cpp
 )
 
 # Full 3D orientation, volume, containment, plane clipping, footprint, intersection and
@@ -240,12 +240,12 @@ didpix_library(geo.cuboids
     HEADERS
         include/didpix/geo/cuboids.hpp
     SOURCES
-        src/cuboids/detail/shape.hpp
-        src/cuboids/shape.cpp
-        src/cuboids/solid.cpp
+        src/cuboids_shape.hpp
+        src/cuboids_shape.cpp
+        src/cuboids_solid.cpp
     TESTS
-        tests/cuboids/shape.cpp
-        tests/cuboids/solid.cpp
+        tests/cuboids_shape.cpp
+        tests/cuboids_solid.cpp
 )
 
 # Map complete shapes, preserve input indices and report exact versus enclosing results. Pixel
@@ -257,12 +257,12 @@ didpix_library(geo.warp
     HEADERS
         include/didpix/geo/warp.hpp
     SOURCES
-        src/warp/detail/map.hpp
-        src/warp/path.cpp
-        src/warp/region.cpp
-        src/warp/spatial.cpp
+        src/warp_map.hpp
+        src/warp_path.cpp
+        src/warp_region.cpp
+        src/warp_spatial.cpp
     TESTS
-        tests/warp/path.cpp
-        tests/warp/region.cpp
-        tests/warp/spatial.cpp
+        tests/warp_path.cpp
+        tests/warp_region.cpp
+        tests/warp_spatial.cpp
 )

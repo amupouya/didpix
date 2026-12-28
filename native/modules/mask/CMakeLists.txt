@@ -8,8 +8,8 @@ didpix_library(mask.dense
     HEADERS
         include/didpix/mask/dense.hpp
     SOURCES
-        src/dense/domain.cpp
-        src/dense/view.cpp
+        src/dense_domain.cpp
+        src/dense_view.cpp
     TESTS
         tests/dense.cpp
 )
@@ -21,8 +21,8 @@ didpix_library(mask.runs
     HEADERS
         include/didpix/mask/runs.hpp
     SOURCES
-        src/runs/decode.cpp
-        src/runs/runs.cpp
+        src/runs_decode.cpp
+        src/runs.cpp
     TESTS
         tests/runs.cpp
 )
@@ -69,11 +69,11 @@ didpix_library(mask.edit
     HEADERS
         include/didpix/mask/edit.hpp
     SOURCES
-        src/edit/brush.cpp
-        src/edit/patch.cpp
+        src/edit_brush.cpp
+        src/edit_patch.cpp
     TESTS
-        tests/edit/brush.cpp
-        tests/edit/patch.cpp
+        tests/edit_brush.cpp
+        tests/edit_patch.cpp
 )
 
 didpix_declare(mask.measure mask.dense mask.runs mask.tiles)
