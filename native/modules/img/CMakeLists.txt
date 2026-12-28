@@ -56,3 +56,12 @@ didpix_library(img.filter
     SOURCES src/filter.cpp
     TESTS tests/filter.cpp
 )
+
+didpix_declare(img.edge img.view)
+didpix_library(img.edge
+    PUBLIC img.view
+    BACKEND opencv.cmake
+    HEADERS include/didpix/img/edge.hpp
+    SOURCES src/edge.cpp
+    TESTS tests/edge.cpp
+)
