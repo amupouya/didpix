@@ -106,9 +106,10 @@ Follow a module link to browse its public C++ headers.
 | [img](modules/img/include/didpix/img) | Convert color, warp and filter images, measure quality and prepare tensors. |
 | [scene](modules/scene/include/didpix/scene) | Align sensor timestamps and handle calibration, depth, point clouds, meshes and volumes. |
 | [ann](modules/ann/include/didpix/ann) | Define label schemas, attach shapes, track objects and manage proposals, reviews and revisions. |
+| [data](modules/data/include/didpix/data) | Page immutable snapshots, filter and group samples, trace origins, validate splits, summarize slices and preview reversible changes. |
 
 The remaining [module directories](modules) declare dependencies for future
-dataset, media, format, storage, pipeline, model, prediction and evaluation
+media, format, storage, pipeline, model, prediction and evaluation
 work. The [apps](apps/README.md) directory describes how tools will combine
 these modules. There are no runnable apps in this snapshot.
 
