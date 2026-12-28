@@ -18,12 +18,6 @@ Index cut(double x, Index lo, Index hi) {
 }
 
 Index crossing(geo::Point2 a, geo::Point2 b, double y, Index lo, Index hi) {
-    if (a.x == b.x)
-        return cut(a.x, lo, hi);
-    if (a.x <= lo + .5 && b.x <= lo + .5)
-        return lo;
-    if (a.x > hi - .5 && b.x > hi - .5)
-        return hi;
     // Interpolation is a hint only. Check both neighboring centers with
     // exact signs, including ties and cancellation at large offsets.
     const auto left = [&](Index x) { return geo::orientation(a, b, {x + .5, y}) > 0; };
@@ -139,12 +133,19 @@ mask::Runs Fill::runs(mask::Window w, std::size_t limit, const std::stop_token &
         while (next != edges_.end() && next->first == y)
             active.push_back(&*next++);
         cuts.clear();
-        // Vertical crossings stay fixed until the next edge event. Reuse
-        // the sorted spans across that slab, even if the whole slab is empty.
+        // Vertical edges and edges wholly outside the crop have constant
+        // cuts. Skip an entire empty slab, even for very tall sparse grids.
         auto until = next == edges_.end() ? w.end.y : std::min(w.end.y, next->first);
         for (const auto *e : active) {
-            until = std::min(until, e->a.x == e->b.x ? e->end : y + 1);
-            cuts.push_back(crossing(e->a, e->b, y + .5, w.begin.x, w.end.x));
+            const auto lo = w.begin.x, hi = w.end.x;
+            const auto a = e->a, b = e->b;
+            if (a.x == b.x || std::max(a.x, b.x) <= lo + .5 || std::min(a.x, b.x) > hi - .5) {
+                until = std::min(until, e->end);
+                cuts.push_back(cut(a.x, lo, hi));
+            } else {
+                until = y + 1;
+                cuts.push_back(crossing(a, b, y + .5, lo, hi));
+            }
         }
         std::sort(cuts.begin(), cuts.end());
         if (cuts.size() % 2)
@@ -153,11 +154,12 @@ mask::Runs Fill::runs(mask::Window w, std::size_t limit, const std::stop_token &
         for (std::size_t i = 0; i < cuts.size(); i += 2) {
             if (cuts[i] == cuts[i + 1])
                 continue;
-            if (!used || cuts[used - 1] != cuts[i])
+            if (used && cuts[used - 1] == cuts[i]) {
+                cuts[used - 1] = cuts[i + 1];
+            } else {
                 cuts[used++] = cuts[i];
-            else
-                --used;
-            cuts[used++] = cuts[i + 1];
+                cuts[used++] = cuts[i + 1];
+            }
         }
         if (!used)
             y = until;

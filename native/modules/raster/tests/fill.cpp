@@ -62,6 +62,19 @@ TEST(Fill, SparseExtremesAndNarrowGap) {
     EXPECT_EQ(Fill({}, s, 0).runs(mask::full(s), 0), mask::Runs(s));
     geo::Polys walls{{rect(0, 0, 1, m), {}}, {rect(m - 2, 0, m, m), {}}};
     EXPECT_EQ(Fill(walls, s, 8).runs(mask::rect(1, 0, m - 2, m), 0), mask::Runs(s));
+    walls[0].shell[2].x = 2;
+    walls[1].shell[3].x = m - 3;
+    EXPECT_EQ(Fill(walls, s, 8).runs(mask::rect(2, 0, m - 3, m), 0), mask::Runs(s));
+}
+
+TEST(Fill, ExactSignsRecoverCentersLostInInterpolation) {
+    // At this scale interpolating along x=y rounds all four crossings
+    // to zero. The first covered center must still lie on the diagonal.
+    constexpr double far = 0x1p60;
+    const mask::Shape grid{4, 4};
+    geo::Polys p{{{{-far, -far}, {far, far}, {far, -far}}, {}}};
+    EXPECT_EQ(Fill(p, grid, 3).runs(mask::full(grid), 4),
+              (mask::Runs(grid, {{0, 0, 0, 4}, {0, 1, 1, 4}, {0, 2, 2, 4}, {0, 3, 3, 4}})));
 }
 
 TEST(Fill, RejectInvalidGeometryWindowsBudgetsAndCancellation) {
