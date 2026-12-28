@@ -61,3 +61,17 @@ didpix_library(mask.ops
     TESTS
         tests/ops.cpp
 )
+
+didpix_declare(mask.edit mask.dense mask.runs mask.tiles mask.ops)
+didpix_library(mask.edit
+    PUBLIC mask.dense mask.runs mask.tiles
+    PRIVATE mask.ops
+    HEADERS
+        include/didpix/mask/edit.hpp
+    SOURCES
+        src/edit/brush.cpp
+        src/edit/patch.cpp
+    TESTS
+        tests/edit/brush.cpp
+        tests/edit/patch.cpp
+)
