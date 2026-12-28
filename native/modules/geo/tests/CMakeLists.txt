@@ -27,3 +27,12 @@ didpix_add_tests(geo paths
     paths/clip.cpp
     paths/simplify.cpp
 )
+
+didpix_add_tests(geo polys
+    polys/validate.cpp
+    polys/ring.cpp
+    polys/measure.cpp
+    polys/contains.cpp
+    polys/boolean.cpp
+    polys/overlap.cpp
+)

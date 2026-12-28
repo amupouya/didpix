@@ -20,6 +20,12 @@ add_library(didpix_geo STATIC
     src/paths/nearest.cpp
     src/paths/clip.cpp
     src/paths/simplify.cpp
+    src/polys/validate.cpp
+    src/polys/ring.cpp
+    src/polys/measure.cpp
+    src/polys/contains.cpp
+    src/polys/boolean.cpp
+    src/polys/overlap.cpp
 )
 add_library(didpix::geo ALIAS didpix_geo)
 target_compile_features(didpix_geo PUBLIC cxx_std_20)
@@ -27,10 +33,6 @@ target_include_directories(didpix_geo PUBLIC
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
     PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src"
 )
-
-if(DIDPIX_BUILD_TESTS)
-    add_subdirectory(tests)
-endif()
 
 # Fixed-size integer fallback for ambiguous orientation tests. The header
 # remains private and the dependency's examples and tests are never configured.
@@ -42,3 +44,27 @@ FetchContent_Declare(wide_integer
 )
 FetchContent_MakeAvailable(wide_integer)
 target_include_directories(didpix_geo SYSTEM PRIVATE "${wide_integer_SOURCE_DIR}")
+
+# Use the stable, reentrant C API. Keep GEOS headers out of the public interface.
+find_package(GEOS 3.13 CONFIG QUIET)
+if(NOT TARGET GEOS::geos_c)
+    block()
+        set(BUILD_SHARED_LIBS ON)
+        FetchContent_Declare(geos
+            URL https://codeload.github.com/libgeos/geos/tar.gz/refs/tags/3.13.1
+            URL_HASH SHA256=724788988fa32a59b3853b876b3d865595c11dfcda7883e4e6a78e44334ac8ce
+            SYSTEM
+        )
+        FetchContent_MakeAvailable(geos)
+        if(WIN32 AND DIDPIX_BUILD_TESTS)
+            # Test discovery runs the executable before a package is installed.
+            set_target_properties(geos geos_c PROPERTIES
+                RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/tests")
+        endif()
+    endblock()
+endif()
+target_link_libraries(didpix_geo PRIVATE GEOS::geos_c)
+
+if(DIDPIX_BUILD_TESTS)
+    add_subdirectory(tests)
+endif()
