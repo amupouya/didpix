@@ -37,3 +37,12 @@ didpix_library(img.tone
     SOURCES src/tone.cpp
     TESTS tests/tone.cpp
 )
+
+didpix_declare(img.warp img.view geo.maps)
+didpix_library(img.warp
+    PUBLIC img.view geo.maps
+    BACKEND opencv.cmake
+    HEADERS include/didpix/img/warp.hpp
+    SOURCES src/warp.cpp
+    TESTS tests/warp.cpp
+)
