@@ -41,3 +41,12 @@ didpix_library(ann.visibility
     SOURCES src/visibility.cpp
     TESTS tests/visibility.cpp
 )
+
+didpix_declare(ann.track ann.object ann.shape ann.visibility scene.sensor scene.clock geo.frames geo.coords geo.obb geo.boxes geo.cuboids)
+didpix_library(ann.track
+    PUBLIC ann.object ann.shape ann.visibility scene.sensor scene.clock
+    PRIVATE geo.frames geo.coords geo.obb geo.boxes geo.cuboids
+    HEADERS include/didpix/ann/track.hpp
+    SOURCES src/track.cpp src/track_interpolate.cpp
+    TESTS tests/track.cpp
+)
