@@ -14,9 +14,10 @@ void add_count(Id &value, Id increment) {
     value += increment;
 }
 } // namespace
-Distribution summarize(const Snapshot &snapshot, const Selection &selection, ann::Layer layer,
-                       Limits l) {
-    require(snapshot.version() == selection.version() && layer <= ann::Layer::reference);
+Distribution summarize(const Snapshot &snapshot, const Selection &selection,
+                       decltype(Document::layer) layer, Limits l) {
+    require(snapshot.version() == selection.version() &&
+            layer <= decltype(Document::layer)::reference);
     l.check(selection.items().size());
     Distribution out{.snapshot = snapshot.version()};
     using Occurrence = std::tuple<Id, Focus, Key>;

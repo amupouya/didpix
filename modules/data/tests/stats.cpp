@@ -66,3 +66,24 @@ TEST(Stats, MissingGroupAndBoundedExamples) {
     EXPECT_EQ(result.groups[0].examples.size(), 1u);
 }
 } // namespace didpix::data
+
+namespace didpix::data {
+TEST(Stats, RejectsStaleObjectFocusAndPreservesUnknownDenominators) {
+    Document doc{{5, 2}, 1};
+    Label label{{5, {1, 2}}, 4};
+    Sample r{
+        .ref = {{1, 8}, 2}, .documents = {&doc, 1}, .labels = {&label, 1}, .labels_complete = true};
+    Snapshot s({{1, 8}}, {&r, 1});
+    Subject old{r.ref, Focus{5, {1, 1}}};
+    Selection stale(s.version(), Level::object, {&old, 1});
+    EXPECT_THROW((void)summarize(s, stale), std::invalid_argument);
+    Histogram a({{}, 0, {0, 1}});
+    EXPECT_FALSE(a.mean());
+    EXPECT_FALSE(a.variance());
+    std::stop_source stop;
+    stop.request_stop();
+    Measure batch[]{{3}, {4}};
+    EXPECT_THROW(a.add(batch, {.stop = stop.get_token()}), Cancelled);
+    EXPECT_EQ(a.count(), 0u);
+}
+} // namespace didpix::data

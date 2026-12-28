@@ -14,13 +14,14 @@ struct Distribution {
         Id label, samples, objects, occurrences;
     };
     std::vector<Class> classes;
-    std::optional<scene::Time> first, last;
+    decltype(Slot::time) first, last;
     std::optional<Id> timebase;
     bool incomparable = false;
 };
 /// Counts scoped coverage records separately from unique document objects.
 Distribution summarize(const Snapshot &, const Selection &,
-                       ann::Layer layer = ann::Layer::annotation, Limits = {});
+                       decltype(Document::layer) layer = decltype(Document::layer)::annotation,
+                       Limits = {});
 enum class Status { valid, missing, invalid, excluded };
 struct Measure {
     double value;
