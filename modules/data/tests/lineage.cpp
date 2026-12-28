@@ -77,3 +77,33 @@ TEST(Lineage, MosaicHoldsParentOrdinalsAndRecordedCorrespondences) {
     EXPECT_THROW((void)graph.trace(output, Walk::ancestors, {.stop = stop.get_token()}), Cancelled);
 }
 } // namespace didpix::data
+namespace didpix::data {
+TEST(Lineage, CropReplayKeepsTheSameDrawsAndExplicitEvidenceGaps) {
+    Ref source{{1, 4}, 0}, crop{{1, 5}, 0}, replay{{1, 6}, 0}, hidden{{2, 1}, 0},
+        redacted{{1, 7}, 0};
+    Node first{
+        crop, Origin::derived, Version{3, 1}, Version{8, 2}, Version{12, 1}, {}, Version{17, 3},
+        42};
+    auto second = first;
+    second.ref = replay;
+    second.recipe->revision++;
+    second.loss.reset();
+    Node nodes[]{{source, Origin::original},
+                 first,
+                 second,
+                 {hidden, Origin::external},
+                 {redacted, Origin::derived, Version{8, 1}}};
+    Edge edges[]{{crop, source, 0, 0, Version{41, 1}},
+                 {replay, source, 0, 0, Version{42, 1}},
+                 {redacted, hidden, 0, 0}};
+    Lineage g(nodes, edges);
+    EXPECT_EQ(g.find(crop)->draws, g.find(replay)->draws);
+    EXPECT_NE(g.find(crop)->recipe, g.find(replay)->recipe);
+    EXPECT_EQ(g.find(crop)->loss->id, 17u);
+    EXPECT_FALSE(g.find(replay)->loss);
+    auto t = g.trace(redacted);
+    EXPECT_FALSE(t.complete);
+    ASSERT_EQ(t.gaps.size(), 1u);
+    EXPECT_EQ(t.gaps[0], hidden);
+}
+} // namespace didpix::data

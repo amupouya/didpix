@@ -1,4 +1,5 @@
 #include <didpix/data/snapshot.hpp>
+#include <map>
 #include <gtest/gtest.h>
 #include <array>
 namespace didpix::data {
@@ -54,5 +55,38 @@ TEST(Snapshot, SortedBatchesAreAdoptedWithoutPayloadCopies) {
     EXPECT_EQ(s.find({4, 5}), batches[1].find({4, 5}));
     std::swap(batches[0], batches[1]);
     EXPECT_THROW((void)Snapshot::from_blocks({{4, 2}}, batches), std::invalid_argument);
+}
+} // namespace didpix::data
+namespace didpix::data {
+TEST(Snapshot, MultiBlockMergeAgainstOrderedMap) {
+    std::map<Id, Id> expected;
+    std::vector<Sample> input;
+    for (Id i = 0; i < 513; i += 2) {
+        input.push_back({{{5, i}, 1}});
+        expected[i] = 1;
+    }
+    Snapshot base({{5, 3}}, input, 13);
+    std::vector<Patch> edits;
+    for (Id i = 0; i < 540; i += 3) {
+        if (expected.contains(i) && i % 4 == 0) {
+            expected.erase(i);
+            edits.push_back({{5, i}, {}});
+        } else {
+            expected[i] = 2;
+            edits.push_back({{5, i}, Sample{{{5, i}, 2}}});
+        }
+    }
+    CopyStats stats;
+    auto s = base.derive({{5, 4}, {{5, 3}}}, edits, stats);
+    ASSERT_EQ(s.size(), expected.size());
+    std::size_t n = 0;
+    for (auto [k, v] : expected) {
+        EXPECT_EQ(s.at(n++).ref, (Ref{{5, k}, v}));
+    }
+    EXPECT_EQ(base.size(), 257u);
+    std::stop_source stop;
+    stop.request_stop();
+    EXPECT_THROW((void)base.derive({{5, 4}, {{5, 3}}}, edits, stats, {.stop = stop.get_token()}),
+                 Cancelled);
 }
 } // namespace didpix::data
