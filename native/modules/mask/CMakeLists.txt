@@ -8,8 +8,8 @@ didpix_library(mask.dense
     HEADERS
         include/didpix/mask/dense.hpp
     SOURCES
-        src/dense.cpp
-        src/domain.cpp
+        src/dense/domain.cpp
+        src/dense/view.cpp
     TESTS
         tests/dense.cpp
 )
@@ -21,8 +21,8 @@ didpix_library(mask.runs
     HEADERS
         include/didpix/mask/runs.hpp
     SOURCES
-        src/decode.cpp
-        src/runs.cpp
+        src/runs/decode.cpp
+        src/runs/runs.cpp
     TESTS
         tests/runs.cpp
 )
