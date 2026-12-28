@@ -103,3 +103,13 @@ didpix_library(img.quality
     SOURCES src/quality.cpp
     TESTS tests/quality.cpp
 )
+
+didpix_declare(img.hash img.view img.warp)
+didpix_library(img.hash
+    PUBLIC img.view
+    PRIVATE img.warp
+    BACKEND opencv.cmake
+    HEADERS include/didpix/img/hash.hpp
+    SOURCES src/hash.cpp
+    TESTS tests/hash.cpp
+)
