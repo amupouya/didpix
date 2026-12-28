@@ -92,3 +92,24 @@ TEST(Sample, StreamingInspectionAndDistinctFrames) {
     EXPECT_EQ(inspect(rows, {}, false).issues.front().row, 1u);
 }
 } // namespace didpix::data
+
+namespace didpix::data {
+TEST(Sample, MillionKeysFitBoundedStreamingInspection) {
+    constexpr std::size_t chunk = 2048, total = 1000000;
+    std::vector<Sample> batch(chunk);
+    std::size_t visited = 0, peak = 0;
+    while (visited < total) {
+        auto n = std::min(chunk, total - visited);
+        for (std::size_t i = 0; i < n; ++i)
+            batch[i].ref = {{7, visited + i}, 1};
+        auto part = std::span<const Sample>(batch).first(n);
+        auto report = inspect(part, {.rows = chunk, .bytes = 0, .output = 0}, false);
+        ASSERT_TRUE(report.valid());
+        ASSERT_EQ(report.examined, n);
+        peak = std::max(peak, part.size_bytes());
+        visited += n;
+    }
+    EXPECT_EQ(visited, total);
+    EXPECT_EQ(peak, chunk * sizeof(Sample));
+}
+} // namespace didpix::data

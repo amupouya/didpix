@@ -54,3 +54,35 @@ TEST(Split, ChronologySupportAndOutputCaps) {
     EXPECT_THROW((void)Split(rows, {}, nullptr, rules), std::overflow_error);
 }
 } // namespace didpix::data
+
+namespace didpix::data {
+TEST(Split, NewSweepAndCropHaveIndependentLocksAndWitnesses) {
+    Ref a{{1, 11}, 0}, b{{1, 12}, 0}, fresh{{1, 13}, 0}, test{{1, 21}, 0}, crop{{1, 22}, 0};
+    Node nodes[]{{a, Origin::original},
+                 {b, Origin::original},
+                 {fresh, Origin::original},
+                 {test, Origin::original},
+                 {crop, Origin::derived, Version{4, 1}}};
+    Edge parent{crop, test, 0, 0};
+    Lineage graph(nodes, {&parent, 1});
+    Partition parts[]{{0}, {1, true}};
+    Relation hard[]{Relation::ancestry, Relation::drive, Relation::duplicate};
+    Group g{Relation::drive, 0, 3};
+    Membership links[]{{g, a, 1},
+                       {g, b, 2},
+                       {g, fresh, 3},
+                       {{Relation::duplicate, 0, 1}, b, 4},
+                       {{Relation::duplicate, 0, 1}, test, 5}};
+    Assignment rows[]{
+        {a, 0, 0, true}, {b, 0, 0}, {fresh, {}, 0}, {test, 1, 1, true}, {crop, {}, {}}};
+    Split units(rows, {links, 3}, &graph, {parts, hard});
+    EXPECT_TRUE(units.eligible(fresh, 0));
+    EXPECT_FALSE(units.eligible(fresh, 1));
+    EXPECT_FALSE(units.eligible(crop, 0));
+    EXPECT_FALSE(units.eligible(crop, 1));
+    Split merged(rows, links, &graph, {parts, hard});
+    EXPECT_FALSE(merged.report().valid());
+    EXPECT_FALSE(merged.eligible(fresh, 0));
+    EXPECT_TRUE(merged.components().path(b, test));
+}
+} // namespace didpix::data

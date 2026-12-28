@@ -1,4 +1,5 @@
 #include <didpix/data/group.hpp>
+#include <algorithm>
 #include <gtest/gtest.h>
 #include <array>
 namespace didpix::data {
@@ -44,5 +45,38 @@ TEST(Group, SkewedMembershipAvoidsPairs) {
     auto groups = Groups(keys, facts).components(std::array{Relation::video}, {.bytes = 8000000});
     EXPECT_EQ(groups.leader(keys.back()), keys.front());
     EXPECT_THROW((void)groups.path(keys.front(), keys.back(), {.output = 0}), std::length_error);
+}
+} // namespace didpix::data
+
+namespace didpix::data {
+TEST(Group, PermutedComponentsMatchIndependentFloodFill) {
+    std::vector<Ref> keys;
+    for (Id i = 0; i < 64; ++i)
+        keys.push_back({{4, i}, 0});
+    std::vector<Membership> facts;
+    bool adjacency[64][64]{};
+    for (Id i = 0; i < 54; ++i) {
+        Id j = (i * 17 + 2) % 60;
+        Group g{Relation::session, 1, i};
+        facts.push_back({g, keys[i], i});
+        facts.push_back({g, keys[j], i + 100});
+        adjacency[i][j] = adjacency[j][i] = true;
+    }
+    for (int pass = 0; pass < 2; ++pass) {
+        Components graph(keys, facts, std::array{Relation::session});
+        for (std::size_t i = 0; i < 64; ++i) {
+            std::vector<std::size_t> queue{i};
+            bool seen[64]{};
+            seen[i] = true;
+            for (std::size_t j = 0; j < queue.size(); ++j)
+                for (std::size_t k = 0; k < 64; ++k)
+                    if (adjacency[queue[j]][k] && !seen[k]) {
+                        seen[k] = true;
+                        queue.push_back(k);
+                    }
+            EXPECT_EQ(graph.leader(keys[i]), keys[*std::min_element(queue.begin(), queue.end())]);
+        }
+        std::reverse(facts.begin(), facts.end());
+    }
 }
 } // namespace didpix::data

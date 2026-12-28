@@ -48,3 +48,32 @@ TEST(Lineage, IterativeLongHistory) {
     EXPECT_EQ(t.roots.front().revision, 0u);
 }
 } // namespace didpix::data
+
+namespace didpix::data {
+TEST(Lineage, MosaicHoldsParentOrdinalsAndRecordedCorrespondences) {
+    std::vector<Node> nodes;
+    std::vector<Edge> edges;
+    Ref output{{2, 100}, 1};
+    for (Id i = 0; i < 4; ++i) {
+        Ref input{{2, 8 - i}, 0};
+        nodes.push_back({input, Origin::original});
+        edges.push_back({output, input, 1, i, Version{i, 5}});
+    }
+    nodes.push_back({output,
+                     Origin::derived,
+                     Version{7, 1},
+                     Version{8, 2},
+                     Version{12, 1},
+                     {},
+                     Version{17, 3},
+                     42});
+    Lineage graph(nodes, edges);
+    EXPECT_EQ(graph.trace(output).roots.size(), 4u);
+    EXPECT_EQ(graph.parents(output)[3].input.key.id, 5u);
+    EXPECT_EQ(graph.parents(output)[2].correspondence->id, 2u);
+    EXPECT_EQ(graph.find(output)->seed, 42u);
+    std::stop_source stop;
+    stop.request_stop();
+    EXPECT_THROW((void)graph.trace(output, Walk::ancestors, {.stop = stop.get_token()}), Cancelled);
+}
+} // namespace didpix::data
