@@ -32,3 +32,11 @@ didpix_library(io.stream
     SOURCES src/stream.cpp
     TESTS tests/stream.cpp
 )
+
+didpix_declare(io.atomic io.stream)
+didpix_library(io.atomic
+    PUBLIC io.stream
+    HEADERS include/didpix/io/atomic.hpp
+    SOURCES src/atomic.cpp
+    TESTS tests/atomic.cpp
+)
