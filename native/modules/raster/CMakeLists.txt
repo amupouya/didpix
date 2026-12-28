@@ -19,3 +19,11 @@ didpix_library(raster.contours
     SOURCES src/contours.cpp
     TESTS tests/contours.cpp
 )
+
+didpix_declare(raster.audit geo.polys mask.dense mask.runs mask.tiles raster.contours)
+didpix_library(raster.audit
+    PUBLIC geo.polys mask.dense mask.runs mask.tiles raster.contours
+    HEADERS include/didpix/raster/audit.hpp
+    SOURCES src/audit.cpp
+    TESTS tests/audit.cpp
+)
