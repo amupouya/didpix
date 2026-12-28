@@ -10,3 +10,12 @@ didpix_library(img.view
     SOURCES src/view.cpp
     TESTS tests/view.cpp
 )
+
+didpix_declare(img.prep img.view tensor.view buf tensor.cast)
+didpix_library(img.prep
+    PUBLIC img.view tensor.view
+    PRIVATE buf tensor.cast
+    HEADERS include/didpix/img/prep.hpp
+    SOURCES src/prep.cpp
+    TESTS tests/prep.cpp
+)
