@@ -26,3 +26,12 @@ didpix_library(scene.sync
     SOURCES src/sync.cpp
     TESTS tests/sync.cpp
 )
+
+didpix_declare(scene.calib scene.sensor geo.camera buf)
+didpix_library(scene.calib
+    PUBLIC scene.sensor geo.camera
+    PRIVATE buf
+    HEADERS include/didpix/scene/calib.hpp
+    SOURCES src/calib.cpp
+    TESTS tests/calib.cpp
+)
