@@ -1,6 +1,7 @@
 #pragma once
 
 #include <didpix/geo/boxes.hpp>
+#include "../batch.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -9,6 +10,9 @@
 #include <stdexcept>
 
 namespace didpix::geo::box_detail {
+
+using detail::check_batch;
+using detail::disjoint;
 
 inline BoxIssue issue(XYXY b) {
     if (!std::isfinite(b.x1) || !std::isfinite(b.y1) || !std::isfinite(b.x2) ||
@@ -74,23 +78,6 @@ inline double area(double width, double height) {
 template <class Box> void require_valid(Box b) {
     if (issue(b) != BoxIssue::none)
         throw std::invalid_argument("Boxes require finite coordinates and positive extents");
-}
-
-template <class In, class Out> void disjoint(std::span<const In> input, std::span<Out> output) {
-    if (input.empty() || output.empty())
-        return;
-    // std::less orders pointers even across unrelated allocations. Strict
-    // comparisons let adjacent half-open ranges share an endpoint.
-    const std::less<const void *> before;
-    if (before(input.data(), output.data() + output.size()) &&
-        before(output.data(), input.data() + input.size()))
-        throw std::invalid_argument("Input and output overlap");
-}
-
-template <class In, class Out> void check_batch(std::span<const In> input, std::span<Out> output) {
-    if (input.size() != output.size())
-        throw std::invalid_argument("Mismatched batch sizes");
-    disjoint(input, output);
 }
 
 template <class In, class Out, class Transform>

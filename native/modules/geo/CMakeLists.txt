@@ -7,6 +7,11 @@ add_library(didpix_geo STATIC
     src/boxes/relations.cpp
     src/boxes/overlap.cpp
     src/boxes/pairs.cpp
+    src/points/validate.cpp
+    src/points/distance.cpp
+    src/points/extrema.cpp
+    src/points/nearest.cpp
+    src/points/permute.cpp
 )
 add_library(didpix::geo ALIAS didpix_geo)
 target_compile_features(didpix_geo PUBLIC cxx_std_20)
