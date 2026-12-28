@@ -10,3 +10,12 @@ didpix_library(raster.fill
     SOURCES src/fill.cpp
     TESTS tests/fill.cpp
 )
+
+didpix_declare(raster.contours geo.polys mask.dense mask.runs mask.tiles mask.regions mask.components)
+didpix_library(raster.contours
+    PUBLIC geo.polys mask.dense mask.runs mask.tiles
+    PRIVATE mask.regions mask.components
+    HEADERS include/didpix/raster/contours.hpp
+    SOURCES src/contours.cpp
+    TESTS tests/contours.cpp
+)
