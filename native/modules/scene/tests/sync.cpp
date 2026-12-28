@@ -31,6 +31,7 @@ TEST(Sync, OffsetToleranceCutsAndMissingViews) {
 }
 TEST(Sync, IrregularStreamAgainstEnumeration) {
     std::vector<Sample> samples;
+    samples.reserve(200);
     for (Id i = 0; i < 200; ++i)
         samples.push_back({i, static_cast<Time>(i * i), i % 3, i % 7 != 0});
     Series s({4, 6, Kind::lidar, {3}}, samples);
