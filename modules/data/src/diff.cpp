@@ -1,0 +1,247 @@
+#include <didpix/data/diff.hpp>
+#include <algorithm>
+#include <tuple>
+namespace didpix::data {
+namespace {
+void mark(Aspects &fields, Aspect a) { fields.set(static_cast<std::size_t>(a)); }
+void check(bool valid) {
+    if (!valid)
+        throw std::invalid_argument("Invalid comparison input");
+}
+auto order(const Label &x) { return std::tuple(x.focus, x.label, x.uncertain); }
+auto order(const Coverage &x) {
+    return std::tuple(x.document, x.file, x.state, x.scope, x.ignored);
+}
+template <class T> bool equal(std::span<const T> a, std::span<const T> b, Limits l) {
+    if (a.size() != b.size())
+        return false;
+    if (std::ranges::equal(a, b))
+        return true;
+    auto less = [](auto &x, auto &y) { return order(x) < order(y); };
+    if (std::ranges::is_sorted(a, less) && std::ranges::is_sorted(b, less))
+        return false;
+    std::size_t used = 0;
+    l.charge(used, a.size(), 2 * sizeof(T));
+    std::vector<T> x(a.begin(), a.end()), y(b.begin(), b.end());
+    std::ranges::sort(x, less);
+    std::ranges::sort(y, less);
+    return x == y;
+}
+} // namespace
+Aspects compare(const Manifest &a, const Manifest &b) {
+    Aspects bits;
+    if (a.classes != b.classes)
+        mark(bits, Aspect::classes);
+    if (a.schema != b.schema)
+        mark(bits, Aspect::schema);
+    if (a.groups != b.groups)
+        mark(bits, Aspect::groups);
+    if (a.lineage != b.lineage)
+        mark(bits, Aspect::lineage);
+    if (a.partitions != b.partitions)
+        mark(bits, Aspect::partition);
+    if (a.complete != b.complete)
+        mark(bits, Aspect::membership);
+    return bits;
+}
+Difference compare(const Sample *a, const Sample *b, bool known, Limits l) {
+    check(a || b);
+    l.check();
+    Difference d{};
+    if (a)
+        d.before = a->ref;
+    if (b)
+        d.after = b->ref;
+    if (!a || !b) {
+        d.kind = known ? (a ? Kind::removed : Kind::added) : Kind::unresolved;
+        mark(known ? d.changed : d.unknown, Aspect::membership);
+        return d;
+    }
+    auto change = [&](Aspect bit, bool differs) {
+        if (differs)
+            mark(d.changed, bit);
+    };
+    auto evidence = [&](Aspect bit, auto x, auto y) {
+        if (x && y)
+            change(bit, x != y);
+        else if (x || y)
+            mark(d.unknown, bit);
+    };
+    auto fingerprint = [&](Aspect bit, auto x, auto y) {
+        if (!x || !y || x->algorithm != y->algorithm || x->profile != y->profile)
+            mark(d.unknown, bit);
+        else
+            change(bit, x->value != y->value);
+    };
+    change(Aspect::locator, a->locator != b->locator);
+    change(Aspect::alias, a->alias != b->alias);
+    change(Aspect::quarantine, a->quarantined != b->quarantined);
+    change(Aspect::lineage, a->synthetic != b->synthetic);
+    evidence(Aspect::metadata, a->metadata, b->metadata);
+    evidence(Aspect::geometry, a->geometry, b->geometry);
+    change(Aspect::coverage,
+           !equal(a->coverage, b->coverage, l) || a->labels_complete != b->labels_complete);
+    if (!equal(a->labels, b->labels, l)) {
+        if (a->labels_complete && b->labels_complete)
+            mark(d.changed, Aspect::classes);
+        else
+            mark(d.unknown, Aspect::classes);
+    }
+    bool same_source = a->slots.size() == b->slots.size();
+    for (auto &x : a->slots) {
+        l.check();
+        auto y = b->role(x.role);
+        if (!y) {
+            same_source = false;
+            continue;
+        }
+        change(Aspect::asset, x.asset != y->asset);
+        change(Aspect::source, x.source != y->source || x.modality != y->modality ||
+                                   x.stream != y->stream || x.frame != y->frame ||
+                                   x.state != y->state || x.elements != y->elements);
+        change(Aspect::timing, x.timebase != y->timebase || x.segment != y->segment ||
+                                   x.interval != y->interval || x.time != y->time ||
+                                   x.tick != y->tick || x.sync != y->sync);
+        change(Aspect::calibration, x.calibration != y->calibration ||
+                                        x.coordinates != y->coordinates || x.units != y->units);
+        evidence(Aspect::dimensions, x.extent, y->extent);
+        if (x.encoded || y->encoded || !x.asset || x.asset != y->asset || a->locator != b->locator)
+            fingerprint(Aspect::encoded, x.encoded, y->encoded);
+        if (!x.asset || x.asset != y->asset || x.frame != y->frame || x.stream != y->stream ||
+            x.pixels || y->pixels || a->locator != b->locator)
+            fingerprint(Aspect::pixels, x.pixels, y->pixels);
+    }
+    if (!same_source) {
+        mark(d.changed, Aspect::source);
+        mark(d.unknown, Aspect::encoded);
+        mark(d.unknown, Aspect::pixels);
+    }
+    if (a->slots.empty() && b->slots.empty() && a->locator != b->locator) {
+        mark(d.unknown, Aspect::encoded);
+        mark(d.unknown, Aspect::pixels);
+    }
+    change(Aspect::annotation, a->documents.size() != b->documents.size());
+    for (auto &x : a->documents) {
+        auto y = b->document(x.head.id);
+        if (!y) {
+            mark(d.changed, Aspect::annotation);
+            continue;
+        }
+        change(Aspect::annotation, x.head != y->head || x.layer != y->layer);
+        change(Aspect::schema, x.schema != y->schema);
+        change(Aspect::review, x.review != y->review);
+        if (x.head != y->head) {
+            if (!a->geometry || !b->geometry)
+                mark(d.unknown, Aspect::geometry);
+            if (!a->labels_complete || !b->labels_complete)
+                mark(d.unknown, Aspect::classes);
+        }
+    }
+    if (d.changed.any())
+        d.kind = Kind::modified;
+    else if (d.unknown.any() || a->ref != b->ref)
+        d.kind = Kind::unresolved;
+    else
+        d.kind = Kind::equivalent;
+    return d;
+}
+Differences diff(const Snapshot &a, const Snapshot &b, std::size_t count, bool include,
+                 std::optional<DiffCursor> after, Limits l) {
+    l.check();
+    check(a.version().id == b.version().id && count > 0);
+    DiffCursor cursor{a.version(), b.version(), 0, 0, 0, 0, include};
+    if (after) {
+        check(after->before == cursor.before && after->after == cursor.after &&
+              after->include_equal == include);
+        cursor = *after;
+    }
+    auto row = [](auto &s, std::size_t block, std::size_t index) -> const Sample * {
+        if (block == s.blocks()) {
+            check(!index);
+            return nullptr;
+        }
+        check(block < s.blocks() && index < s.block(block).rows().size());
+        return &s.block(block).rows()[index];
+    };
+    auto advance = [](auto &s, auto &block, auto &index) {
+        if (++index == s.block(block).rows().size()) {
+            ++block;
+            index = 0;
+        }
+    };
+    Differences out;
+    out.manifest = compare(a.manifest(), b.manifest());
+    std::size_t bytes = 0;
+    for (;;) {
+        l.check();
+        auto x = row(a, cursor.left_block, cursor.left_row),
+             y = row(b, cursor.right_block, cursor.right_row);
+        if (!x && !y) {
+            out.complete = a.manifest().complete && b.manifest().complete;
+            break;
+        }
+        if (out.rows.size() == count || out.examined == l.rows) {
+            check(out.examined != 0);
+            out.next = cursor;
+            break;
+        }
+        if (!include && x && x == y && !cursor.left_row && !cursor.right_row &&
+            out.manifest.none()) {
+            ++out.shared;
+            ++cursor.left_block;
+            ++cursor.right_block;
+            continue;
+        }
+        if (x && y && x->ref.key != y->ref.key) {
+            if (x->ref.key < y->ref.key)
+                y = nullptr;
+            else
+                x = nullptr;
+        }
+        auto d = compare(x, y, x ? b.manifest().complete : a.manifest().complete, l);
+        if (include || d.kind != Kind::equivalent) {
+            l.emit(out.rows.size() + 1);
+            l.charge(bytes, 1, sizeof(Difference));
+            out.rows.push_back(d);
+        }
+        if (x)
+            advance(a, cursor.left_block, cursor.left_row);
+        if (y)
+            advance(b, cursor.right_block, cursor.right_row);
+        ++out.examined;
+    }
+    return out;
+}
+std::vector<Difference> align(const Snapshot &a, const Snapshot &b,
+                              std::span<const Correspondence> pairs, Limits l) {
+    l.check(pairs.size());
+    l.emit(pairs.size());
+    std::size_t bytes = 0;
+    l.charge(bytes, pairs.size(), 2 * sizeof(Key) + sizeof(Difference));
+    std::vector<Key> left, right;
+    std::vector<Difference> result;
+    for (auto p : pairs) {
+        left.push_back(p.before);
+        right.push_back(p.after);
+    }
+    std::ranges::sort(left);
+    std::ranges::sort(right);
+    for (auto p : pairs) {
+        l.check();
+        auto x = a.find(p.before), y = b.find(p.after);
+        if (!x || !y || std::ranges::equal_range(left, p.before).size() != 1 ||
+            std::ranges::equal_range(right, p.after).size() != 1) {
+            Difference d{};
+            d.kind = Kind::unresolved;
+            if (x)
+                d.before = x->ref;
+            if (y)
+                d.after = y->ref;
+            mark(d.unknown, Aspect::membership);
+            result.push_back(d);
+        } else
+            result.push_back(compare(x, y, true, l));
+    }
+    return result;
+}
+} // namespace didpix::data

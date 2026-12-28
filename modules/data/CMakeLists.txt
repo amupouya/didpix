@@ -57,3 +57,11 @@ didpix_library(data.stats
     SOURCES src/stats.cpp
     TESTS tests/stats.cpp
 )
+
+didpix_declare(data.diff data.sample data.snapshot)
+didpix_library(data.diff
+    PUBLIC data.sample data.snapshot
+    HEADERS include/didpix/data/diff.hpp
+    SOURCES src/diff.cpp
+    TESTS tests/diff.cpp
+)
