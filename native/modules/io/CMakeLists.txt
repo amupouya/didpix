@@ -24,3 +24,11 @@ didpix_library(io.reader
     SOURCES src/reader.cpp
     TESTS tests/reader.cpp
 )
+
+didpix_declare(io.stream io.reader)
+didpix_library(io.stream
+    PUBLIC io.reader
+    HEADERS include/didpix/io/stream.hpp
+    SOURCES src/stream.cpp
+    TESTS tests/stream.cpp
+)
