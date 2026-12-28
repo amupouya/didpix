@@ -39,14 +39,14 @@ bool Tiles::occupied(Cell p) const {
     auto tile = find(index(p));
     return tile && tile->occupied({p.x % block_.width, p.y % block_.height, p.z % block_.depth});
 }
-void Tiles::replace(std::vector<Tile> changes, const std::stop_token &stop) {
+void Tiles::replace(std::vector<Tile> &&changes, const std::stop_token &stop) {
     checkpoint(stop);
     decltype(tiles_) staged;
-    for (auto &[key, data] : changes) {
+    for (auto &tile : changes) {
         checkpoint(stop);
-        if (data.shape() != extent(shape_, bounds(key)))
+        if (tile.data.shape() != extent(shape_, bounds(tile.index)))
             throw std::invalid_argument("Wrong tile dimensions");
-        if (!staged.try_emplace(key, std::move(data)).second)
+        if (!staged.try_emplace(tile.index, std::move(tile.data)).second)
             throw std::invalid_argument("Repeated tile index");
     }
     // Same allocator and nonthrowing comparison. After this checkpoint the

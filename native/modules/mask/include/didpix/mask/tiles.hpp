@@ -27,9 +27,10 @@ class Tiles {
     [[nodiscard]] const Runs *find(Cell index) const &;
     const Runs *find(Cell index) const && = delete;
     [[nodiscard]] bool occupied(Cell p) const;
+    /// Pass a temporary or move the replacement list. Staging consumes its data.
     /// Apply a group once all replacements have been validated and allocated.
     /// Empty data clears a tile. Duplicate keys are rejected, even when empty.
-    void replace(std::vector<Tile> changes, const std::stop_token &stop = {});
+    void replace(std::vector<Tile> &&changes, const std::stop_token &stop = {});
     /// Visit stored tiles intersecting the window in tile Z,Y,X order.
     /// The visitor must leave this grid unchanged for the duration of traversal.
     template <class Visit>
