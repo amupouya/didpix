@@ -1,0 +1,36 @@
+#include <didpix/predict/nms.hpp>
+#include <gtest/gtest.h>
+
+#include <array>
+
+namespace didpix::predict {
+TEST(Nms, SeamMergesPartialDuplicateAndPreservesNeighbor) {
+    std::array r{Region{{1, 2}, 1, 1, {8, .9, 1}, {0, 0, 10, 10}},
+                 Region{{1, 2}, 2, 0, {8, .8, 1}, {6, 0, 10, 10}},
+                 Region{{1, 2}, 2, 1, {8, .7, 1}, {9, 0, 16, 10}}};
+    EXPECT_EQ(nms(r).kept.size(), 3u);
+    auto result = nms(r, {.seams_only = true, .seam_cover = .8});
+    EXPECT_EQ(result.kept, (std::vector<size_t>{0, 2}));
+    ASSERT_EQ(result.suppressed.size(), 1u);
+    EXPECT_EQ(result.suppressed.front().removed, 1u);
+    EXPECT_DOUBLE_EQ(result.suppressed.front().iou, .4);
+}
+
+TEST(Nms, StrictThresholdTiesClassAndResourceLimits) {
+    Region a{{1, 1}, 2, 4, {1, .8, 0}, {0, 0, 2, 2}};
+    std::array r{a, a, a};
+    r[1].bounds.x2 = 1;
+    r[2].score.label = 2;
+    EXPECT_EQ(nms(r).kept.size(), 3u);
+    EXPECT_EQ(nms(r, {.iou = .49, .class_agnostic = true}).kept, (std::vector<size_t>{0}));
+    EXPECT_EQ(nms(r, {.max_kept = 1}).limited.size(), 2u);
+    r[1].origin.revision++;
+    EXPECT_THROW((void)nms(r), std::invalid_argument);
+}
+
+TEST(Nms, RotatedOutlinesDoNotUseEnvelopeIoU) {
+    std::array r{Region{{1, 1}, 0, 1, {1, .8, 1}, {0, 0, 2, 2}, {{{{0, 0}, {2, 0}, {0, 2}}, {}}}},
+                 Region{{1, 1}, 0, 2, {1, .7, 1}, {0, 0, 2, 2}, {{{{2, 0}, {2, 2}, {0, 2}}, {}}}}};
+    EXPECT_EQ(nms(r).kept.size(), 2u);
+}
+} // namespace didpix::predict

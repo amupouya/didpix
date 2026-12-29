@@ -8,7 +8,7 @@ endforeach()
 
 # Exercise the real component helpers on a tiny out-of-tree consumer. A negative
 # case passes only for its intended diagnostic, never for a compiler failure.
-foreach(case valid cuda_backend model_pipe model_reverse model_signature model_backend
+foreach(case valid predict_eval cuda_backend model_pipe model_reverse model_signature model_backend
              pipe_storage pipe_graph pipe_reverse cycle forbidden private transitive leak unavailable late reverse tools
              backend backend_link mask_reverse mask_geo raster_reverse tensor_reverse img_reverse io_reverse scene_reverse img_backend img_link media_reverse media_backend media_link
              fmt_decoder fmt_sibling fmt_backend fmt_link

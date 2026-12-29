@@ -21,6 +21,7 @@
   <a href="#dataset-formats">Dataset formats</a> ·
   <a href="#pipelines">Pipelines</a> ·
   <a href="#models">Models</a> ·
+  <a href="#predictions">Predictions</a> ·
   <a href="#build-and-test">Build and test</a> ·
   <a href="apps/README.md">Workflows</a> ·
   <a href="https://github.com/amupouya/didpix-py">Python</a>
@@ -115,9 +116,9 @@ Follow a module link to browse its public C++ headers.
 | [fmt](modules/fmt/include/didpix/fmt) | Read dataset labels, resolve identities, inspect conversion losses and write a checked selection. |
 | [pipe](modules/pipe/include/didpix/pipe) | Prepare typed graphs, replay augmentation choices, map labels, capture intermediates and deliver ordered batches. |
 | [model](modules/model/include/didpix/model) | Inspect ONNX models offline, check input conventions and run bounded batches on CPU or NVIDIA GPUs. |
+| [predict](modules/predict/include/didpix/predict) | Interpret model heads, restore coordinates, merge detections and prepare traceable suggestions. |
 
-The remaining [module directories](modules) declare dependencies for prediction
-and evaluation. The [workflows](apps/README.md) describe
+The [workflows](apps/README.md) describe
 how tools will combine these modules. There are no runnable apps in this snapshot.
 
 The C++ library requires no project database. Applications decide how to save
@@ -294,6 +295,28 @@ CPU fallback. Choose `onnx_cpu()` explicitly to run such a model.
   with `tensor::CudaPool` and pass named inputs and outputs to `model::run_device`.
   Supply exact output shapes. Row views share storage. Intermediate tensors
   can feed the next call without a round trip through host memory.
+
+## Predictions
+
+Use [contract](modules/predict/tests/contract.cpp) to pin roles and axis
+labels before inference. [Score](modules/predict/tests/score.cpp) maps model
+channels to a versioned annotation schema. Set the activation and thresholds
+explicitly. An excluded background channel still participates in softmax.
+
+| Input | Component and behavior |
+| --- | --- |
+| Class scores | [classify](modules/predict/tests/classify.cpp) keeps source IDs and selects one or more labels per sample, point or voxel. |
+| Decoded box coordinates | [detect](modules/predict/tests/detect.cpp) reads corners, origin and size, center and size, or oriented rectangles. [batch](modules/predict/tests/batch.cpp) consumes a named host result in either axis order. |
+| Cropped or tiled images | [map](modules/predict/tests/map.cpp) clips against each stage's real support. [nms](modules/predict/tests/nms.cpp) records suppressed and limited indices separately. |
+| Segmentation | [segment](modules/predict/tests/segment.cpp) thresholds planes or volumes, combines prototype channels and samples a source window into sparse runs. |
+| Spatial outputs | [spatial](modules/predict/tests/spatial.cpp) handles skeletons, cuboids and depth with explicit frames, units and validity. |
+| Interactive assistance | [prompt](modules/predict/tests/prompt.cpp) prepares supported guidance and reuses a versioned embedding. [proposal](modules/predict/tests/proposal.cpp) filters stale or previously rejected suggestions. |
+
+The box decoder expects coordinates already decoded by the model or an
+adapter. Tokenization and model-specific prompt encoding belong to the
+adapter. Host decoding works with results from either execution provider.
+A device-resident result needs an explicit download before host processing.
+No prediction modifies a human annotation.
 
 ## Build and test
 

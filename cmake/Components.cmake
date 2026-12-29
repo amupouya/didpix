@@ -102,6 +102,7 @@ function(didpix_declare name)
             message(FATAL_ERROR "Unknown or cyclic dependency: ${name} -> ${dep}")
         endif()
         if(dep MATCHES "^apps[.]" OR
+           (name MATCHES "^predict($|[.])" AND NOT dep MATCHES "^((model|pipe|tensor|img|scene|geo|mask|ann)($|[.])|predict[.])") OR
            (name MATCHES "^model($|[.])" AND NOT dep IN_LIST allowed_model_edges) OR
            (name MATCHES "^pipe($|[.])" AND NOT dep IN_LIST allowed_pipe_edges) OR
            (name MATCHES "^fmt($|[.])" AND NOT dep IN_LIST allowed_fmt_edges) OR
@@ -158,7 +159,7 @@ function(didpix_build)
     get_property(owners GLOBAL PROPERTY DIDPIX_OWNERS)
     set(wanted ${DIDPIX_COMPONENTS})
     # A domain selection builds its families, without an umbrella link edge.
-    foreach(domain geo mask raster tensor img io scene ann data media fmt pipe model)
+    foreach(domain geo mask raster tensor img io scene ann data media fmt pipe model predict)
         if(domain IN_LIST wanted)
             list(REMOVE_ITEM wanted ${domain})
             set(families ${owners})
