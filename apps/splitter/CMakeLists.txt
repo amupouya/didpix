@@ -9,6 +9,7 @@ didpix_library(apps.splitter
         data.split data.lineage
     PRIVATE
     HEADERS
+        include/didpix/apps/splitter/allocate.hpp
         include/didpix/apps/splitter/time.hpp
         include/didpix/apps/splitter/balance.hpp
         include/didpix/apps/splitter/random.hpp
@@ -17,6 +18,7 @@ didpix_library(apps.splitter
         include/didpix/apps/splitter.hpp
         include/didpix/apps/splitter/targets.hpp
     SOURCES
+        src/allocate.cpp
         src/time.cpp
         src/balance.cpp
         src/random.cpp
@@ -24,6 +26,7 @@ didpix_library(apps.splitter
         src/groups.cpp
         src/targets.cpp
     TESTS
+        tests/allocate.cpp
         tests/time.cpp
         tests/balance.cpp
         tests/random.cpp

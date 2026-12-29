@@ -9,3 +9,4 @@
 #include <didpix/apps/splitter/random.hpp>
 #include <didpix/apps/splitter/balance.hpp>
 #include <didpix/apps/splitter/time.hpp>
+#include <didpix/apps/splitter/allocate.hpp>
