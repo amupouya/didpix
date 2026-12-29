@@ -12,3 +12,4 @@
 #include <didpix/apps/annotator/pose.hpp>
 #include <didpix/apps/annotator/brush.hpp>
 #include <didpix/apps/annotator/tiles.hpp>
+#include <didpix/apps/annotator/track.hpp>
