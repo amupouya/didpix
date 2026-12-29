@@ -81,3 +81,12 @@ didpix_library(pipe.run
     SOURCES src/run.cpp src/run_image.cpp src/run_spatial.cpp
     TESTS tests/run.cpp tests/run_image.cpp
 )
+
+didpix_declare(pipe.batch pipe.run)
+didpix_library(pipe.batch
+    BACKEND cmake/threads.cmake
+    PUBLIC pipe.run
+    HEADERS include/didpix/pipe/batch.hpp
+    SOURCES src/batch.cpp
+    TESTS tests/batch.cpp
+)
