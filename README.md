@@ -17,6 +17,7 @@
 <p align="center">
   <a href="#quickstart">Quickstart</a> ·
   <a href="#modules">Modules</a> ·
+  <a href="#media-profiles">Media profiles</a> ·
   <a href="#build-and-test">Build and test</a> ·
   <a href="apps/README.md">Workflows</a> ·
   <a href="https://github.com/amupouya/didpix-py">Python</a>
@@ -106,18 +107,63 @@ Follow a module link to browse its public C++ headers.
 | [img](modules/img/include/didpix/img) | Convert color, warp and filter images, measure quality and prepare tensors. |
 | [scene](modules/scene/include/didpix/scene) | Align sensor timestamps and handle calibration, depth, point clouds, meshes and volumes. |
 | [ann](modules/ann/include/didpix/ann) | Define label schemas, attach shapes, track objects and manage proposals, reviews and revisions. |
+| [media](modules/media/include/didpix/media) | Inspect encoded streams, decode regions and frames, and exchange typed arrays and 3D observations. |
 | [data](modules/data/include/didpix/data) | Page immutable snapshots, filter and group samples, trace origins, validate splits, summarize slices and preview reversible changes. |
 
 The remaining [module directories](modules) declare dependencies for future
-media, format, storage, pipeline, model, prediction and evaluation
+format, storage, pipeline, model, prediction and evaluation
 work. The [apps](apps/README.md) directory describes how tools will combine
 these modules. There are no runnable apps in this snapshot.
+
+## Media profiles
+
+Select a family with `DIDPIX_COMPONENTS` and link its target, such as
+`didpix::media.tiff`. Each family has a [public header](modules/media/include/didpix/media)
+and [standalone C++ tests](modules/media/tests). Codec types stay private.
+
+| Family | Supported operations |
+| --- | --- |
+| `probe` | Read up to 512 bytes, distinguish signatures from suffix hints and query format capabilities. A ZIP signature alone cannot establish NPZ. |
+| `meta` | Read EXIF orientation and locate color profiles, text and metadata payloads without decoding pixels. |
+| `image` | Read and write PNG, JPEG and static WebP. Preserve stored orientation. JPEG encoding requires an explicit lossy choice. |
+| `tiff` | Read intersecting strips or tiles from a selected TIFF or BigTIFF page. Write stacks of gray, RGB or straight-alpha RGBA pages in uint8, uint16 or float32. |
+| `array` | Read and write numeric NPY, flat NPZ and raw arrays with explicit shape, dtype, order and endianness. Object arrays are rejected. |
+| `time`, `seq` | Seek by presentation time and load image sequences on demand, retaining duplicate requests and missing or corrupt frame positions. |
+| `video` | Read FFmpeg video streams, seek to a presentation timestamp and export RGB8 clips as lossless FFV1 in Matroska with explicit millisecond timestamps. |
+| `live` | Capture from a device or RTSP feed with cancellation, a bounded queue and dropped-frame counts. Device support depends on the platform and FFmpeg build. |
+| `cloud` | Stream scalar PLY and typed PCD fields in batches. Read LAS/LAZ point formats 0–3 and 6–8. Write LAS 1.2 format 3 with explicit quantization. |
+| `mesh` | Read and write static triangle groups in PLY, OBJ and glTF/GLB. Bake node transforms, keep normals and UVs, and handle sidecars explicitly. glTF supports embedded PNG and JPEG base color textures. |
+| `depth`, `volume` | Import depth planes and exchange RGB-D, disparity or voxel data through named NPZ arrays. Preserve units, source IDs, grid transforms and separate known and occupied regions. |
+
+For a large raster, keep one reader open and request only the window you need.
+
+```cpp
+#include <didpix/media/tiff.hpp>
+
+didpix::media::Region top_left(didpix::io::Reader source) {
+    didpix::media::Tiff image(source);
+    // Page zero, a 64 by 64 window, up to 8 MiB for one decoded block.
+    return image.read(0, {0, 0, 64, 64}, 8u << 20);
+}
+```
+
+The window must fit inside the page. A memory-backed reader borrows its input.
+Keep the source bytes alive until the handle is destroyed. `media::Limits`
+bounds logical buffers, records and inspected headers. Backend scratch space
+and allocations internal to a codec are separate. A recognized container can
+still carry an unsupported encoding.
 
 ## Build and test
 
 For the full build, install the OpenCV 4 C++ development files for `core` and
 `imgproc`. If CMake cannot find them, pass `-DOpenCV_DIR=/path/to/opencv4`
 to the configure command, pointing to the directory containing `OpenCVConfig.cmake`.
+
+The full build also needs the media development libraries below. Install shared
+libraries and headers under a prefix and pass `-DDIDPIX_MEDIA_ROOT=/path/to/sdk`
+if they are outside the system search path. With an active virtual environment
+the default prefix is `$VIRTUAL_ENV/opt/media`. Selecting only `media.probe`,
+`media.meta` or `media.time` requires no codec installation.
 
 ```sh
 cmake --preset debug
@@ -131,6 +177,7 @@ just one family or the architecture checks, filter by CTest label.
 
 ```sh
 ctest --preset debug -L '^geo[.]boxes$'
+ctest --preset debug -L '^media[.]'
 ctest --preset debug -L '^architecture$'
 ```
 
@@ -139,7 +186,15 @@ ctest --preset debug -L '^architecture$'
 | [OpenCV](https://github.com/opencv/opencv) 4 | Image kernels | Installed development package |
 | [GEOS](https://github.com/libgeos/geos) 3.13+ | Polygon operations | Installed package or pinned 3.13.1 source |
 | [wide-integer](https://github.com/ckormanyos/wide-integer) | Robust geometry predicates | Pinned source revision |
+| libspng 0.7.4, libjpeg-turbo 3.2.2, libwebp 1.6.0 | Still images | Installed development packages |
+| libtiff 4.7.2, libzip 1.12.1 | TIFF pages and NPZ archives | Installed development packages |
+| FFmpeg 7.1.1 | Video and live capture | avformat, avcodec, avutil, swscale and avdevice for live inputs |
+| LASzip 3.4.3, Assimp 6.0.6 | Point clouds and meshes | Installed development packages |
 | [GoogleTest](https://github.com/google/googletest) | Correctness tests | Installed package or pinned 1.17.0 source |
+
+Media versions above identify the tested configuration. The video tests use
+FFV1, Matroska and YUV4MPEG. Live tests use the local lavfi test source and
+require no camera or network service.
 
 The first full configure may need network access. For an optimized build
 without tests, use `cmake --preset release` and `cmake --build --preset release`.
