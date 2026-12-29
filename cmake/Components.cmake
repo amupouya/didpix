@@ -15,11 +15,17 @@ function(didpix_declare name)
         set(edges_model.graph model.signature model.meta tensor.layout io.reader)
         set(edges_model.inspect model.graph model.signature tensor.layout)
         set(edges_model.compat model.graph model.meta model.signature tensor.layout)
-        set(edges_model.backend model.compat model.graph model.meta tensor.view tensor.layout io.reader)
-        set(edges_model.session model.backend model.signature model.meta model.graph model.compat tensor.view io.reader)
+        set(edges_model.backend
+            model.compat model.graph model.meta tensor.view tensor.layout io.reader)
+        set(edges_model.session
+            model.backend model.signature model.meta model.graph model.compat tensor.view io.reader)
         set(edges_model.bind model.signature tensor.view tensor.layout)
-        set(edges_model.run model.session model.bind model.backend tensor.view io.reader model.graph model.meta tensor.layout)
-        set(edges_model.batch model.run model.bind model.session tensor.view tensor.slice tensor.layout model.graph model.meta model.backend io.reader)
+        set(edges_model.run
+            model.session model.bind model.backend tensor.view io.reader model.graph model.meta
+            tensor.layout)
+        set(edges_model.batch
+            model.run model.bind model.session tensor.view tensor.slice tensor.layout model.graph
+            model.meta model.backend io.reader)
         set(allowed_model_edges ${edges_${name}})
     endif()
     # Keep dataset consumers independent of application and storage targets.

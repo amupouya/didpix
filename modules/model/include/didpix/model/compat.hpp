@@ -17,12 +17,34 @@ struct Profile {
     std::set<std::pair<std::string, std::string>> operators = {};
 };
 
-enum class Issue { structure, version, domain, operation, type, rank, dynamic, external, meaning };
+enum class Issue {
+    structure,
+    version,
+    domain,
+    operation,
+    type,
+    rank,
+    dynamic,
+    external,
+    meaning,
+    missing,
+    axes,
+    unit,
+    fields,
+    sensors,
+    frame
+};
 
 struct Finding {
     Issue issue;
     std::string subject;
 };
+
+/// Compare source conventions before preprocessing. Empty requirements impose
+/// no convention. A missing calibration tensor is reported by name. Numeric
+/// shapes and byte layouts are validated separately at binding time.
+[[nodiscard]] std::vector<Finding> conventions(const Signature &required,
+                                               std::span<const Port> supplied);
 
 /// Give every output a caller-defined role, including an explicit "raw"
 /// for tensor-only analysis. This layer never assigns detection semantics.

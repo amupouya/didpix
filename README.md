@@ -20,6 +20,7 @@
   <a href="#media-profiles">Media profiles</a> ·
   <a href="#dataset-formats">Dataset formats</a> ·
   <a href="#pipelines">Pipelines</a> ·
+  <a href="#models">Models</a> ·
   <a href="#build-and-test">Build and test</a> ·
   <a href="apps/README.md">Workflows</a> ·
   <a href="https://github.com/amupouya/didpix-py">Python</a>
@@ -113,9 +114,10 @@ Follow a module link to browse its public C++ headers.
 | [data](modules/data/include/didpix/data) | Page immutable snapshots, filter and group samples, trace origins, validate splits, summarize slices and preview reversible changes. |
 | [fmt](modules/fmt/include/didpix/fmt) | Read dataset labels, resolve identities, inspect conversion losses and write a checked selection. |
 | [pipe](modules/pipe/include/didpix/pipe) | Prepare typed graphs, replay augmentation choices, map labels, capture intermediates and deliver ordered batches. |
+| [model](modules/model/include/didpix/model) | Inspect ONNX models offline, check input conventions, bind tensors and run CPU inference in bounded batches. |
 
-The remaining [module directories](modules) declare dependencies for models,
-prediction and evaluation. The [workflows](apps/README.md) describe
+The remaining [module directories](modules) declare dependencies for prediction
+and evaluation. The [workflows](apps/README.md) describe
 how tools will combine these modules. There are no runnable apps in this snapshot.
 
 The C++ library requires no project database. Applications decide how to save
@@ -212,11 +214,62 @@ the submitted ID and time. The logical byte budget covers planned storage,
 identity copies and trace data. Account separately for provider allocations
 and outputs retained beyond the callback.
 
+## Models
+
+Start with [offline inspection](modules/model/tests/inspect.cpp). The
+`didpix::model.inspect` target reads ONNX metadata and tensor declarations
+without loading an execution provider. The example below resolves a symbolic
+batch dimension named `N` for storage estimates.
+
+```cpp
+#include <didpix/model/inspect.hpp>
+
+namespace dp = didpix;
+
+dp::model::Report inspect_file(const std::filesystem::path &path) {
+    dp::model::Artifact file{dp::io::Reader{dp::io::File{path}}};
+    dp::model::Graph graph{file};
+    return dp::model::inspect(graph, {{"N", 3}});
+}
+```
+
+| Task | C++ targets |
+| --- | --- |
+| Describe named inputs, dimensions and external resources | `didpix::model.signature`, `didpix::model.meta` |
+| Read the main graph, estimate payload sizes and check conventions | `didpix::model.graph`, `didpix::model.inspect`, `didpix::model.compat` |
+| Compile for a selected device and reuse one worker | `didpix::model.backend`, `didpix::model.session` |
+| Bind compact views, request raw outputs and split aligned rows | `didpix::model.bind`, `didpix::model.run`, `didpix::model.batch` |
+
+The [CPU example](modules/model/tests/run.cpp) uses ONNX Runtime. Provide an
+explicit role for each output, such as `raw`, and supply external weights by
+name. The loader never downloads weights. Use trusted model files. The reader
+defaults to 256 MiB for the model file. Weight counts include dense initializers
+and memory estimates cover logical tensor bytes only. The runtime has its own
+workspace and may allocate additional memory.
+
+The CPU adapter accepts numeric and Boolean tensors with known rank. Its
+preflight profile covers ONNX IR through 10, the default opset through 22 and
+`ai.onnx.ml` through 5. The runtime verifies operator support at compilation.
+Nested graphs, sparse initializers and local functions are flagged during
+inspection and excluded from execution. Supply exact extents for data-dependent
+outputs. [Batch execution](modules/model/tests/batch.cpp) slices the leading
+axis of named inputs and reuses shared tensors. Image preprocessing belongs to
+`pipe`. Decoding detections and assigning classes belong to `predict`.
+
 ## Build and test
 
 For the full build, install the OpenCV 4 C++ development files for `core` and
 `imgproc`. If CMake cannot find them, pass `-DOpenCV_DIR=/path/to/opencv4`
 to the configure command, pointing to the directory containing `OpenCVConfig.cmake`.
+
+Model inspection uses OpenSSL Crypto, Protobuf with `protoc` and the pinned
+[ONNX 1.19.1 schema](https://raw.githubusercontent.com/onnx/onnx/v1.19.1/onnx/onnx.proto).
+Place the schema at `<prefix>/include/onnx.proto` or set `DIDPIX_ONNX_PROTO`.
+For CPU inference, unpack the [ONNX Runtime C++ SDK](https://github.com/microsoft/onnxruntime/releases/tag/v1.23.2)
+under the same prefix with `include` and `lib` directories. Pass
+`-DDIDPIX_MODEL_ROOT=<prefix>` (default `$VIRTUAL_ENV/opt/model`). Set
+`-DDIDPIX_WITH_ORT=OFF` for a build with only caller-supplied backends.
+Selecting `model.signature` or `model.bind` requires none of these SDKs.
 
 The full build also needs the media development libraries below. Install shared
 libraries and headers under a prefix and pass `-DDIDPIX_MEDIA_ROOT=/path/to/sdk`

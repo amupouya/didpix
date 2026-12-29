@@ -42,4 +42,30 @@ TEST(Compat, RequireActualSidecarEvidence) {
     ASSERT_EQ(issues.size(), 1u);
     EXPECT_EQ(issues[0].issue, Issue::external);
 }
+
+TEST(Compat, PointFieldOrderCameraOrderUnitsAndMissingCalibrationStayDistinct) {
+    const Port cloud{"points",
+                     tensor::DType::f32,
+                     std::vector<Dim>{{0, 1000, "P"}, Dim::fixed(3)},
+                     "PC",
+                     "m",
+                     {"x", "y", "z"},
+                     {"left", "right"},
+                     "rig"};
+    const Port calibration{"extrinsics", tensor::DType::f32,
+                           std::vector<Dim>{Dim::fixed(4), Dim::fixed(4)}};
+    Signature required({cloud, calibration}, {{"out", tensor::DType::f32, {}}});
+    EXPECT_TRUE(conventions(required, std::array{calibration, cloud}).empty());
+    auto source = cloud;
+    source.unit = "mm";
+    source.frame = "camera";
+    std::swap(source.fields[0], source.fields[2]);
+    std::swap(source.sensors[0], source.sensors[1]);
+    auto issues = conventions(required, std::array{source});
+    ASSERT_EQ(issues.size(), 5u);
+    for (auto issue : {Issue::missing, Issue::unit, Issue::frame, Issue::fields, Issue::sensors}) {
+        EXPECT_NE(std::ranges::find(issues, issue, &Finding::issue), issues.end());
+    }
+    EXPECT_EQ(issues.back().subject, "extrinsics");
+}
 } // namespace didpix::model

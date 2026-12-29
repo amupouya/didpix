@@ -71,6 +71,21 @@ TEST(Run, NonzeroRequiresAConcreteCapacityBeforeInvocation) {
         std::ranges::equal(result.outputs.at(0).read().flat(), std::as_bytes(std::span(expected))));
 }
 
+TEST(Run, ZeroMatchesCanProduceAnEmptyIndexTensor) {
+    const auto cpu = onnx_cpu();
+    if (!cpu) {
+        GTEST_SKIP();
+    }
+    auto artifact = fixture("nonzero.onnx");
+    Session session(*cpu, Graph(artifact), artifact, {{"indices", "raw"}});
+    const std::array<float, 4> data{};
+    const std::array inputs{Input{"x", view(data, {2, 2})}};
+    const std::array outputs{Output{"indices", tensor::Shape{2, 0}}};
+    auto result = run(session, inputs, outputs, {.outputs = 0});
+    EXPECT_EQ(result.output_bytes, 0u);
+    EXPECT_TRUE(result.outputs.at(0).read().flat().empty());
+}
+
 TEST(Run, RealPerAxisQuantizationSaturatesAndRoundsTiesToEven) {
     const auto cpu = onnx_cpu();
     if (!cpu) {

@@ -45,7 +45,9 @@ didpix_library(model.compat
     TESTS tests/compat.cpp
 )
 
-didpix_declare(model.backend model.compat model.graph model.meta tensor.view tensor.layout io.reader)
+didpix_declare(model.backend
+    model.compat model.graph model.meta tensor.view tensor.layout io.reader
+)
 didpix_library(model.backend
     BACKEND cmake/ort.cmake
     PUBLIC model.compat model.graph model.meta tensor.view tensor.layout
@@ -55,7 +57,9 @@ didpix_library(model.backend
     TESTS tests/backend.cpp
 )
 
-didpix_declare(model.session model.backend model.signature model.meta model.graph model.compat tensor.view io.reader)
+didpix_declare(model.session
+    model.backend model.signature model.meta model.graph model.compat tensor.view io.reader
+)
 didpix_library(model.session
     PUBLIC model.backend model.signature model.meta model.graph model.compat tensor.view
     PRIVATE io.reader
@@ -72,7 +76,10 @@ didpix_library(model.bind
     TESTS tests/bind.cpp
 )
 
-didpix_declare(model.run model.session model.bind model.backend tensor.view io.reader model.graph model.meta tensor.layout)
+didpix_declare(model.run
+    model.session model.bind model.backend tensor.view io.reader model.graph model.meta
+    tensor.layout
+)
 didpix_library(model.run
     PUBLIC model.session model.bind model.backend tensor.view
     PRIVATE io.reader model.graph model.meta tensor.layout
@@ -81,7 +88,10 @@ didpix_library(model.run
     TESTS tests/run.cpp
 )
 
-didpix_declare(model.batch model.run model.bind model.session tensor.view tensor.slice tensor.layout model.graph model.meta model.backend io.reader)
+didpix_declare(model.batch
+    model.run model.bind model.session tensor.view tensor.slice tensor.layout model.graph model.meta
+    model.backend io.reader
+)
 didpix_library(model.batch
     PUBLIC model.run model.bind model.session tensor.view
     PRIVATE tensor.slice tensor.layout model.graph model.meta model.backend io.reader
