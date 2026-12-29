@@ -2,6 +2,7 @@
 # case passes only for its intended diagnostic, never for a compiler failure.
 foreach(case valid cycle forbidden private transitive leak unavailable late reverse tools
              backend backend_link mask_reverse mask_geo raster_reverse tensor_reverse img_reverse io_reverse scene_reverse img_backend img_link media_reverse media_backend media_link
+             fmt_decoder fmt_sibling fmt_backend fmt_link
              data_reverse data_sibling data_storage data_formats data_decoder data_private data_sample_reverse data_include data_late data_provider
              ann_reverse ann_attr_reverse ann_attr_include sibling sibling_api sibling_duplicate
              sibling_alias sibling_dot leak_alias)

@@ -21,11 +21,18 @@ function(didpix_declare name)
         set(edges_data.change data.sample data.snapshot data.group data.lineage data.split data.diff)
         set(allowed_data_edges ${edges_${name}})
     endif()
+    # Format profiles consume shared contracts. No adapter owns another.
+    if(name MATCHES "^fmt($|[.])")
+        set(edges_fmt io data ann scene geo mask)
+        set(edges_fmt.profile "")
+        set(allowed_fmt_edges ${edges_${name}})
+    endif()
     foreach(dep IN LISTS ARGN)
         if(NOT dep IN_LIST known)
             message(FATAL_ERROR "Unknown or cyclic dependency: ${name} -> ${dep}")
         endif()
         if(dep MATCHES "^apps[.]" OR
+           (name MATCHES "^fmt($|[.])" AND NOT dep IN_LIST allowed_fmt_edges) OR
            (name MATCHES "^data($|[.])" AND NOT dep IN_LIST allowed_data_edges) OR
            (name MATCHES "^media($|[.])" AND NOT dep MATCHES "^(buf$|io($|[.])|tensor($|[.])|scene($|[.])|img($|[.])|media[.])") OR
            name STREQUAL "ann.attr" OR
@@ -79,7 +86,7 @@ function(didpix_build)
     get_property(owners GLOBAL PROPERTY DIDPIX_OWNERS)
     set(wanted ${DIDPIX_COMPONENTS})
     # A domain selection builds its families, without an umbrella link edge.
-    foreach(domain geo mask raster tensor img io scene ann data media)
+    foreach(domain geo mask raster tensor img io scene ann data media fmt)
         if(domain IN_LIST wanted)
             list(REMOVE_ITEM wanted ${domain})
             set(families ${owners})
