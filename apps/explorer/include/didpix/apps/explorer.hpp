@@ -7,3 +7,4 @@
 #include <didpix/apps/explorer/inventory.hpp>
 #include <didpix/apps/explorer/preview.hpp>
 #include <didpix/apps/explorer/search.hpp>
+#include <didpix/apps/explorer/handoff.hpp>
