@@ -71,3 +71,12 @@ didpix_library(model.bind
     SOURCES src/bind.cpp
     TESTS tests/bind.cpp
 )
+
+didpix_declare(model.run model.session model.bind model.backend tensor.view io.reader model.graph model.meta tensor.layout)
+didpix_library(model.run
+    PUBLIC model.session model.bind model.backend tensor.view
+    PRIVATE io.reader model.graph model.meta tensor.layout
+    HEADERS include/didpix/model/run.hpp
+    SOURCES src/run.cpp
+    TESTS tests/run.cpp
+)

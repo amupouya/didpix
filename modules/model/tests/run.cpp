@@ -1,0 +1,109 @@
+#include <didpix/model/run.hpp>
+#include <gtest/gtest.h>
+#include <algorithm>
+
+namespace didpix::model {
+namespace {
+Artifact fixture(const char *name = "affine.onnx") {
+    return Artifact(
+        io::Reader(io::File(std::filesystem::path(__FILE__).parent_path() / "models" / name)));
+}
+} // namespace
+
+namespace {
+using tensor::DType;
+
+template <class T, size_t N>
+tensor::View view(const std::array<T, N> &values, tensor::Shape shape) {
+    return {std::as_bytes(std::span(values)), DType::f32, tensor::Layout(std::move(shape))};
+}
+} // namespace
+
+TEST(Run, ExplicitOutputOrderAndMixedOwnershipSurviveAnotherCall) {
+    const auto cpu = onnx_cpu();
+    if (!cpu) {
+        GTEST_SKIP();
+    }
+    auto artifact = fixture();
+    Session session(*cpu, Graph(artifact), artifact, {{"y", "response"}, {"positive", "raw"}});
+    std::array<float, 2> x{3, 5}, bias{2, 1}, out{};
+    const std::array inputs{Input{"bias", view(bias, {2})}, Input{"x", view(x, {1, 2})}};
+    const tensor::Writable dest(std::as_writable_bytes(std::span(out)), DType::f32,
+                                tensor::Layout({1, 2}));
+    const std::array outputs{Output{"positive", {}, dest}, Output{"y"}};
+    const auto first = run(session, inputs, outputs, {}, Phase::warmup);
+    EXPECT_TRUE(first.cold);
+    EXPECT_EQ(first.owned_bytes, 8u);
+    EXPECT_EQ(first.output_bytes, 16u);
+    EXPECT_FALSE(first.outputs.at(0).owned());
+    EXPECT_EQ(first.outputs[0].read().flat().data(), dest.flat().data());
+    EXPECT_EQ(out, (std::array<float, 2>{8, 0}));
+    x.fill(0);
+    const auto second = run(session, inputs, std::array{Output{"y"}});
+    EXPECT_FALSE(second.cold);
+    ASSERT_EQ(second.outputs.size(), 1u);
+    EXPECT_EQ(second.outputs.front().role, "response");
+    EXPECT_TRUE(
+        std::ranges::equal(second.outputs.front().read().flat(), std::as_bytes(std::span(bias))));
+    const std::array<float, 2> expected{8, -4};
+    EXPECT_TRUE(
+        std::ranges::equal(first.outputs.at(1).read().flat(), std::as_bytes(std::span(expected))));
+    EXPECT_EQ(session.history().warmups, 1u);
+    EXPECT_EQ(session.history().inferences, 1u);
+}
+
+TEST(Run, NonzeroRequiresAConcreteCapacityBeforeInvocation) {
+    const auto cpu = onnx_cpu();
+    if (!cpu) {
+        GTEST_SKIP();
+    }
+    auto artifact = fixture("nonzero.onnx");
+    Session session(*cpu, Graph(artifact), artifact, {{"indices", "raw"}});
+    const std::array<float, 4> data{0, 7, 5, 0};
+    const std::array inputs{Input{"x", view(data, {2, 2})}};
+    EXPECT_THROW((void)run(session, inputs), std::invalid_argument);
+    const std::array outputs{Output{"indices", tensor::Shape{2, 2}}};
+    EXPECT_THROW((void)run(session, inputs, outputs, {.outputs = 31}), std::length_error);
+    EXPECT_EQ(session.history().inferences, 0u);
+    auto result = run(session, inputs, outputs);
+    const std::array<int64_t, 4> expected{0, 1, 1, 0};
+    EXPECT_TRUE(
+        std::ranges::equal(result.outputs.at(0).read().flat(), std::as_bytes(std::span(expected))));
+}
+
+TEST(Run, RealPerAxisQuantizationSaturatesAndRoundsTiesToEven) {
+    const auto cpu = onnx_cpu();
+    if (!cpu) {
+        GTEST_SKIP();
+    }
+    auto artifact = fixture("quant.onnx");
+    Session session(*cpu, Graph(artifact), artifact, {{"q", "raw"}});
+    const std::array<float, 6> data{1, 2, -10, 1000, 1.25f, 3};
+    auto result = run(session, std::array{Input{"x", view(data, {3, 2})}});
+    const std::array<uint8_t, 6> expected{3, 11, 0, 255, 3, 12};
+    EXPECT_TRUE(
+        std::ranges::equal(result.outputs.at(0).read().flat(), std::as_bytes(std::span(expected))));
+}
+
+TEST(Run, BackendFailureCannotPublishAPartialResult) {
+    class Broken : public Kernel {
+        void execute(std::span<const tensor::View>, std::span<const Destination> out,
+                     std::stop_token) override {
+            out.front().value.flat().front() = std::byte{1};
+            throw std::runtime_error("inference failed");
+        }
+    };
+
+    Backend backend({"fake", "1", "cpu", 10, {{"", 17}}, {DType::f32, DType::u8}},
+                    [](const auto &, const auto &, const auto &, Options) {
+                        return std::make_unique<Broken>();
+                    });
+    auto artifact = fixture("quant.onnx");
+    Session session(backend, Graph(artifact), artifact, {{"q", "raw"}});
+    const std::array<float, 2> data{};
+    EXPECT_THROW((void)run(session, std::array{Input{"x", view(data, {1, 2})}}),
+                 std::runtime_error);
+    EXPECT_EQ(session.history().failed, 1u);
+    EXPECT_EQ(session.history().inferences, 0u);
+}
+} // namespace didpix::model
