@@ -114,7 +114,7 @@ Follow a module link to browse its public C++ headers.
 | [data](modules/data/include/didpix/data) | Page immutable snapshots, filter and group samples, trace origins, validate splits, summarize slices and preview reversible changes. |
 | [fmt](modules/fmt/include/didpix/fmt) | Read dataset labels, resolve identities, inspect conversion losses and write a checked selection. |
 | [pipe](modules/pipe/include/didpix/pipe) | Prepare typed graphs, replay augmentation choices, map labels, capture intermediates and deliver ordered batches. |
-| [model](modules/model/include/didpix/model) | Inspect ONNX models offline, check input conventions, bind tensors and run CPU inference in bounded batches. |
+| [model](modules/model/include/didpix/model) | Inspect ONNX models offline, check input conventions and run bounded batches on CPU or NVIDIA GPUs. |
 
 The remaining [module directories](modules) declare dependencies for prediction
 and evaluation. The [workflows](apps/README.md) describe
@@ -239,6 +239,7 @@ dp::model::Report inspect_file(const std::filesystem::path &path) {
 | Read the main graph, estimate payload sizes and check conventions | `didpix::model.graph`, `didpix::model.inspect`, `didpix::model.compat` |
 | Compile for a selected device and reuse one worker | `didpix::model.backend`, `didpix::model.session` |
 | Bind compact views, request raw outputs and split aligned rows | `didpix::model.bind`, `didpix::model.run`, `didpix::model.batch` |
+| Allocate GPU buffers and keep intermediate results on the device | `didpix::tensor.cuda`, `didpix::model.cuda` (optional) |
 
 The [CPU example](modules/model/tests/run.cpp) uses ONNX Runtime. Provide an
 explicit role for each output, such as `raw`, and supply external weights by
@@ -256,6 +257,44 @@ outputs. [Batch execution](modules/model/tests/batch.cpp) slices the leading
 axis of named inputs and reuses shared tensors. Image preprocessing belongs to
 `pipe`. Decoding detections and assigning classes belong to `predict`.
 
+### Optional NVIDIA execution
+
+Select CUDA explicitly when creating a worker. For a graph with embedded
+weights and known output roles, the same [host inputs](modules/model/tests/run_cuda.cpp)
+work with both providers.
+
+```cpp
+#include <didpix/model/run.hpp>
+#include <stdexcept>
+
+namespace dp = didpix;
+
+dp::model::Session cuda_worker(const dp::model::Graph &graph,
+                               const dp::model::Artifact &file,
+                               const dp::model::Properties &roles) {
+    auto backend = dp::model::onnx_cuda(
+        {.device = 0, .arena_bytes = 512u << 20, .io_bytes = 64u << 20});
+    if (!backend) {
+        throw std::runtime_error("DidPix was built without CUDA");
+    }
+    return dp::model::Session(*backend, graph, file, roles);
+}
+```
+
+Reuse the worker across calls to `model::run` or `model::batch`. Selecting an
+unavailable device raises an error. Session creation fails if the graph needs
+CPU fallback. Choose `onnx_cpu()` explicitly to run such a model.
+
+- `io_bytes` bounds all inputs and requested outputs together per call.
+  [Batch execution](modules/model/tests/batch_cuda.cpp) counts shared inputs
+  once per call and reduces the row count before dispatch when needed.
+- `arena_bytes` limits the [ONNX Runtime device arena](https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html#gpu_mem_limit).
+  Allow extra memory for the CUDA context, workspaces and caller buffers.
+- To [chain calls on one GPU](modules/model/tests/cuda.cpp), allocate buffers
+  with `tensor::CudaPool` and pass named inputs and outputs to `model::run_device`.
+  Supply exact output shapes. Row views share storage. Intermediate tensors
+  can feed the next call without a round trip through host memory.
+
 ## Build and test
 
 For the full build, install the OpenCV 4 C++ development files for `core` and
@@ -270,6 +309,26 @@ under the same prefix with `include` and `lib` directories. Pass
 `-DDIDPIX_MODEL_ROOT=<prefix>` (default `$VIRTUAL_ENV/opt/model`). Set
 `-DDIDPIX_WITH_ORT=OFF` for a build with only caller-supplied backends.
 Selecting `model.signature` or `model.bind` requires none of these SDKs.
+
+CUDA is off by default. For the Linux GPU build, keep the schema above and
+set `ORT_GPU` to the unpacked GPU SDK directory. The configuration tested here
+uses ONNX Runtime 1.23.2, CUDA 12.8 and cuDNN 9. Make the CUDA and cuDNN shared
+libraries available to the loader before running tests.
+
+```sh
+cmake -S . -B build/cuda/gpu -DDIDPIX_COMPONENTS='model;tensor.cuda' \
+  -DDIDPIX_WITH_CUDA=ON -DDIDPIX_BUILD_TESTS=ON \
+  -DDIDPIX_ORT_INCLUDE="$ORT_GPU/include" \
+  -DDIDPIX_ORT_LIBRARY="$ORT_GPU/lib/libonnxruntime.so"
+cmake --build build/cuda/gpu --parallel 1
+ctest --test-dir build/cuda/gpu --output-on-failure -j1
+```
+
+CMake discovers the CUDA Toolkit by default. For NVIDIA CUDA 12 wheels on
+Linux, pass `-DDIDPIX_NVIDIA_ROOT="$NVIDIA"` where `NVIDIA` points to the
+`site-packages/nvidia` directory containing `cuda_runtime` and `cuda_nvcc`.
+Include the wheel library directories in the loader search path, for example
+`export LD_LIBRARY_PATH="$(printf '%s:' "$NVIDIA"/*/lib)$ORT_GPU/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"`.
 
 The full build also needs the media development libraries below. Install shared
 libraries and headers under a prefix and pass `-DDIDPIX_MEDIA_ROOT=/path/to/sdk`
