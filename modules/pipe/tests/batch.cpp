@@ -110,6 +110,31 @@ TEST(Batch, ReversedCompletionCannotReorderDeliveryOrReuseABlockedSlot) {
     EXPECT_EQ(report.dropped, 0u);
 }
 
+TEST(Batch, BlockedSinkKeepsItsSlotUntilTheCallbackReturns) {
+    Sequence sequence;
+    std::promise<void> inside, released;
+    auto entered = inside.get_future();
+    auto finished = released.get_future();
+    std::atomic<size_t> starts = 0;
+    auto runner = prepare([&](Call call) {
+        ++starts;
+        if (call.inputs[0].bytes[0] == std::byte{1}) {
+            entered.wait();
+            released.set_value();
+        }
+        increment(call);
+    });
+    auto sink = [&](const Receipt &receipt) {
+        if (receipt.id == 100) {
+            inside.set_value();
+            finished.wait();
+            EXPECT_EQ(starts.load(), 2u);
+        }
+    };
+    const auto report = batch(runner, sequence.jobs, sink, {.workers = 2, .queue = 2});
+    EXPECT_EQ(report.produced, 5u);
+}
+
 TEST(Batch, LiveBurstReportsExactVictimsAndLimitingResource) {
     Sequence sequence;
     for (auto flow : {Flow::drop_oldest, Flow::drop_newest}) {

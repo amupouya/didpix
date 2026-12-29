@@ -112,7 +112,13 @@ public:
 
 private:
     Plan plan_;
-    std::vector<Adapter> adapters_;
+
+    struct Bound {
+        Adapter adapter;
+        std::vector<std::size_t> bypass;
+    };
+
+    std::vector<Bound> stages_;
 };
 
 /// Bind a fixed warp or read a concrete crop from a recorded draw index.

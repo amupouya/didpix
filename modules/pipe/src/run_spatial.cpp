@@ -1,4 +1,5 @@
 #include <didpix/pipe/run.hpp>
+#include <algorithm>
 #include <array>
 #include <cstring>
 #include <type_traits>
@@ -17,6 +18,10 @@ Kernel point_kernel(Spatial motion) {
             throw std::invalid_argument("Expected float64 XYZ rows");
         }
         output.layout.check(input.layout);
+        if (input.bytes.size() != input.layout.bytes() ||
+            output.bytes.size() < input.bytes.size()) {
+            throw std::invalid_argument("Incomplete XYZ storage");
+        }
         output.layout = input.layout;
 
         // Byte feeds may be unaligned and do not establish Point3 lifetimes.

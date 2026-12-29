@@ -91,6 +91,62 @@ TEST(Run, SamplingAndSkipPolicyAreNeverCalledDuringReplay) {
     EXPECT_EQ(checks, 3);
 }
 
+TEST(Run, BypassUsesPortIdentitiesAcrossDifferentDeclarationOrders) {
+    const Node node{8,
+                    {1, 2},
+                    {{0, scalar}, {1, scalar}},
+                    {{10, scalar}, {11, scalar}},
+                    true,
+                    {{11, 1}, {10, 0}}};
+    Graph graph({3,
+                 {{2, "first", scalar}, {3, "second", scalar}},
+                 {node},
+                 {{{{}, 3}, 8, 1}, {{{}, 2}, 8, 0}},
+                 {{0, "first", {8, 10}}, {1, "second", {8, 11}}}});
+    Plan plan(std::move(graph), {byte, byte}, {{8, {1, 2}, {byte, byte}}}, std::array<Id, 2>{0, 1});
+    Runner runner(std::move(plan), {{8, {1, 2}, 0, [](Call) { FAIL(); }}});
+    const RunKey request{3,
+                         0,
+                         0,
+                         0,
+                         false,
+                         0,
+                         "cpu",
+                         0,
+                         {{2, 8, 1, {}, scalar}, {3, 9, 1, {}, scalar}},
+                         {{8, {1, 2}, 0, {}}}};
+    const Recording record(request, {{8, true, {}}});
+    const std::array a{std::byte{17}}, b{std::byte{31}};
+    const std::array feeds{Feed{2, {8, 1}, byte, a}, Feed{3, {9, 1}, byte, b}};
+    auto result = runner.run(feeds, request, record);
+    EXPECT_EQ(result.outputs.at(0).bytes()[0], a[0]);
+    EXPECT_EQ(result.outputs.at(1).bytes()[0], b[0]);
+}
+
+TEST(Run, DynamicOutputsExposeOnlyTheProducedPrefix) {
+    Graph graph({1,
+                 {{0, "source", scalar}},
+                 {{0, {2, 1}, {{0, scalar}}, {{0, scalar}}}},
+                 {{{{}, 0}, 0, 0}},
+                 {{0, "short", {0, 0}}}});
+    Plan plan(std::move(graph), {byte}, {{0, {2, 1}, {{{16}, 1, true}}}}, wanted);
+    Runner runner(std::move(plan), {{0, {2, 1}, 1, [](Call call) {
+                                         call.outputs[0].layout = {{1}, 1};
+                                         call.outputs[0].bytes[0] = std::byte{42};
+                                     }}});
+    auto request = key;
+    request.stages.resize(1);
+    const auto record = runner.resolve(request, {});
+    const std::array data{std::byte{7}};
+    const std::array feeds{Feed{0, {3, 1}, byte, data}};
+    auto result = runner.run(feeds, request, record);
+    auto &output = result.outputs.at(0);
+    EXPECT_EQ(output.storage->size(), 1u);
+    EXPECT_EQ(output.bytes()[0], std::byte{42});
+    output.layout.shape[0] = 2;
+    EXPECT_THROW((void)output.bytes(), std::invalid_argument);
+}
+
 TEST(Run, InputMismatchFailsBeforeAnyKernel) {
     int calls = 0;
     auto runner = fork([&](Call) { ++calls; });
@@ -152,6 +208,9 @@ TEST(Run, PackedPointsSupportUnalignedSources) {
     geo::Point3 result{};
     std::memcpy(&result, output.data(), sizeof(result));
     EXPECT_EQ(result, (geo::Point3{5, 7, 9}));
+    read[0].bytes = read[0].bytes.first(1);
+    auto move = point_kernel({Motion::reframe, {1, {1, 2}, geo::Pose({1}, {2})}});
+    EXPECT_THROW(move({read, write, {}, {0, false, {}}, {}}), std::invalid_argument);
 }
 
 } // namespace didpix::pipe

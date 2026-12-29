@@ -27,6 +27,8 @@ std::vector<Resolved> observations() {
 TEST(Replay, ConcreteChoicesPermitPolicyOnlyChanges) {
     Recording record(key, observations());
     EXPECT_EQ(record.match(key).indices[0], 0u);
+    EXPECT_THROW((void)record.match(key, ReplayMode::exact, {.draws = 1}), std::length_error);
+    EXPECT_THROW((void)record.match(key, ReplayMode::policy, {.stages = 1}), std::length_error);
     auto next = key;
     ++next.policy;
     EXPECT_THROW((void)record.match(next), std::invalid_argument);

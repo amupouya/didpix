@@ -19,6 +19,7 @@
   <a href="#modules">Modules</a> ·
   <a href="#media-profiles">Media profiles</a> ·
   <a href="#dataset-formats">Dataset formats</a> ·
+  <a href="#pipelines">Pipelines</a> ·
   <a href="#build-and-test">Build and test</a> ·
   <a href="apps/README.md">Workflows</a> ·
   <a href="https://github.com/amupouya/didpix-py">Python</a>
@@ -111,9 +112,10 @@ Follow a module link to browse its public C++ headers.
 | [media](modules/media/include/didpix/media) | Inspect encoded streams, decode regions and frames, and exchange typed arrays and 3D observations. |
 | [data](modules/data/include/didpix/data) | Page immutable snapshots, filter and group samples, trace origins, validate splits, summarize slices and preview reversible changes. |
 | [fmt](modules/fmt/include/didpix/fmt) | Read dataset labels, resolve identities, inspect conversion losses and write a checked selection. |
+| [pipe](modules/pipe/include/didpix/pipe) | Prepare typed graphs, replay augmentation choices, map labels, capture intermediates and deliver ordered batches. |
 
-The remaining [module directories](modules) declare dependencies for pipelines,
-models, prediction and evaluation. The [workflows](apps/README.md) describe
+The remaining [module directories](modules) declare dependencies for models,
+prediction and evaluation. The [workflows](apps/README.md) describe
 how tools will combine these modules. There are no runnable apps in this snapshot.
 
 The C++ library requires no project database. Applications decide how to save
@@ -178,6 +180,37 @@ The adapters keep media references separate from decoding. A caller supplies
 pixel data, point labels or source timestamps when those facts are needed.
 The [COCO to YOLO example](tests/fmt/coco_yolo.cpp) shows how to preserve a
 sparse class ID, check the export and compare the result in pixels.
+
+## Pipelines
+
+Select `-DDIDPIX_COMPONENTS=pipe` to build all eleven families or select a
+single component such as `pipe.graph`. A graph can be validated without image
+codecs, OpenCV or a model runtime.
+
+| Task | C++ targets |
+| --- | --- |
+| Check ports, bypasses and branches, then plan buffer lifetimes and preview regions | `didpix::pipe.graph`, `didpix::pipe.plan` |
+| Draw parameters per sample or synchronized group and seal them for replay | `didpix::pipe.sample`, `didpix::pipe.replay` |
+| Track coordinates, apply 2D and 3D operations and measure transformed labels | `didpix::pipe.map`, `didpix::pipe.image`, `didpix::pipe.spatial`, `didpix::pipe.labels` |
+| Capture evidence, execute a prepared plan and deliver results in order | `didpix::pipe.trace`, `didpix::pipe.run`, `didpix::pipe.batch` |
+
+The [crop example](modules/pipe/tests/run_image.cpp) replays a 30 × 120 window
+on a 100 × 120 image. Four of twelve boxes fall below 70% visibility. Lowering
+the threshold to 40% drops only the last two. The second decision uses the
+stored measurements and leaves the cropped pixels untouched.
+
+Use `Runner::resolve` once for a fresh variation. `Runner::run` consumes the
+recorded values without sampling. Exact replay checks the supplied input,
+calibration, operation and settings revisions. Callers must version their
+settings when a kernel or coordinate convention changes. Matching revisions
+do not guarantee bitwise equality across backends.
+
+[Batch execution](modules/pipe/include/didpix/pipe/batch.hpp) defaults to
+one worker and offline delivery. A slow sink holds its slot. For a live burst,
+choose which end to drop when the queue or byte budget fills. Receipts retain
+the submitted ID and time. The logical byte budget covers planned storage,
+identity copies and trace data. Account separately for provider allocations
+and outputs retained beyond the callback.
 
 ## Build and test
 

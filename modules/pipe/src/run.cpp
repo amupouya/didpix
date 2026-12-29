@@ -1,17 +1,48 @@
 #include <didpix/pipe/run.hpp>
-#include <algorithm>
 #include <cstring>
 #include <exception>
 #include <system_error>
+#include <unordered_map>
 
 namespace didpix::pipe {
 
 std::span<const std::byte> Product::bytes() const & {
-    return std::span(*storage).first(layout.bytes());
+    const auto size = layout.bytes();
+    if (!storage || storage->size() < size) {
+        throw std::invalid_argument("Incomplete product storage");
+    }
+    return std::span(*storage).first(size);
 }
 
 RunError::RunError(std::vector<Report> reports)
     : std::runtime_error("Pipeline stage failed or was cancelled"), stages(std::move(reports)) {}
+
+namespace {
+
+// Convert validated port IDs to edge positions once. Skipping a wide stage
+// then needs one indexed read per output, even for shuffled declarations.
+std::vector<size_t> bind_bypass(const Graph &graph, size_t index) {
+    const auto &node = graph.recipe().nodes[index];
+    if (node.bypass.size() != node.outputs.size()) {
+        return {};
+    }
+    std::unordered_map<Id, size_t> inputs, routes;
+    const auto links = graph.inputs(index);
+    for (size_t i = 0; i < links.size(); ++i) {
+        inputs.emplace(node.inputs[links[i].input].id, i);
+    }
+    for (const auto &route : node.bypass) {
+        routes.emplace(route.output, inputs.at(route.input));
+    }
+    std::vector<size_t> positions;
+    positions.reserve(node.outputs.size());
+    for (const auto &port : node.outputs) {
+        positions.push_back(routes.at(port.id));
+    }
+    return positions;
+}
+
+} // namespace
 
 Runner::Runner(Plan plan, std::vector<Adapter> adapters) : plan_(std::move(plan)) {
     if (adapters.size() != plan_.steps().size()) {
@@ -23,14 +54,15 @@ Runner::Runner(Plan plan, std::vector<Adapter> adapters) : plan_(std::move(plan)
             throw std::invalid_argument("Invalid or duplicate adapter");
         }
     }
-    adapters_.reserve(adapters.size());
+    stages_.reserve(adapters.size());
     for (const auto &step : plan_.steps()) {
         const auto found = index.find(step.descriptor.node);
         if (found == index.end() ||
             adapters[found->second].operation != step.descriptor.operation) {
             throw std::invalid_argument("Stage adapter mismatch");
         }
-        adapters_.push_back(std::move(adapters[found->second]));
+        stages_.push_back(
+            {std::move(adapters[found->second]), bind_bypass(plan_.graph(), step.node)});
     }
 }
 
@@ -60,18 +92,16 @@ void validate_feeds(const Plan &plan, std::span<const Feed> feeds, const RunKey 
     }
 }
 
-void bypass(const Node &node, Call call) {
-    for (auto &output : call.outputs) {
-        const auto route = std::ranges::find(node.bypass, output.port, &Bypass::output);
-        if (route == node.bypass.end()) {
-            throw std::invalid_argument("Skipped stage has no declared bypass");
-        }
-        const auto input = std::ranges::find(call.inputs, route->input, &Read::port);
-        if (input == call.inputs.end() || input->bytes.size() > output.bytes.size()) {
-            throw std::invalid_argument("Bypass input does not fit");
-        }
-        output.layout = input->layout;
-        std::memcpy(output.bytes.data(), input->bytes.data(), input->bytes.size());
+void bypass(std::span<const size_t> routes, Call call) {
+    if (routes.size() != call.outputs.size()) {
+        throw std::invalid_argument("Skipped stage has no complete bypass");
+    }
+    for (size_t i = 0; i < routes.size(); ++i) {
+        auto &output = call.outputs[i];
+        const auto &input = call.inputs[routes[i]];
+        output.layout.check(input.layout);
+        output.layout = input.layout;
+        std::memcpy(output.bytes.data(), input.bytes.data(), input.bytes.size());
     }
 }
 
@@ -199,7 +229,7 @@ Recording Runner::resolve(RunKey key, const DrawValue &draw, const SkipStage &sk
     choices.reserve(key.stages.size());
     for (const auto &stage : key.stages) {
         poll(limits.stop);
-        if (stage.settings != adapters_[choices.size()].settings ||
+        if (stage.settings != stages_[choices.size()].adapter.settings ||
             (!stage.draws.empty() && !draw)) {
             throw std::invalid_argument("Unresolved stage parameters");
         }
@@ -227,15 +257,15 @@ Result Runner::run(std::span<const Feed> inputs, const RunKey &request, const Re
     validate_feeds(plan_, inputs, request);
     const auto reuse = record.match(request, mode, {.stop = stop});
     Result result{{}, {}, Trace(std::move(trace))};
-    for (size_t i = 0; i < adapters_.size(); ++i) {
-        if (!reuse.indices[i] || adapters_[i].settings != request.stages[i].settings) {
+    for (size_t i = 0; i < stages_.size(); ++i) {
+        if (!reuse.indices[i] || stages_[i].adapter.settings != request.stages[i].settings) {
             throw std::invalid_argument("Unresolved stage settings");
         }
-        result.stages.push_back({adapters_[i].node, Status::pending});
+        result.stages.push_back({stages_[i].adapter.node, Status::pending});
     }
 
     Workspace work(plan_, inputs, stop);
-    for (size_t i = 0; i < adapters_.size(); ++i) {
+    for (size_t i = 0; i < stages_.size(); ++i) {
         const auto &step = plan_.steps()[i];
         const auto &node = plan_.graph().recipe().nodes[step.node];
         const auto &choices = record.choices()[*reuse.indices[i]];
@@ -245,9 +275,9 @@ Result Runner::run(std::span<const Feed> inputs, const RunKey &request, const Re
             Call call{work.inputs, work.outputs,
                       std::span(work.scratch).first(step.descriptor.scratch), choices, stop};
             if (choices.skipped) {
-                bypass(node, call);
+                bypass(stages_[i].bypass, call);
             } else {
-                adapters_[i].kernel(call);
+                stages_[i].adapter.kernel(call);
             }
             poll(stop);
             work.commit(step, node, result.trace, stop);

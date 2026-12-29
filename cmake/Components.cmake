@@ -51,13 +51,25 @@ function(didpix_declare name)
         set(edges_pipe.graph "")
         set(edges_pipe.sample "")
         set(edges_pipe.map geo.coords geo.maps geo.frames geo.boxes)
-        set(edges_pipe.image pipe.map img.view img.warp img.color img.tone img.filter img.edge img.morph img.hist img.blend img.prep tensor.layout tensor.view tensor.cast tensor.quant mask.runs geo.maps geo.boxes)
-        set(edges_pipe.spatial buf pipe.map scene.clock scene.sensor scene.attr scene.sync scene.calib scene.cloud scene.depth scene.mesh scene.volume geo.frames geo.coords geo.grid geo.mesh geo.cuboids geo.warp geo.maps geo.camera mask.dense tensor.view tensor.layout)
-        set(edges_pipe.labels pipe.map ann.shape ann.object ann.schema ann.policy ann.track geo.boxes geo.coords geo.obb geo.maps geo.polys geo.warp geo.paths geo.frames geo.cuboids mask.dense mask.runs mask.measure mask.regions raster.fill raster.contours)
+        set(edges_pipe.image
+            pipe.map img.view img.warp img.color img.tone img.filter img.edge img.morph img.hist
+            img.blend img.prep tensor.layout tensor.view tensor.cast tensor.quant mask.runs
+            geo.maps geo.boxes)
+        set(edges_pipe.spatial
+            buf pipe.map scene.clock scene.sensor scene.attr scene.sync scene.calib scene.cloud
+            scene.depth scene.mesh scene.volume geo.frames geo.coords geo.grid geo.mesh
+            geo.cuboids geo.warp geo.maps geo.camera mask.dense tensor.view tensor.layout)
+        set(edges_pipe.labels
+            pipe.map ann.shape ann.object ann.schema ann.policy ann.track geo.boxes geo.coords
+            geo.obb geo.maps geo.polys geo.warp geo.paths geo.frames geo.cuboids mask.dense
+            mask.runs mask.measure mask.regions raster.fill raster.contours)
         set(edges_pipe.plan pipe.graph)
         set(edges_pipe.trace pipe.graph pipe.map)
         set(edges_pipe.replay pipe.graph pipe.sample)
-        set(edges_pipe.run pipe.graph pipe.sample pipe.map pipe.image pipe.spatial pipe.labels pipe.plan pipe.trace pipe.replay img.view img.warp tensor.layout tensor.view geo.coords geo.cuboids ann.policy)
+        set(edges_pipe.run
+            pipe.graph pipe.sample pipe.map pipe.image pipe.spatial pipe.labels pipe.plan
+            pipe.trace pipe.replay img.view img.warp tensor.layout tensor.view geo.coords
+            geo.cuboids ann.policy)
         set(edges_pipe.batch pipe.run)
         set(allowed_pipe_edges ${edges_${name}})
     endif()
@@ -121,7 +133,7 @@ function(didpix_build)
     get_property(owners GLOBAL PROPERTY DIDPIX_OWNERS)
     set(wanted ${DIDPIX_COMPONENTS})
     # A domain selection builds its families, without an umbrella link edge.
-    foreach(domain geo mask raster tensor img io scene ann data media fmt)
+    foreach(domain geo mask raster tensor img io scene ann data media fmt pipe)
         if(domain IN_LIST wanted)
             list(REMOVE_ITEM wanted ${domain})
             set(families ${owners})

@@ -10,7 +10,7 @@
 
 namespace didpix::pipe {
 
-enum class Change { unchanged, moved, clipped, dropped, ignored, review, unknown };
+enum class Change { unchanged, moved, clipped, occluded, dropped, ignored, review, unknown };
 enum class Capture { uncaptured, stored, evicted, redacted, missing, oversized };
 enum class TraceMode { off, decisions, checkpoints, all };
 

@@ -135,17 +135,34 @@ Recording::Recording(RunKey key, std::vector<Resolved> choices, ReplayLimits lim
 }
 
 Reuse Recording::match(const RunKey &request, ReplayMode mode, ReplayLimits limits) const {
-    inspect(request, limits);
+    check(limits);
     if (mode < ReplayMode::exact || mode > ReplayMode::fork) {
         throw std::invalid_argument("Unknown replay mode");
     }
     const bool compatible = same_inputs(key_, request);
-    if (mode != ReplayMode::fork &&
-        (!compatible || key_.recipe != request.recipe || key_.stages != request.stages ||
-         (mode == ReplayMode::exact && key_.policy != request.policy))) {
-        throw std::invalid_argument("Incompatible replay request");
-    }
     Reuse result{{}, mode == ReplayMode::fork};
+    if (mode != ReplayMode::fork) {
+        // The sealed sequence already proves uniqueness and type validity.
+        // Comparing in order also avoids rebuilding a stage index per frame.
+        debit(limits.stages, request.stages.size());
+        if (!compatible || key_.recipe != request.recipe ||
+            key_.stages.size() != request.stages.size() ||
+            (mode == ReplayMode::exact && key_.policy != request.policy)) {
+            throw std::invalid_argument("Incompatible replay request");
+        }
+        result.indices.reserve(request.stages.size());
+        for (size_t i = 0; i < request.stages.size(); ++i) {
+            check(limits);
+            debit(limits.draws, request.stages[i].draws.size());
+            if (key_.stages[i] != request.stages[i]) {
+                throw std::invalid_argument("Incompatible stage parameters");
+            }
+            result.indices.emplace_back(i);
+        }
+        return result;
+    }
+
+    inspect(request, limits);
     result.indices.resize(request.stages.size());
     if (!compatible) {
         return result;
