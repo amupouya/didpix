@@ -11,3 +11,4 @@
 #include <didpix/apps/cleaner/correct.hpp>
 #include <didpix/apps/cleaner/encode.hpp>
 #include <didpix/apps/cleaner/verify.hpp>
+#include <didpix/apps/cleaner/batch.hpp>
