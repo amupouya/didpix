@@ -2,7 +2,9 @@
 
 A module provides an operation such as clipping a box. An app decides when
 to use that operation and what the result means for a task. A client presents
-the result through a terminal, an API or an editor.
+the result through a terminal, an API or an editor. The host application owns
+project persistence, including autosave, conflict checks against saved revisions
+and recovery after a restart. Workflows accept inputs in memory.
 
 **Status · dev** — The 16 directories below contain CMake declarations of
 allowed dependencies. They do not create build targets or executables yet.

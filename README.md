@@ -112,10 +112,12 @@ Follow a module link to browse its public C++ headers.
 | [data](modules/data/include/didpix/data) | Page immutable snapshots, filter and group samples, trace origins, validate splits, summarize slices and preview reversible changes. |
 | [fmt](modules/fmt/include/didpix/fmt) | Read dataset labels, resolve identities, inspect conversion losses and write a checked selection. |
 
-The remaining [module directories](modules) declare dependencies for future
-storage, pipeline, model, prediction and evaluation
-work. The [apps](apps/README.md) directory describes how tools will combine
-these modules. There are no runnable apps in this snapshot.
+The remaining [module directories](modules) declare dependencies for pipelines,
+models, prediction and evaluation. The [workflows](apps/README.md) describe
+how tools will combine these modules. There are no runnable apps in this snapshot.
+
+The C++ library requires no project database. Applications decide how to save
+drafts, persist revisions and recover work across sessions.
 
 ## Media profiles
 

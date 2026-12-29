@@ -1,3 +1,11 @@
+# Check the actual declarations too. An unused domain has no link target to inspect.
+get_property(core_owners GLOBAL PROPERTY DIDPIX_OWNERS)
+foreach(owner IN LISTS core_owners)
+    if(owner MATCHES "^store($|[.])")
+        message(FATAL_ERROR "Project persistence belongs to the host application: ${owner}")
+    endif()
+endforeach()
+
 # Exercise the real component helpers on a tiny out-of-tree consumer. A negative
 # case passes only for its intended diagnostic, never for a compiler failure.
 foreach(case valid cycle forbidden private transitive leak unavailable late reverse tools
