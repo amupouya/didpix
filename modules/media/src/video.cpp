@@ -3,6 +3,7 @@ extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 #include <libswscale/swscale.h>
+#include <libavutil/pixdesc.h>
 }
 #include <system_error>
 #include <limits>
@@ -15,6 +16,38 @@ std::optional<int64_t> timestamp(int64_t value) {
         return {};
     }
     return value;
+}
+// JPEG-range formats have the same plane layout as their YUV counterparts.
+// Pass range separately so the scaler can reuse its cached conversion context.
+AVPixelFormat planar(AVPixelFormat f) {
+    switch (f) {
+    case AV_PIX_FMT_YUVJ420P:
+        return AV_PIX_FMT_YUV420P;
+    case AV_PIX_FMT_YUVJ422P:
+        return AV_PIX_FMT_YUV422P;
+    case AV_PIX_FMT_YUVJ444P:
+        return AV_PIX_FMT_YUV444P;
+    case AV_PIX_FMT_YUVJ440P:
+        return AV_PIX_FMT_YUV440P;
+    case AV_PIX_FMT_YUVJ411P:
+        return AV_PIX_FMT_YUV411P;
+    default:
+        return f;
+    }
+}
+int coefficients(AVColorSpace space) {
+    switch (space) {
+    case AVCOL_SPC_BT709:
+        return SWS_CS_ITU709;
+    case AVCOL_SPC_BT2020_NCL:
+        return SWS_CS_BT2020;
+    case AVCOL_SPC_SMPTE240M:
+        return SWS_CS_SMPTE240M;
+    case AVCOL_SPC_FCC:
+        return SWS_CS_FCC;
+    default:
+        return SWS_CS_DEFAULT;
+    }
 }
 int deny_external(AVFormatContext *, AVIOContext **, const char *, int, AVDictionary **) {
     return AVERROR(EPERM);
@@ -204,11 +237,18 @@ struct Video::State {
             throw Corrupt("Video dimensions");
         }
         limits.check(uint64_t(w) * h, 3, limits.decoded);
-        conversion =
-            sws_getCachedContext(conversion, w, h, AVPixelFormat(frame->format), w, h,
-                                 AV_PIX_FMT_RGB24, SWS_BILINEAR, nullptr, nullptr, nullptr);
+        auto format = AVPixelFormat(frame->format);
+        auto planes = planar(format);
+        conversion = sws_getCachedContext(conversion, w, h, planes, w, h, AV_PIX_FMT_RGB24,
+                                          SWS_BILINEAR, nullptr, nullptr, nullptr);
         if (!conversion) {
             throw Unsupported("Video pixel format");
+        }
+        auto desc = av_pix_fmt_desc_get(planes);
+        if (desc && !(desc->flags & AV_PIX_FMT_FLAG_RGB) && desc->nb_components >= 3) {
+            auto table = sws_getCoefficients(coefficients(frame->colorspace));
+            bool full = format != planes || frame->color_range == AVCOL_RANGE_JPEG;
+            check(sws_setColorspaceDetails(conversion, table, full, table, 1, 0, 1 << 16, 1 << 16));
         }
         tensor::Tensor pixels(tensor::DType::u8, {size_t(h), size_t(w), 3}, limits.decoded);
         uint8_t *out[]{reinterpret_cast<uint8_t *>(pixels.write().flat().data()), nullptr, nullptr,

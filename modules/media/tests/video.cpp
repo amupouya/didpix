@@ -28,4 +28,17 @@ TEST(Video, RejectDuplicatePtsAndShortOutput) {
     frames[1].pts_ms = 40;
     EXPECT_THROW((void)encode_video(frames, {.encoded = 10}), std::length_error);
 }
+TEST(Video, LimitedRangeLumaUsesVideoBlackAndWhite) {
+    // One independent YUV4MPEG frame with neutral chroma.
+    std::string clip = "YUV4MPEG2 W32 H16 F25:1 Ip A1:1 C420jpeg XCOLORRANGE=LIMITED\nFRAME\n";
+    clip.append(256, char(16));
+    clip.append(256, char(235));
+    clip.append(256, char(128));
+    Video video{io::Reader(std::as_bytes(std::span(clip)))};
+    auto frame = video.next();
+    ASSERT_TRUE(frame);
+    EXPECT_LE(int(frame->view().bytes().front()), 2);
+    EXPECT_GE(int(frame->view().bytes().back()), 252);
+    EXPECT_FALSE(video.next());
+}
 } // namespace didpix::media
