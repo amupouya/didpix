@@ -54,3 +54,12 @@ didpix_library(model.backend
     SOURCES src/backend.cpp src/backend_ort.cpp
     TESTS tests/backend.cpp
 )
+
+didpix_declare(model.session model.backend model.signature model.meta model.graph model.compat tensor.view io.reader)
+didpix_library(model.session
+    PUBLIC model.backend model.signature model.meta model.graph model.compat tensor.view
+    PRIVATE io.reader
+    HEADERS include/didpix/model/session.hpp
+    SOURCES src/session.cpp
+    TESTS tests/session.cpp
+)
