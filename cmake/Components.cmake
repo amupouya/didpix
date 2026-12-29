@@ -27,6 +27,7 @@ function(didpix_declare name)
         endif()
         if(dep MATCHES "^apps[.]" OR
            (name MATCHES "^data($|[.])" AND NOT dep IN_LIST allowed_data_edges) OR
+           (name MATCHES "^media($|[.])" AND NOT dep MATCHES "^(buf$|io($|[.])|tensor($|[.])|scene($|[.])|img($|[.])|media[.])") OR
            name STREQUAL "ann.attr" OR
            (name MATCHES "^ann($|[.])" AND NOT dep MATCHES "^(geo($|[.])|mask($|[.])|scene($|[.])|ann[.])") OR
            (name MATCHES "^scene($|[.])" AND NOT dep MATCHES "^(buf$|tensor($|[.])|geo($|[.])|mask($|[.])|scene[.])") OR
@@ -78,7 +79,7 @@ function(didpix_build)
     get_property(owners GLOBAL PROPERTY DIDPIX_OWNERS)
     set(wanted ${DIDPIX_COMPONENTS})
     # A domain selection builds its families, without an umbrella link edge.
-    foreach(domain geo mask raster tensor img io scene ann data)
+    foreach(domain geo mask raster tensor img io scene ann data media)
         if(domain IN_LIST wanted)
             list(REMOVE_ITEM wanted ${domain})
             set(families ${owners})
