@@ -11,3 +11,4 @@
 #include <didpix/apps/annotator/polys.hpp>
 #include <didpix/apps/annotator/pose.hpp>
 #include <didpix/apps/annotator/brush.hpp>
+#include <didpix/apps/annotator/tiles.hpp>
