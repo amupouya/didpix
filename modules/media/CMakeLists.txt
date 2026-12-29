@@ -79,3 +79,13 @@ didpix_library(media.live
     SOURCES src/live.cpp
     TESTS tests/live.cpp
 )
+
+didpix_declare(media.cloud media.probe io.reader scene.attr tensor.view tensor.cast)
+didpix_library(media.cloud
+    PUBLIC media.probe io.reader scene.attr tensor.view
+    PRIVATE tensor.cast
+    BACKEND cmake/codecs.cmake
+    HEADERS include/didpix/media/cloud.hpp
+    SOURCES src/cloud.cpp src/cloud_las.cpp src/cloud.hpp
+    TESTS tests/cloud.cpp
+)
