@@ -3,7 +3,7 @@
 #include <didpix/tensor/cast.hpp>
 #include <cmath>
 #include <cstring>
-#include <map>
+#include <utility>
 #include <algorithm>
 
 namespace didpix::media::cloud {
@@ -23,7 +23,20 @@ struct Handle {
         check(laszip_get_header_pointer(ptr, &header));
         check(laszip_get_point_pointer(ptr, &point));
     }
-    ~Handle() { laszip_destroy(ptr); }
+    // Also finish the codec when validation, cancellation or a caller sink throws.
+    using Close = decltype(&laszip_close_reader);
+    Close close = nullptr;
+    void finish() {
+        auto fn = std::exchange(close, nullptr);
+        check(fn(ptr));
+    }
+    ~Handle() {
+        if (close) {
+            close(ptr);
+        }
+        laszip_destroy(ptr);
+    }
+    Handle(const Handle &) = delete;
 };
 
 // LASzip seeks backwards to patch counts and chunk offsets. Limit growth
@@ -223,6 +236,7 @@ void las(std::istream &input, size_t batch, const PointSink &sink, const Limits 
     Handle h;
     laszip_BOOL compressed = 0;
     check(laszip_open_reader_stream(h.ptr, input, &compressed));
+    h.close = laszip_close_reader;
     h.bind();
     int fmt = h.header->point_data_format & 63;
     if (fmt == 4 || fmt == 5 || fmt > 8) {
@@ -238,7 +252,7 @@ void las(std::istream &input, size_t batch, const PointSink &sink, const Limits 
         i += part.count;
         sink(std::move(part));
     }
-    check(laszip_close_reader(h.ptr));
+    h.finish();
 }
 
 Bytes write_las(const Points &p, bool compress, Quantization q, const Limits &l) {
@@ -268,8 +282,9 @@ Bytes write_las(const Points &p, bool compress, Quantization q, const Limits &l)
     head.z_offset = q.offset[2];
     try {
         check(laszip_open_writer_stream(h.ptr, stream, compress, 0));
+        h.close = laszip_close_writer;
         fill(p, h, q, l);
-        check(laszip_close_writer(h.ptr));
+        h.finish();
     } catch (...) {
         if (!buffer.exceeded) {
             throw;

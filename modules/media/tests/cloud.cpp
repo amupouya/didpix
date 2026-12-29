@@ -51,4 +51,15 @@ TEST(Cloud, UnknownVectorFieldsAndTruncation) {
     text.resize(text.size() - 3);
     EXPECT_THROW(read_cloud(reader(text), 1, [](Points &&) {}), Corrupt);
 }
+TEST(Cloud, EarlyExitReleasesCompressedStream) {
+    read_cloud(reader(xyz), 2, [](Points &&p) {
+        auto bytes = encode_cloud(p, Format::laz);
+        EXPECT_THROW(
+            read_cloud(io::Reader(bytes), 1, [](Points &&) { throw std::logic_error("sink"); }),
+            std::logic_error);
+        EXPECT_THROW(read_cloud(io::Reader(bytes), 1, [](Points &&) {}, {.records = 1}),
+                     std::length_error);
+        EXPECT_THROW((void)encode_cloud(p, Format::laz, {}, {{1e-20, 1, 1}}), Unsupported);
+    });
+}
 } // namespace didpix::media
