@@ -1,6 +1,5 @@
 #include <didpix/apps/splitter/targets.hpp>
 #include <algorithm>
-#include <numeric>
 
 namespace didpix::apps::splitter {
 

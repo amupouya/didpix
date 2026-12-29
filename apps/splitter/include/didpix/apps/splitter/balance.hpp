@@ -26,6 +26,10 @@ public:
     [[nodiscard]] data::Id rarity(size_t unit) const;
     /// No gain is returned if a hard maximum would be exceeded.
     [[nodiscard]] std::optional<Gain> gain(size_t unit, size_t partition) const;
+
+    /// A witness when no allocation can satisfy the aggregated class bounds.
+    [[nodiscard]] std::optional<data::Id> impossible() const noexcept { return impossible_; }
+
     void place(size_t unit, size_t partition);
     void undo(size_t unit);
 
@@ -47,6 +51,7 @@ private:
     std::vector<double> ratios_;
     std::vector<Cell> cells_;
     size_t missing_ = 0;
+    std::optional<data::Id> impossible_;
 
     [[nodiscard]] std::span<const Item> entries(size_t unit) const;
     void update(size_t unit, size_t partition, bool add);

@@ -33,11 +33,20 @@ struct Options {
 /// unless explicit quota bounds make it a hard requirement.
 enum class Status { matched, approximate, infeasible, exhausted, incomplete };
 
+/// Counts describe rejected search choices, not distinct samples. The
+/// optional label identifies a proven contradiction in total class support.
+struct Constraints {
+    std::optional<data::Id> impossible_label;
+    bool insufficient_capacity = false;
+    size_t capacity = 0, chronology = 0, quota = 0, restricted = 0;
+};
+
 struct Allocation {
     data::Id seed;
     Status status;
     size_t attempts;
     bool limited;
+    Constraints constraints;
     std::optional<data::Ref> unknown_time;
     std::vector<Target> desired;
     Groups groups;

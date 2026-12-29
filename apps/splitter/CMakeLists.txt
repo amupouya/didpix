@@ -4,36 +4,33 @@ didpix_declare(apps.splitter data)
 
 didpix_library(apps.splitter
     PUBLIC
-        data.sample
-        data.group
-        data.split data.lineage
-    PRIVATE
+        data.sample data.group data.lineage data.split
     HEADERS
-        include/didpix/apps/splitter/report.hpp
-        include/didpix/apps/splitter/allocate.hpp
-        include/didpix/apps/splitter/time.hpp
-        include/didpix/apps/splitter/balance.hpp
-        include/didpix/apps/splitter/random.hpp
-        include/didpix/apps/splitter/locks.hpp
-        include/didpix/apps/splitter/groups.hpp
         include/didpix/apps/splitter.hpp
         include/didpix/apps/splitter/targets.hpp
+        include/didpix/apps/splitter/groups.hpp
+        include/didpix/apps/splitter/locks.hpp
+        include/didpix/apps/splitter/random.hpp
+        include/didpix/apps/splitter/balance.hpp
+        include/didpix/apps/splitter/time.hpp
+        include/didpix/apps/splitter/allocate.hpp
+        include/didpix/apps/splitter/report.hpp
     SOURCES
-        src/report.cpp
-        src/allocate.cpp
-        src/time.cpp
-        src/balance.cpp
-        src/random.cpp
-        src/locks.cpp
-        src/groups.cpp
         src/targets.cpp
+        src/groups.cpp
+        src/locks.cpp
+        src/random.cpp
+        src/balance.cpp
+        src/time.cpp
+        src/allocate.cpp
+        src/report.cpp
     TESTS
-        tests/report.cpp
-        tests/allocate.cpp
-        tests/time.cpp
-        tests/balance.cpp
-        tests/random.cpp
-        tests/locks.cpp
-        tests/groups.cpp
         tests/targets.cpp
+        tests/groups.cpp
+        tests/locks.cpp
+        tests/random.cpp
+        tests/balance.cpp
+        tests/time.cpp
+        tests/allocate.cpp
+        tests/report.cpp
 )

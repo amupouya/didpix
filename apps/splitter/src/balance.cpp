@@ -57,7 +57,9 @@ Balance::Balance(const Initial &initial, std::span<const Target> shares,
     };
 
     limits.charge(bytes, labels.size(), sizeof(Id));
-    limits.charge(bytes, labels.size(), shares.size() * sizeof(Cell));
+    size_t stride = 0;
+    limits.charge(stride, shares.size(), sizeof(Cell));
+    limits.charge(bytes, labels.size(), stride);
     cells_.resize(labels.size() * shares.size());
     totals_.resize(labels.size());
     placed_.assign(units.size(), unset);
@@ -105,6 +107,26 @@ Balance::Balance(const Initial &initial, std::span<const Target> shares,
         }
         cell.min = std::max(cell.min, q.minimum);
         cell.max = std::min(cell.max, q.maximum);
+    }
+
+    // Subtract from the available total instead of summing possibly
+    // unbounded maxima. Only a proven contradiction stops the search.
+    for (size_t label = 0; label < labels.size(); ++label) {
+        limits.check();
+        Id remaining = totals_[label], uncovered = totals_[label];
+        for (size_t p = 0; p < shares.size(); ++p) {
+            const auto &cell = cells_[label * shares.size() + p];
+            if (cell.min > cell.max || cell.min > remaining) {
+                impossible_ = labels[label];
+                return;
+            }
+            remaining -= cell.min;
+            uncovered -= std::min(uncovered, cell.max);
+        }
+        if (uncovered) {
+            impossible_ = labels[label];
+            return;
+        }
     }
 }
 

@@ -42,10 +42,9 @@ TEST(SplitterAllocate, StratifyLabelsAndEnforcePerPartitionMinima) {
         EXPECT_EQ(t.count, t.label == 91 ? 2u : 4u);
     }
     quotas[0].minimum = quotas[0].maximum = 3;
-    auto unresolved = allocate(request, {.retries = 0});
-    EXPECT_EQ(unresolved.status, Status::exhausted);
-    EXPECT_FALSE(unresolved.valid());
-    auto impossible = allocate(request, {.retries = 20000});
+    auto impossible = allocate(request, {.retries = 0});
+    EXPECT_EQ(impossible.constraints.impossible_label, 91u);
+    EXPECT_EQ(impossible.attempts, 0u);
     EXPECT_EQ(impossible.status, Status::infeasible);
     EXPECT_FALSE(impossible.limited);
 }
@@ -124,5 +123,83 @@ TEST(SplitterAllocate, ExcludedLeaderStillAllowsActiveMembersAndEmptySelections)
     EXPECT_TRUE(allocate({{}, weights, {part}}).valid());
     weights[0].partition = 1;
     EXPECT_THROW((void)allocate({rows, weights, {part}}), std::invalid_argument);
+}
+
+TEST(SplitterAllocate, ASearchLimitIsNotProofOfAnImpossibleQuota) {
+    data::Assignment rows[] = {{{{7, 0}, 1}}, {{{7, 1}, 1}}};
+    data::Partition parts[] = {{0}, {1}};
+    Weight shares[] = {{0, 1}, {1, 1}};
+    data::Support support[] = {{rows[0].member, 8, 2}, {rows[1].member, 8, 2}};
+    // Total support is sufficient. No subset of two even counts sums to three.
+    data::Quota quotas[] = {{0, 8, 3, 3}};
+    Request request{rows, shares, {parts, {}, {}, support, quotas}};
+    auto short_run = allocate(request, {.retries = 0});
+    EXPECT_EQ(short_run.status, Status::exhausted);
+    EXPECT_TRUE(short_run.limited);
+    EXPECT_FALSE(short_run.valid());
+    auto exhaustive = allocate(request);
+    EXPECT_EQ(exhaustive.status, Status::infeasible);
+    EXPECT_FALSE(exhaustive.limited);
+    EXPECT_GT(exhaustive.constraints.quota, 0u);
+    parts[0].capacity = 0;
+    parts[1].capacity = 1;
+    EXPECT_TRUE(allocate(request).constraints.insufficient_capacity);
+}
+
+// Direct truth table over four samples. The oracle uses no component,
+// search, target or validation routines from the library.
+TEST(SplitterAllocate, ExhaustiveSmallProblemsAgreeWithIndependentOracle) {
+    data::Assignment rows[4]{};
+    for (int i = 0; i < 4; ++i) {
+        rows[i].member = {{1, uint64_t(i)}, 2};
+        rows[i].interval = data::Window{2 * i, 2 * i + 1};
+        rows[i].timebase = 1;
+    }
+    data::Partition parts[] = {{0, false, 4, 0}, {1, false, 4, 1}};
+    Weight weights[] = {{1, 1}, {0, 1}};
+    data::Relation video[] = {data::Relation::video};
+    data::Membership facts[] = {{{}, rows[0].member, 3}, {{}, rows[2].member, 4}};
+    data::Support support[] = {{rows[0].member, 3, 1}, {rows[3].member, 3, 2}};
+    data::Quota q[] = {{1, 3, 0, 3}};
+    data::Forbid ban[] = {{rows[1].member, 1}};
+    for (unsigned test = 0; test < 256; ++test) {
+        SCOPED_TRACE(test);
+        bool grouped = test & 1, temporal = test & 2, banned = test & 4, locked = test & 8;
+        parts[0].capacity = 1 + ((test >> 4) & 3);
+        q[0].minimum = (test >> 6) & 3;
+        rows[3].previous = locked ? std::optional<data::Id>{1} : std::nullopt;
+        data::Rules rules{parts,
+                          std::span(video).first(grouped),
+                          std::span(ban).first(banned),
+                          support,
+                          q,
+                          temporal,
+                          1};
+        int minimum = 5;
+        for (unsigned bits = 0; bits < 16; ++bits) {
+            auto right = [&](int i) { return int((bits >> i) & 1); };
+            int n = right(0) + right(1) + right(2) + right(3);
+            if ((grouped && right(0) != right(2)) || (locked && !right(3)) ||
+                (banned && right(1)) || size_t(4 - n) > parts[0].capacity ||
+                uint64_t(right(0) + 2 * right(3)) < q[0].minimum) {
+                continue;
+            }
+            if (temporal && (right(0) > right(1) || right(1) > right(2) || right(2) > right(3))) {
+                continue;
+            }
+            minimum = std::min(minimum, std::abs(2 - n));
+        }
+        auto result = allocate({rows, weights, rules, facts}, {.seed = test, .stratified = true});
+        ASSERT_EQ(result.valid(), minimum != 5);
+        ASSERT_FALSE(result.limited);
+        if (minimum == 5) {
+            EXPECT_EQ(result.status, Status::infeasible);
+        } else {
+            auto n = std::ranges::count_if(result.rows,
+                                           [](const auto &row) { return row.assigned == 1; });
+            EXPECT_EQ(std::abs(2 - n), minimum);
+            EXPECT_EQ(result.status, minimum ? Status::approximate : Status::matched);
+        }
+    }
 }
 } // namespace didpix::apps::splitter

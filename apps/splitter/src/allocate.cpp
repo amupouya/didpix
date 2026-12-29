@@ -38,6 +38,7 @@ public:
     size_t attempts = 0;
     bool limited = false, found = false;
     std::vector<size_t> best;
+    Constraints reasons;
 
 private:
     const Options &options_;
@@ -48,7 +49,8 @@ private:
     std::vector<Unit> order_;
     std::vector<size_t> counts_, current_;
     std::vector<unsigned char> eligible_;
-    std::vector<Choice> choices_;
+    std::vector<Choice> scratch_;
+    std::vector<size_t> choices_;
     std::vector<Frame> stack_;
     size_t error_ = SIZE_MAX;
 
@@ -65,14 +67,29 @@ Search::Search(const Initial &initial, const Request &request, const Options &op
     auto n = units.size(), p = desired.size();
     size_t bytes = 0;
     limits.charge(bytes, n, sizeof(Unit) + sizeof(Frame) + 4 * sizeof(size_t));
-    limits.charge(bytes, p, sizeof(data::Partition) + sizeof(size_t));
-    limits.charge(bytes, n, p * (sizeof(Choice) + sizeof(unsigned char)));
+    reasons.impossible_label = balance_.impossible();
+    size_t remaining = 0;
+    for (const auto &unit : units) {
+        remaining += unit.size;
+    }
+    for (const auto &part : request.rules.partitions) {
+        remaining -= std::min(remaining, part.capacity);
+    }
+    reasons.insufficient_capacity = remaining != 0;
+    if (remaining || reasons.impossible_label) {
+        return;
+    }
+    limits.charge(bytes, p, sizeof(data::Partition) + sizeof(size_t) + sizeof(Choice));
+    size_t stride = 0;
+    limits.charge(stride, p, sizeof(size_t) + sizeof(unsigned char));
+    limits.charge(bytes, n, stride);
     parts_.assign(request.rules.partitions.begin(), request.rules.partitions.end());
     std::ranges::sort(parts_, {}, &data::Partition::id);
     counts_.resize(p);
     current_.assign(n, unset);
     eligible_.resize(n * p);
     choices_.resize(n * p);
+    scratch_.resize(p);
     order_.reserve(n);
 
     // An excluded member may be the component leader. Test eligibility
@@ -100,6 +117,7 @@ Search::Search(const Initial &initial, const Request &request, const Options &op
             auto ok = initial.check.eligible(member, parts_[j].id);
             eligible_[u * p + j] = ok;
             entry.choices += ok;
+            reasons.restricted += !ok;
         }
         order_.push_back(entry);
     };
@@ -124,10 +142,14 @@ void Search::prepare(size_t depth) {
     auto &frame = stack_[depth];
     frame = {};
     const auto p = parts_.size();
-    auto choices = std::span(choices_).subspan(depth * p, p);
+    auto choices = std::span(scratch_);
     for (size_t j = 0; j < p; ++j) {
         options_.limits.check();
-        if (!eligible_[unit.index * p + j] || unit.size > parts_[j].capacity - counts_[j]) {
+        if (!eligible_[unit.index * p + j]) {
+            continue;
+        }
+        if (unit.size > parts_[j].capacity - counts_[j]) {
+            ++reasons.capacity;
             continue;
         }
         if (chronological_ && depth) {
@@ -135,11 +157,13 @@ void Search::prepare(size_t depth) {
             auto rank = parts_[current_[previous.index]].order;
             if (parts_[j].order < rank ||
                 (unit.block == previous.block && parts_[j].order != rank)) {
+                ++reasons.chronology;
                 continue;
             }
         }
         auto gain = balance_.gain(unit.index, j);
         if (!gain) {
+            ++reasons.quota;
             continue;
         }
         if (!options_.stratified) {
@@ -168,10 +192,14 @@ void Search::prepare(size_t depth) {
         return score(a) > score(b);
     };
     std::ranges::sort(choices.first(frame.count), prefer);
+    for (size_t j = 0; j < frame.count; ++j) {
+        choices_[depth * p + j] = choices[j].partition;
+    }
 }
 
 void Search::record() {
     if (!balance_.satisfied()) {
+        ++reasons.quota;
         return;
     }
     size_t overflow = 0;
@@ -190,6 +218,9 @@ void Search::record() {
 // Bounded iterative depth-first search avoids recursive stack growth.
 // Exhausting the tree proves infeasibility. Hitting a budget never does.
 void Search::run() {
+    if (reasons.insufficient_capacity || reasons.impossible_label) {
+        return;
+    }
     const auto n = order_.size();
     if (!n) {
         record();
@@ -212,7 +243,7 @@ void Search::run() {
                 limited = true;
                 return;
             }
-            auto p = choices_[depth * parts_.size() + frame.next++].partition;
+            auto p = choices_[depth * parts_.size() + frame.next++];
             auto &unit = order_[depth];
             balance_.place(unit.index, p);
             current_[unit.index] = p;
@@ -272,6 +303,7 @@ Allocation allocate(const Request &request, const Options &options) {
     auto status = Status::infeasible;
     size_t attempts = 0;
     bool limited = false;
+    Constraints reasons;
     const auto frozen_removal = [&](const data::Assignment &row) {
         if (!row.excluded || !row.previous) {
             return false;
@@ -286,6 +318,7 @@ Allocation allocate(const Request &request, const Options &options) {
         search.run();
         attempts = search.attempts;
         limited = search.limited;
+        reasons = search.reasons;
         if (search.found) {
             apply(initial, desired, search);
             initial.check = data::Split(initial.rows, links.facts, request.lineage, rules, limits);
@@ -306,6 +339,7 @@ Allocation allocate(const Request &request, const Options &options) {
             status,
             attempts,
             limited,
+            reasons,
             time.unknown,
             std::move(desired),
             std::move(links),
