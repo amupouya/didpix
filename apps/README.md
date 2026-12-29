@@ -6,8 +6,8 @@ the result through a terminal, an API or an editor. The host application owns
 project persistence, including autosave, conflict checks against saved revisions
 and recovery after a restart. Workflows accept inputs in memory.
 
-**Status · dev** — Explorer and Doctor are C++20 libraries. The other 14 tools have
-dependency declarations only.
+**Status · dev** — Explorer, Doctor and Converter are C++20 libraries.
+The other 13 tools have dependency declarations only.
 
 ## Explorer
 
@@ -77,6 +77,51 @@ advance the policy version when thresholds or check settings change. Inspect
 establish a clean result. Use `compare` for like-for-like checks in CI.
 The host owns serialization, exit codes, approval and persistence. Doctor has
 no write or apply operation.
+
+## Converter
+
+Link `didpix::apps.converter` and include `<didpix/apps/converter.hpp>`.
+Use `DIDPIX_COMPONENTS=apps.converter` for a selective build. The integrated
+route reads **COCO Instances** and stages **YOLO Detect** text labels plus
+a versioned row map. Original images and the source document stay untouched.
+
+This example maps COCO image 13 to sample 113. Class 91 has wire index 1.
+The reader must expose an immutable COCO document for the duration of the call.
+
+```cpp
+#include <didpix/apps/converter.hpp>
+
+namespace cvt = didpix::apps::converter;
+
+cvt::Plan preview(didpix::io::Reader input) {
+    cvt::Source source(input, {10, 7});
+    cvt::Mapping classes({3, 1}, {11, 91});
+    auto target = didpix::fmt::yolo::profile(didpix::fmt::yolo::Task::detect);
+    didpix::fmt::ExportKey key{target.key, {10, 7}, {2, 1}, {3, 1},
+                               {4, 1}, {5, 1}, "edges", {{6, 1}}};
+    cvt::Image image{{{1, 113}, 2}, 13};
+    return cvt::Plan(cvt::detect(source, classes, {image, "13.txt", key}));
+}
+```
+
+| Step | What to check |
+| --- | --- |
+| [Profiles](converter/include/didpix/apps/converter/profile.hpp) | Use `profiles()` for exact task, dialect and operation evidence. Pass `fmt::tf::profile(schema)` and `fmt::custom::profile(mapping)` for configured schemas. `adapters_only` requires caller orchestration. |
+| [Mapping](converter/include/didpix/apps/converter/mapping.hpp) | Supply the exact class order. Inspect schema changes, resolve splits per object and approve merges explicitly. |
+| [Source](converter/include/didpix/apps/converter/source.hpp) | Index once per document. Reuse the source across images. A known empty image produces an empty label with its own identity record. |
+| [Detection](converter/include/didpix/apps/converter/detect.hpp) | Inspect tight bounds for occupied mask runs or polygon shells. Replacing a different authored box needs a separate decision. Empty regions block export. |
+| [Plan](converter/include/didpix/apps/converter/plan.hpp) | Inspect `report()` and the full `preview().findings()`. Construct a new plan with the original request and only the approved findings. Each changed revision invalidates the approval. |
+| [Staging](converter/include/didpix/apps/converter/stage.hpp) | Save both the temporary label bytes and the supplied sidecar. Copy borrowed values before returning. Throw on storage failure. |
+| [Verification](converter/include/didpix/apps/converter/verify.hpp) | Reopen both artifacts. A pixel tolerance applies only to box edges. Class, image, row count and object identity checks remain exact. |
+| [Batches](converter/include/didpix/apps/converter/batch.hpp) | Call `preflight` for aggregate losses before approval. `run` checks the whole ordered manifest, stages each image and verifies after the final write. |
+
+Use immutable versions for the source, selection, class mapping, destination
+resources, prepared values and sidecar. The host supplies the complete
+selection and a fresh staging location. Discard staged files on any exception
+or failed verification. Recheck persisted versions before publishing.
+The label route leaves category definitions, licenses and dataset metadata
+in the original document. The sidecar keeps the source reference, image
+attributes, license ID and per-row source and destination IDs.
 
 ## Tool catalog
 

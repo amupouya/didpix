@@ -120,9 +120,11 @@ Follow a module link to browse its public C++ headers.
 | [predict](modules/predict/include/didpix/predict) | Interpret model heads, restore coordinates, merge detections and prepare traceable suggestions. |
 | [eval](modules/eval/include/didpix/eval) | Score saved predictions, trace errors to objects and compare model or label versions. |
 
-The native workflows include [Explorer](apps/README.md#explorer) for browsing
-versioned datasets and [Doctor](apps/README.md#doctor) for checking data quality,
-comparing reports and previewing repairs. Both expose standalone C++ APIs.
+Three workflows expose standalone C++ APIs. [Explorer](apps/README.md#explorer)
+browses versioned datasets. [Doctor](apps/README.md#doctor) checks data quality,
+compares reports and previews repairs. [Converter](apps/README.md#converter)
+previews COCO Instances losses, stages YOLO detection labels and checks
+reopened coordinates in original pixels.
 
 The C++ library requires no project database. Applications decide how to save
 drafts, persist revisions and recover work across sessions.
