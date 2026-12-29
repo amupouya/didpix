@@ -11,6 +11,7 @@ function(didpix_declare name)
     if(name MATCHES "^model($|[.])")
         set(edges_model io tensor)
         set(edges_model.signature tensor.layout)
+        set(edges_model.meta io.reader io.range)
         set(allowed_model_edges ${edges_${name}})
     endif()
     # Keep dataset consumers independent of application and storage targets.

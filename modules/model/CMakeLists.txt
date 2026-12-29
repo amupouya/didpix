@@ -9,3 +9,12 @@ didpix_library(model.signature
     SOURCES src/signature.cpp
     TESTS tests/signature.cpp
 )
+
+didpix_declare(model.meta io.reader io.range)
+didpix_library(model.meta
+    BACKEND cmake/digest.cmake
+    PUBLIC io.reader io.range
+    HEADERS include/didpix/model/meta.hpp
+    SOURCES src/meta.cpp
+    TESTS tests/meta.cpp
+)

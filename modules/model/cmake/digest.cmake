@@ -1,0 +1,5 @@
+if(NOT OPENSSL_ROOT_DIR AND EXISTS "$ENV{VIRTUAL_ENV}/opt/media/include/openssl")
+    set(OPENSSL_ROOT_DIR "$ENV{VIRTUAL_ENV}/opt/media")
+endif()
+find_package(OpenSSL REQUIRED COMPONENTS Crypto)
+target_link_libraries(didpix_${name} PRIVATE OpenSSL::Crypto)
