@@ -7,3 +7,4 @@
 #include <didpix/apps/cleaner/duplicates.hpp>
 #include <didpix/apps/cleaner/keep.hpp>
 #include <didpix/apps/cleaner/quarantine.hpp>
+#include <didpix/apps/cleaner/spatial.hpp>
