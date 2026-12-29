@@ -29,6 +29,34 @@ std::span<const std::byte> Input::bytes() const & {
     return owned_.empty() ? borrowed_ : std::span<const std::byte>(owned_);
 }
 
+Capabilities capabilities(Format f) noexcept {
+    switch (f) {
+    case Format::tiff:
+        return {true, true, true, false};
+    case Format::iso:
+    case Format::avi:
+        return {true, false, false, true};
+    case Format::matroska:
+        return {true, true, false, true};
+    case Format::png:
+    case Format::jpeg:
+    case Format::webp:
+    case Format::npy:
+    case Format::npz:
+    case Format::raw:
+    case Format::ply:
+    case Format::pcd:
+    case Format::las:
+    case Format::laz:
+    case Format::obj:
+    case Format::glb:
+    case Format::gltf:
+        return {true, true};
+    default:
+        return {};
+    }
+}
+
 Format probe(io::Reader input, const Limits &l) {
     using namespace std::literals;
     std::array<std::byte, 512> scratch;

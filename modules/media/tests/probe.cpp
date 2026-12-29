@@ -25,4 +25,13 @@ TEST(Probe, ContainersAndHintsStayDistinct) {
     l.stop = stop.get_token();
     EXPECT_THROW(l.checkpoint(), std::system_error);
 }
+TEST(Probe, OperationsAreProfileSpecific) {
+    EXPECT_TRUE(capabilities(Format::tiff).region);
+    EXPECT_FALSE(capabilities(Format::zip).read);
+    EXPECT_TRUE(capabilities(Format::npz).read);
+    EXPECT_TRUE(capabilities(Format::iso).seek);
+    EXPECT_FALSE(capabilities(Format::iso).write);
+    EXPECT_TRUE(capabilities(Format::matroska).write);
+    EXPECT_FALSE(capabilities(Format::unknown).read);
+}
 } // namespace didpix::media

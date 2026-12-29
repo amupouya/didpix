@@ -4,6 +4,7 @@
 /// @brief Bounded signature detection and limits shared by media operations.
 
 #include <didpix/io/reader.hpp>
+#include <stdexcept>
 #include <vector>
 #include <string_view>
 
@@ -55,6 +56,10 @@ struct Limits {
 struct Capabilities {
     bool read = false, write = false, region = false, seek = false;
 };
+
+/// Operations in the corresponding DidPix format profile. Independent of
+/// installed codecs and the selected build targets. Seek refers to video PTS.
+[[nodiscard]] Capabilities capabilities(Format format) noexcept;
 
 /// Inspect at most 512 bytes from the current cursor. Never consume the
 /// caller's input. ZIP alone cannot prove NPZ, and raw bytes have no magic.
