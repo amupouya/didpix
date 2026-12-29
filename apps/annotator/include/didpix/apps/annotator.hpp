@@ -4,3 +4,4 @@
 /// @brief Offline annotation tools and checked gesture history.
 
 #include <didpix/apps/annotator/view.hpp>
+#include <didpix/apps/annotator/gallery.hpp>
