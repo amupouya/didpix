@@ -1,11 +1,29 @@
 #pragma once
 /// @file
-/// @brief Runtime-independent compilation and synchronous CPU execution.
+/// @brief Runtime-independent compilation and synchronous tensor execution.
 #include <didpix/model/compat.hpp>
 #include <didpix/tensor/view.hpp>
 #include <memory>
 
+namespace didpix::tensor {
+class CudaBuffer;
+}
+
 namespace didpix::model {
+
+/// The arena excludes the CUDA context, library workspaces and caller buffers.
+/// io_bytes limits the combined logical input and output bytes per invocation.
+struct CudaOptions {
+    int device = 0;
+    std::size_t arena_bytes = 1u << 30;
+    std::size_t io_bytes = 1u << 28;
+};
+
+/// Borrow an already allocated GPU tensor for one synchronous call.
+struct DevicePort {
+    std::size_t index;
+    const tensor::CudaBuffer &value;
+};
 
 struct Options {
     unsigned threads = 1;
@@ -26,6 +44,10 @@ public:
     virtual ~Kernel() = default;
     virtual void execute(std::span<const tensor::View> inputs, std::span<const Destination> outputs,
                          std::stop_token stop) = 0;
+    virtual void execute_device(std::span<const DevicePort> inputs,
+                                std::span<const DevicePort> outputs, std::stop_token stop);
+
+    [[nodiscard]] virtual std::optional<CudaOptions> cuda() const noexcept { return {}; }
 };
 
 /// A compiler must own any state needed after returning. No artifact or
@@ -53,4 +75,8 @@ private:
 
 /// Empty in builds configured with DIDPIX_WITH_ORT=OFF.
 [[nodiscard]] std::optional<Backend> onnx_cpu();
+
+/// Empty in CPU-only builds. A requested GPU must exist. Unsupported graphs
+/// fail compilation instead of being partitioned onto a CPU provider.
+[[nodiscard]] std::optional<Backend> onnx_cuda(CudaOptions options = {});
 } // namespace didpix::model

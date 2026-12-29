@@ -45,16 +45,22 @@ didpix_library(model.compat
     TESTS tests/compat.cpp
 )
 
+if(DIDPIX_WITH_CUDA)
+    set(cuda_provider tensor.cuda)
+    set(cuda_source src/backend_cuda.cpp)
+    set(cuda_tests tests/backend_cuda.cpp)
+endif()
+
 didpix_declare(model.backend
-    model.compat model.graph model.meta tensor.view tensor.layout io.reader
+    model.compat model.graph model.meta tensor.view tensor.layout io.reader ${cuda_provider}
 )
 didpix_library(model.backend
     BACKEND cmake/ort.cmake
     PUBLIC model.compat model.graph model.meta tensor.view tensor.layout
-    PRIVATE io.reader
+    PRIVATE io.reader ${cuda_provider}
     HEADERS include/didpix/model/backend.hpp
-    SOURCES src/backend.cpp src/backend_ort.cpp
-    TESTS tests/backend.cpp
+    SOURCES src/backend.cpp src/backend_ort.cpp src/backend_ort.hpp ${cuda_source}
+    TESTS tests/backend.cpp ${cuda_tests}
 )
 
 didpix_declare(model.session

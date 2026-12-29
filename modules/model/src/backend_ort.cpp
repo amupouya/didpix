@@ -1,6 +1,6 @@
 #include <didpix/model/backend.hpp>
 #ifdef DIDPIX_WITH_ORT
-#include <onnxruntime_cxx_api.h>
+#include "backend_ort.hpp"
 #include <array>
 #include <filesystem>
 #include <utility>
@@ -8,19 +8,28 @@
 
 namespace didpix::model {
 #ifdef DIDPIX_WITH_ORT
+namespace ort {
 namespace {
 Ort::Env &environment() {
     static Ort::Env env(ORT_LOGGING_LEVEL_ERROR, "didpix");
     return env;
 }
 
-Ort::SessionOptions configure(const Graph &graph, const Files &files, Options options) {
+Ort::SessionOptions configure(const Graph &graph, const Files &files, Options options,
+                              const std::optional<CudaOptions> &gpu) {
     Ort::SessionOptions config;
     config.SetIntraOpNumThreads(static_cast<int>(options.threads));
     config.SetInterOpNumThreads(1);
     config.SetExecutionMode(ExecutionMode::ORT_SEQUENTIAL);
     config.AddConfigEntry("session.intra_op.allow_spinning", "0");
     config.SetGraphOptimizationLevel(options.optimize ? ORT_ENABLE_ALL : ORT_DISABLE_ALL);
+#ifdef DIDPIX_WITH_CUDA
+    if (gpu) {
+        enable(config, *gpu);
+    }
+#else
+    (void)gpu;
+#endif
     if (graph.info().manifest.empty()) {
         return config;
     }
@@ -44,35 +53,54 @@ Ort::SessionOptions configure(const Graph &graph, const Files &files, Options op
     return config;
 }
 
-Ort::Value wrap(const Ort::MemoryInfo &cpu, const Port &port, const auto &view) {
-    if (port.dtype != view.dtype()) {
+} // namespace
+
+Ort::Value wrap(const Ort::MemoryInfo &memory, const Port &port, tensor::DType type,
+                const tensor::Shape &shape, void *data, size_t bytes) {
+    if (port.dtype != type) {
         throw std::invalid_argument("Runtime element type mismatch");
     }
     std::array<int64_t, tensor::max_rank> dims;
-    const auto &shape = view.layout().shape();
+
     for (size_t i = 0; i < shape.size(); ++i) {
         if (!std::in_range<int64_t>(shape[i])) {
             throw std::length_error("Runtime dimension overflow");
         }
         dims[i] = static_cast<int64_t>(shape[i]);
     }
-    const auto bytes = view.flat();
-    // ORT uses one constructor for both input and output buffers. Input
-    // OrtValues are passed to Run through its const input array.
-    auto data = const_cast<std::byte *>(bytes.data());
-    if (reinterpret_cast<uintptr_t>(data) % tensor::width(view.dtype())) {
+    if (reinterpret_cast<uintptr_t>(data) % tensor::width(type)) {
         throw std::invalid_argument("Unaligned model buffer");
     }
-    return Ort::Value::CreateTensor(cpu, data, bytes.size(), dims.data(), shape.size(),
+    return Ort::Value::CreateTensor(memory, data, bytes, dims.data(), shape.size(),
                                     static_cast<ONNXTensorElementDataType>(port.native_type));
 }
 
-class Cpu final : public Kernel {
+namespace {
+void submit(std::stop_token stop, auto &&invoke) {
+    tensor::checkpoint(stop);
+    Ort::RunOptions run;
+    std::stop_callback cancel(stop, [&]() noexcept {
+        auto &api = Ort::GetApi();
+        if (auto error = api.RunOptionsSetTerminate(run)) {
+            api.ReleaseStatus(error);
+        }
+    });
+    try {
+        invoke(run);
+    } catch (const Ort::Exception &e) {
+        tensor::checkpoint(stop);
+        throw std::runtime_error(e.what());
+    }
+    tensor::checkpoint(stop);
+}
+
+class Worker final : public Kernel {
 public:
-    Cpu(const Graph &graph, const Artifact &model, const Files &files, Options options)
-        : signature_(graph.info().signature),
+    Worker(const Graph &graph, const Artifact &model, const Files &files, Options options,
+           std::optional<CudaOptions> gpu)
+        : signature_(graph.info().signature), gpu_(gpu),
           session_(environment(), model.bytes().data(), model.bytes().size(),
-                   configure(graph, files, options)) {
+                   configure(graph, files, options, gpu)) {
         if (session_.GetInputCount() != signature_.inputs().size() ||
             session_.GetOutputCount() != signature_.outputs().size()) {
             throw std::invalid_argument("Runtime signature mismatch");
@@ -88,13 +116,24 @@ public:
         if (inputs.size() != names_.size() || outputs.empty()) {
             throw std::invalid_argument("Missing model bindings");
         }
+        size_t remaining = gpu_ ? gpu_->io_bytes : SIZE_MAX;
+        auto host = [&](const Port &port, const auto &view) {
+            const auto bytes = view.flat();
+            if (bytes.size() > remaining) {
+                throw std::length_error("Model I/O budget exceeded");
+            }
+            remaining -= bytes.size();
+            // ORT uses the same constructor for input and output memory.
+            return wrap(cpu_, port, view.dtype(), view.layout().shape(),
+                        const_cast<std::byte *>(bytes.data()), bytes.size());
+        };
         std::vector<Ort::Value> reads, writes;
         std::vector<const char *> names;
         reads.reserve(inputs.size());
         writes.reserve(outputs.size());
         names.reserve(outputs.size());
         for (size_t i = 0; i < inputs.size(); ++i) {
-            reads.push_back(wrap(cpu_, signature_.inputs()[i], inputs[i]));
+            reads.push_back(host(signature_.inputs()[i], inputs[i]));
         }
         for (const auto &out : outputs) {
             if (out.index >= signature_.outputs().size()) {
@@ -102,54 +141,66 @@ public:
             }
             const auto &port = signature_.outputs()[out.index];
             names.push_back(port.name.c_str());
-            writes.push_back(wrap(cpu_, port, out.value));
+            writes.push_back(host(port, out.value));
         }
-        Ort::RunOptions run;
-        std::stop_callback cancel(stop, [&]() noexcept {
-            // Cancellation callbacks cannot throw across a stop request.
-            auto &api = Ort::GetApi();
-            if (auto error = api.RunOptionsSetTerminate(run)) {
-                api.ReleaseStatus(error);
-            }
-        });
-        try {
+        submit(stop, [&](Ort::RunOptions &run) {
             session_.Run(run, names_.data(), reads.data(), reads.size(), names.data(),
                          writes.data(), writes.size());
-        } catch (const Ort::Exception &e) {
-            tensor::checkpoint(stop);
-            throw std::runtime_error(e.what());
-        }
-        tensor::checkpoint(stop);
+        });
     }
+
+    std::optional<CudaOptions> cuda() const noexcept override { return gpu_; }
+
+#ifdef DIDPIX_WITH_CUDA
+    void execute_device(std::span<const DevicePort> inputs, std::span<const DevicePort> outputs,
+                        std::stop_token stop) override {
+        if (!gpu_ || inputs.size() != names_.size() || outputs.empty()) {
+            throw std::invalid_argument("Missing CUDA worker or bindings");
+        }
+        submit(stop, [&](Ort::RunOptions &run) {
+            Ort::IoBinding binding(session_);
+            ort::bind(binding, signature_, *gpu_, inputs, outputs);
+            binding.SynchronizeInputs();
+            session_.Run(run, binding);
+            binding.SynchronizeOutputs();
+        });
+    }
+#endif
 
 private:
     Signature signature_;
+    std::optional<CudaOptions> gpu_;
     Ort::MemoryInfo cpu_ = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
     Ort::Session session_;
     std::vector<const char *> names_;
 };
 } // namespace
-#endif
 
-std::optional<Backend> onnx_cpu() {
-#ifdef DIDPIX_WITH_ORT
+Backend backend(std::optional<CudaOptions> gpu) {
     using D = tensor::DType;
     // Conservative preflight profile. ORT performs operator-specific validation.
     Profile profile{"ONNX Runtime",
                     Ort::GetVersionString(),
-                    "cpu",
+                    gpu ? "cuda:" + std::to_string(gpu->device) : "cpu",
                     10,
                     {{"", 22}, {"ai.onnx.ml", 5}},
                     {D::boolean, D::u8, D::i8, D::u16, D::i16, D::u32, D::i32, D::u64, D::i64,
                      D::f16, D::bf16, D::f32, D::f64}};
-    return Backend(std::move(profile), [](const Graph &graph, const Artifact &artifact,
-                                          const Files &files, Options options) {
+    return Backend(std::move(profile), [gpu](const Graph &graph, const Artifact &artifact,
+                                             const Files &files, Options options) {
         try {
-            return std::make_unique<Cpu>(graph, artifact, files, options);
+            return std::make_unique<Worker>(graph, artifact, files, options, gpu);
         } catch (const Ort::Exception &e) {
             throw std::runtime_error(e.what());
         }
     });
+}
+} // namespace ort
+#endif
+
+std::optional<Backend> onnx_cpu() {
+#ifdef DIDPIX_WITH_ORT
+    return ort::backend({});
 #else
     return {};
 #endif
