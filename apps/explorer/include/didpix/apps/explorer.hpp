@@ -5,3 +5,4 @@
 
 #include <didpix/apps/explorer/page.hpp>
 #include <didpix/apps/explorer/inventory.hpp>
+#include <didpix/apps/explorer/preview.hpp>
