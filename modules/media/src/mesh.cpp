@@ -6,6 +6,7 @@
 #include <assimp/scene.h>
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <limits>
 #include <map>
 
@@ -201,6 +202,54 @@ void populate(aiMesh &m, aiMaterial &mat, const MeshPart &p, Budget &budget) {
         }
     }
 }
+using Images = std::map<const aiTexture *, std::shared_ptr<const Bytes>>;
+
+Format texture_format(const Bytes &data, const Limits &l) {
+    auto kind = probe(io::Reader(data), l);
+    if (kind != Format::png && kind != Format::jpeg) {
+        throw Unsupported("Expected a PNG or JPEG texture");
+    }
+    return kind;
+}
+
+// Copy each compressed texture once, before the importer releases its scene.
+void bind_texture(MeshPart &part, const aiScene &scene, Images &images, Budget &budget) {
+    if (part.diffuse.empty()) {
+        return;
+    }
+    auto image = scene.GetEmbeddedTexture(part.diffuse.c_str());
+    if (!image) {
+        return;
+    }
+    auto &data = images[image];
+    if (!data) {
+        if (image->mHeight || !image->mWidth || !image->pcData) {
+            throw Unsupported("Expected an encoded texture");
+        }
+        budget.add(1, image->mWidth);
+        auto start = reinterpret_cast<const std::byte *>(image->pcData);
+        data = std::make_shared<Bytes>(start, start + image->mWidth);
+        texture_format(*data, budget.limit);
+    }
+    part.embedded = data;
+    part.diffuse.clear();
+}
+
+void embed(aiScene &scene, const Bytes &image, Budget &budget) {
+    budget.limit.check(image.size(), 1, UINT32_MAX);
+    auto type = texture_format(image, budget.limit);
+    budget.add(1, image.size());
+    if (!scene.mTextures) {
+        scene.mTextures = new aiTexture *[scene.mNumMeshes] {};
+    }
+    auto t = new aiTexture;
+    scene.mTextures[scene.mNumTextures++] = t;
+    // Assimp uses width in bytes and zero height for an encoded image.
+    t->mWidth = static_cast<unsigned>(image.size());
+    std::memcpy(t->achFormatHint, type == Format::png ? "png" : "jpg", 4);
+    t->pcData = new aiTexel[1 + (image.size() - 1) / sizeof(aiTexel)]{};
+    std::memcpy(static_cast<void *>(t->pcData), image.data(), image.size());
+}
 } // namespace
 
 std::vector<MeshPart> read_mesh(io::Reader r, Format f, std::span<const Resource> resources,
@@ -227,8 +276,8 @@ std::vector<MeshPart> read_mesh(io::Reader r, Format f, std::span<const Resource
     if (!scene || !scene->HasMeshes()) {
         throw Corrupt(importer.GetErrorString());
     }
-    if (scene->HasAnimations() || scene->HasTextures()) {
-        throw Unsupported("Animation or embedded textures require a scene profile");
+    if (scene->HasAnimations()) {
+        throw Unsupported("Animation requires a scene profile");
     }
     for (unsigned i = 0; i < scene->mNumMeshes; ++i) {
         if (scene->mMeshes[i]->HasBones()) {
@@ -243,9 +292,12 @@ std::vector<MeshPart> read_mesh(io::Reader r, Format f, std::span<const Resource
     budget.add(scene->mNumMeshes, sizeof(MeshPart));
     std::vector<MeshPart> result;
     result.reserve(scene->mNumMeshes);
+    Images images;
     for (unsigned i = 0; i < scene->mNumMeshes; ++i) {
         auto &m = *scene->mMeshes[i];
-        result.push_back(extract(m, *scene->mMaterials[m.mMaterialIndex], budget));
+        auto part = extract(m, *scene->mMaterials[m.mMaterialIndex], budget);
+        bind_texture(part, *scene, images, budget);
+        result.push_back(std::move(part));
     }
     return result;
 }
@@ -269,12 +321,24 @@ MeshFile encode_mesh(std::span<const MeshPart> parts, Format f, const Limits &l)
     scene.mNumMeshes = n;
     scene.mMaterials = new aiMaterial *[n] {};
     scene.mNumMaterials = n;
+    std::map<const Bytes *, unsigned> textures;
     for (unsigned i = 0; i < n; ++i) {
         scene.mRootNode->mMeshes[i] = i;
         scene.mMeshes[i] = new aiMesh;
         scene.mMaterials[i] = new aiMaterial;
         scene.mMeshes[i]->mMaterialIndex = i;
         populate(*scene.mMeshes[i], *scene.mMaterials[i], parts[i], budget);
+        if (auto image = parts[i].embedded.get()) {
+            if ((f != Format::gltf && f != Format::glb) || !parts[i].diffuse.empty()) {
+                throw Unsupported("Invalid embedded texture destination");
+            }
+            auto [it, inserted] = textures.emplace(image, scene.mNumTextures);
+            if (inserted) {
+                embed(scene, *image, budget);
+            }
+            aiString ref("*" + std::to_string(it->second));
+            scene.mMaterials[i]->AddProperty(&ref, AI_MATKEY_TEXTURE_DIFFUSE(0));
+        }
     }
     Exporter exporter;
     ExportProperties props;

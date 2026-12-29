@@ -4,6 +4,7 @@
 #include <didpix/media/probe.hpp>
 #include <didpix/scene/mesh.hpp>
 #include <string>
+#include <memory>
 
 namespace didpix::media {
 /// One material group in world coordinates. UV seams may split vertices.
@@ -15,6 +16,9 @@ struct MeshPart {
     std::vector<geo::Vec3> normals;
     std::vector<geo::Point2> uv;
     std::vector<std::array<float, 4>> colors;
+    /// Embedded glTF base color, shared across material groups. The encoded
+    /// PNG or JPEG is retained for lazy decoding. External paths use diffuse.
+    std::shared_ptr<const Bytes> embedded = {};
 };
 struct Resource {
     std::string name;
@@ -31,7 +35,7 @@ struct MeshFile {
                                               const Limits &limits = {});
 /// Export a triangle asset. OBJ and JSON glTF may return companion files.
 /// PLY accepts a single part without texture references. Materials describe
-/// names and diffuse paths only, not a complete rendering or animation graph.
+/// the base color texture only. Embedded images require a glTF destination.
 [[nodiscard]] MeshFile encode_mesh(std::span<const MeshPart> parts, Format format,
                                    const Limits &limits = {});
 } // namespace didpix::media

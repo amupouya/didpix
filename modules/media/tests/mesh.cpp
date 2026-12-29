@@ -44,4 +44,20 @@ TEST(Mesh, RejectPolygonBadIndexAndOversize) {
     parts[0].faces[0][1] = 3;
     EXPECT_THROW((void)encode_mesh(parts, Format::glb), std::invalid_argument);
 }
+TEST(Mesh, EmbeddedTextureSurvivesGlbWithoutExternalReads) {
+    constexpr unsigned char red[] = {
+        137, 80,  78,  71, 13, 10,  26,  10, 0,   0,   0,   13,  73,  72, 68,  82, 0, 0,
+        0,   1,   0,   0,  0,  1,   8,   2,  0,   0,   0,   144, 119, 83, 222, 0,  0, 0,
+        12,  73,  68,  65, 84, 120, 156, 99, 248, 207, 192, 0,   0,   3,  1,   1,  0, 201,
+        254, 146, 239, 0,  0,  0,   0,   73, 69,  78,  68,  174, 66,  96, 130};
+    auto pixels = std::as_bytes(std::span(red));
+    auto parts = read_mesh(document(triangle), Format::obj);
+    parts[0].embedded = std::make_shared<Bytes>(pixels.begin(), pixels.end());
+    auto file = encode_mesh(parts, Format::glb);
+    EXPECT_TRUE(file.resources.empty());
+    auto output = read_mesh(io::Reader(file.primary), Format::glb);
+    ASSERT_TRUE(output.at(0).embedded);
+    EXPECT_TRUE(std::ranges::equal(*output[0].embedded, pixels));
+    EXPECT_THROW((void)encode_mesh(parts, Format::ply), Unsupported);
+}
 } // namespace didpix::media
