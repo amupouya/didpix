@@ -6,6 +6,7 @@
 namespace didpix::apps::annotator {
 
 namespace {
+
 std::uint32_t distance(std::uint32_t a, std::uint32_t b) {
     return std::max(a, b) - std::min(a, b);
 }
@@ -14,6 +15,7 @@ std::uint32_t interpolate(std::uint32_t a, std::uint32_t b, std::uint64_t step,
                           std::uint64_t count) {
     return (a * (count - step) + b * step + count / 2) / count;
 }
+
 } // namespace
 
 mask::Runs stroke(mask::Shape shape, std::span<const mask::Cell> path, Brush brush,

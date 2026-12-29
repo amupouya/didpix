@@ -20,6 +20,10 @@ struct Frame {
 [[nodiscard]] Frame frame(const media::Timeline &video, scene::Id segment, std::size_t ordinal);
 
 struct Timeline {
+    Timeline(const media::Timeline &source, scene::Id id) : video(source), segment(id) {}
+
+    Timeline(media::Timeline &&, scene::Id) = delete;
+
     const media::Timeline &video;
     scene::Id segment;
     /// Reject stale timestamps and cuts. Equal presentation times share one

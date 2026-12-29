@@ -6,12 +6,14 @@
 namespace didpix::apps::annotator {
 
 namespace {
+
 geo::Point2 checked(geo::Point2 p) {
     if (!std::isfinite(p.x) || !std::isfinite(p.y)) {
         throw std::invalid_argument("Nonfinite view position");
     }
     return p;
 }
+
 } // namespace
 
 View::View(double zoom, geo::Point2 origin) : zoom_(zoom), origin_(checked(origin)) {

@@ -7,6 +7,7 @@
 namespace didpix::apps::annotator {
 
 namespace {
+
 void check(Handle h, geo::Vec2 d) {
     if (h.x < -1 || h.x > 1 || h.y < -1 || h.y > 1 || !std::isfinite(d.x) || !std::isfinite(d.y)) {
         throw std::invalid_argument("Invalid box drag");
@@ -26,6 +27,7 @@ geo::OBB valid(geo::OBB b) {
     }
     return b;
 }
+
 } // namespace
 
 geo::XYXY box(geo::Point2 a, geo::Point2 b) {

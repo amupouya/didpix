@@ -4,10 +4,12 @@
 namespace didpix::apps::annotator {
 
 namespace {
+
 auto shape(double x) {
     return std::make_shared<const ann::Attachment>(
         ann::Attachment{3, {5, 1}, 2, {1}, geo::XYXY{x, 0, x + 1, 1}});
 }
+
 } // namespace
 
 TEST(Track, VariableRateAndCoincidentFrames) {

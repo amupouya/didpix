@@ -5,6 +5,7 @@
 namespace didpix::apps::annotator {
 
 namespace {
+
 void calibrated(const Camera &camera) {
     if (!camera.observation.sample || !camera.alignment || !camera.optics) {
         throw std::invalid_argument("Missing camera observation or calibration");
@@ -29,6 +30,7 @@ const geo::Cuboid &check(const ann::Attachment &box, const Camera &camera) {
     }
     return std::get<geo::Cuboid>(box.geometry);
 }
+
 } // namespace
 
 ann::Selection select(const ann::Elements &source, ann::Element kind, scene::Source view,

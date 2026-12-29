@@ -1,7 +1,21 @@
 #include <didpix/apps/annotator/labels.hpp>
+#include <algorithm>
 #include <stdexcept>
 
 namespace didpix::apps::annotator {
+
+void check_policy(const ann::Document &document, const ann::Batch &batch) {
+    for (const auto &change : batch.changes) {
+        if (!change.policy) {
+            continue;
+        }
+        const auto *record = change.replacement ? &*change.replacement : document.find(change.id);
+        if (!record || std::ranges::find(record->object.labels, change.policy->label,
+                                         &ann::Label::id) == record->object.labels.end()) {
+            throw std::invalid_argument("Policy decision refers to an unrelated class");
+        }
+    }
+}
 
 ann::Object label(const ann::Schema &schema, ann::SampleId sample, ann::ObjectId id,
                   std::vector<ann::Label> labels, ann::Subject subject, ann::AttrBudget budget) {

@@ -4,6 +4,7 @@
 namespace didpix::apps::annotator {
 
 namespace {
+
 ann::Revisions history() {
     auto s =
         std::make_shared<const ann::Schema>(1, std::vector<ann::Class>{{1, "dog"}, {2, "cat"}});
@@ -13,6 +14,7 @@ ann::Revisions history() {
     }
     return ann::Revisions(ann::Document(s, 7, {{1, 8, 8, 128, 1}, 20, 20, 1 << 20}, rows), 1 << 20);
 }
+
 } // namespace
 
 TEST(Edit, OneUndoForThreeImagesAndIndependentDeletion) {
@@ -71,6 +73,35 @@ TEST(Edit, SpatialRegionsAndJointsUseTheirOwnSource) {
         std::get<ann::Region>(d.find(1)->shapes[0].get().geometry).cells.occupied({2, 1, 2}));
     h.undo(8);
     EXPECT_TRUE(d.find(2)->shapes.empty());
+}
+
+TEST(Edit, PolicyEvidenceCannotAuthorizeADifferentClass) {
+    auto h = history();
+    auto &d = h.document();
+    ann::Decision approval{1, 1, ann::Action::keep, ann::Reason::passed};
+    Target selection{11, {1, 1}, {}, approval};
+    ann::Label new_class{2};
+    auto batch = relabel(d, 7, {&selection, 1}, {&new_class, 1}, 1);
+    EXPECT_THROW((void)preview(d, {batch}), std::invalid_argument);
+    EXPECT_EQ(d.head(), 7u);
+}
+
+TEST(Edit, OneStrokeCanBeRecoveredAndUndoneAcrossASlice) {
+    auto schema = std::make_shared<const ann::Schema>(1, std::vector<ann::Class>{{1, "cat"}});
+    ann::Record row{{{7, 0}, 42, 1, {{1}}}};
+    std::map<ann::ObjectId, mask::Tiles> masks;
+    masks.emplace(7, mask::Tiles({256, 16, 5}, {128, 16, 1}));
+    ann::Revisions h(ann::Document(schema, 3, {{1, 8, 8, 128, 1}, 10, 10, 1 << 20}, {row}, {}, {},
+                                   std::move(masks)),
+                     1 << 20);
+    row.object.key.version = 1;
+    Gesture g{
+        {3, "paint", {{7, 0, row}}},
+        Paint{7, {{126, 1, 1}, {129, 1, 4}}, {0, mask::Brush::sphere}, mask::Ink::paint, {4, 4}}};
+    h.apply(preview(h.document(), g));
+    EXPECT_TRUE(h.document().mask(7).occupied({128, 1, 3}));
+    h.undo(4);
+    EXPECT_EQ(h.document().mask(7).size(), 0u);
 }
 
 } // namespace didpix::apps::annotator

@@ -1,11 +1,11 @@
 #include <didpix/apps/annotator/gallery.hpp>
 #include <algorithm>
 #include <cmath>
-#include <numeric>
 
 namespace didpix::apps::annotator {
 
 namespace {
+
 bool invalid(std::optional<double> x) {
     return x && (!std::isfinite(*x) || *x < 0);
 }
@@ -19,6 +19,7 @@ template <class T>
 auto primary(std::span<const T> values) {
     return std::pair{values.empty(), values.empty() ? T{} : values.front()};
 }
+
 } // namespace
 
 std::vector<std::size_t> gallery(std::span<const Item> input, Filter f, data::Limits limits) {

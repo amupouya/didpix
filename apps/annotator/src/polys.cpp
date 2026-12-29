@@ -5,6 +5,7 @@
 namespace didpix::apps::annotator {
 
 namespace {
+
 geo::Polys checked(geo::Polys p) {
     auto status = geo::validate(p);
     if (status.issue != geo::PolyIssue::none) {
@@ -12,6 +13,7 @@ geo::Polys checked(geo::Polys p) {
     }
     return p;
 }
+
 } // namespace
 
 geo::Polys vertex(geo::Polys region, Ring ring, size_t i, Vertex action, geo::Point2 point) {

@@ -4,6 +4,7 @@
 namespace didpix::apps::annotator {
 
 namespace {
+
 ann::Document original() {
     auto schema =
         std::make_shared<const ann::Schema>(1, std::vector<ann::Class>{{1, "dog"}, {2, "cat"}});
@@ -15,6 +16,7 @@ Gesture change() {
     ann::Record cat{{{1, 1}, 10, 1, {{2}}}};
     return {{7, "relabel", {{1, 0, cat}}}};
 }
+
 } // namespace
 
 TEST(Draft, CompetingTabsWithSameNumericHead) {
@@ -60,6 +62,18 @@ TEST(Draft, RehydrateUnsavedUndoOnFreshDocument) {
     EXPECT_EQ(recovered.history().document().find(1)->object.labels[0].id, 2u);
     events[1].head = 9;
     EXPECT_THROW((void)recover({22, 7}, 42, original(), events, 1 << 20), ann::Conflict);
+}
+
+TEST(Draft, RejectForeignAndLateReceiptsWithoutDroppingTheLocalEdit) {
+    Draft draft({4, 7}, 99, original(), 1 << 20);
+    draft.apply(preview(draft.history().document(), change()));
+    auto sent = draft.begin();
+    EXPECT_THROW(draft.finish(sent, Outcome::accepted, {3, 8}), ann::Conflict);
+    EXPECT_THROW(draft.finish(sent, Outcome::accepted, {4, 9}), ann::Conflict);
+    EXPECT_EQ(draft.status(), Status::saving);
+    EXPECT_EQ(draft.history().pending().size(), 1u);
+    draft.finish(sent, Outcome::offline, {4, 7});
+    EXPECT_EQ(draft.history().document().find(1)->object.labels[0].id, 2u);
 }
 
 } // namespace didpix::apps::annotator

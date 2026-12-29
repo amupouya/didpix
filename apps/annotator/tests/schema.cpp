@@ -28,4 +28,15 @@ TEST(Schema, AmbiguousClassRequiresReassignmentAndStaleRowsFail) {
     EXPECT_THROW((void)impact(a, b, map, {&row, 1}), std::invalid_argument);
 }
 
+TEST(Schema, AddedOptionalAttributeChangesTheEditorButNotIdentity) {
+    ann::Schema old(1, {{1, "shoe"}});
+    ann::Class shoe{1, "shoe"};
+    shoe.attributes = ann::Attributes({{7, "size", ann::FieldType::i64}});
+    ann::Schema next(2, {shoe});
+    Assignment row{{}, 1, 1};
+    auto result = impact(old, next, {}, {&row, 1});
+    EXPECT_EQ(result.affected.size(), 1u);
+    EXPECT_TRUE(result.remap.empty());
+}
+
 } // namespace didpix::apps::annotator

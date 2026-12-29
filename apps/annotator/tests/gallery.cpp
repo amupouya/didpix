@@ -24,4 +24,18 @@ TEST(Gallery, ReconcileMovedStaleAndMissingItems) {
     EXPECT_EQ(resume(mark, {1, 5}, {rows + 1, 1}).state, Resume::missing);
 }
 
+TEST(Gallery, StableOrderingAcrossRepeatedKeysAndOutputBounds) {
+    std::vector<Item> rows(4096);
+    for (size_t i = 0; i < rows.size(); ++i) {
+        rows[i].area = double(i % 4);
+    }
+    auto indices = gallery(rows, {.min_area = 2, .order = Order::area});
+    ASSERT_EQ(indices.size(), 2048u);
+    for (size_t i = 0; i < 1024; ++i) {
+        EXPECT_EQ(indices[i], 4 * i + 2);
+        EXPECT_EQ(indices[1024 + i], 4 * i + 3);
+    }
+    EXPECT_THROW((void)gallery(rows, {}, {.rows = 4095}), std::length_error);
+}
+
 } // namespace didpix::apps::annotator

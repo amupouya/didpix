@@ -1,4 +1,5 @@
 #include <didpix/apps/annotator/tiles.hpp>
+#include <didpix/apps/annotator/labels.hpp>
 #include <didpix/raster/contours.hpp>
 #include <algorithm>
 #include <limits>
@@ -49,6 +50,7 @@ std::shared_ptr<const ann::Edit> paint(const ann::Document &document, ann::Batch
     if (batch.head != document.head()) {
         throw ann::Conflict("Stale brush gesture");
     }
+    check_policy(document, batch);
     auto runs = stroke(document.mask(owner).shape(), path, brush, stop);
     return std::make_shared<const ann::Edit>(
         document.paint(std::move(batch), owner, runs, action, budget, stop));

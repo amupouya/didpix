@@ -4,8 +4,13 @@
 /// @brief Author schema-checked classes and explicit coverage without inferring negatives.
 
 #include <didpix/ann/coverage.hpp>
+#include <didpix/ann/edit.hpp>
 
 namespace didpix::apps::annotator {
+
+/// A policy decision must address a class on the proposed object, or on
+/// the current object for deletion. Document preview checks the action.
+void check_policy(const ann::Document &document, const ann::Batch &batch);
 
 /// Create a human annotation with versioned labels and per-class attributes.
 [[nodiscard]] ann::Object label(const ann::Schema &schema, ann::SampleId sample, ann::ObjectId id,

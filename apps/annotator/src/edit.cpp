@@ -1,10 +1,12 @@
 #include <didpix/apps/annotator/edit.hpp>
+#include <didpix/apps/annotator/labels.hpp>
 #include <algorithm>
 #include <limits>
 
 namespace didpix::apps::annotator {
 
 namespace {
+
 const ann::Record &current(const ann::Document &doc, const Target &t) {
     auto record = doc.find(t.object.id);
     if (!record || record->object.key != t.object || record->object.sample != t.sample) {
@@ -47,6 +49,7 @@ ann::Batch bulk(const ann::Document &doc, std::uint64_t head, std::span<const Ta
     }
     return batch;
 }
+
 } // namespace
 
 ann::Batch relabel(const ann::Document &doc, std::uint64_t head, std::span<const Target> targets,
@@ -100,6 +103,7 @@ ann::Change attach(const ann::Document &doc, const Target &t, ann::ShapeId id,
 std::shared_ptr<const ann::Edit> preview(const ann::Document &doc, Gesture g,
                                          std::stop_token stop) {
     if (!g.ink) {
+        check_policy(doc, g.batch);
         return std::make_shared<const ann::Edit>(doc.preview(std::move(g.batch), stop));
     }
     auto &ink = *g.ink;
