@@ -7,3 +7,4 @@
 #include <didpix/apps/doctor/files.hpp>
 #include <didpix/apps/doctor/labels.hpp>
 #include <didpix/apps/doctor/shapes.hpp>
+#include <didpix/apps/doctor/spatial.hpp>

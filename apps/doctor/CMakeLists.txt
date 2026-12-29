@@ -8,19 +8,23 @@ didpix_library(apps.doctor
         media.probe media.seq fmt.layout fmt.profile
         ann.schema ann.coverage data.snapshot
         ann.shape geo.boxes
+        scene.attr scene.calib scene.sensor scene.clock geo.coords ann.track
     PRIVATE media.image media.tiff geo.obb geo.polys geo.cuboids mask.measure
     HEADERS
+        include/didpix/apps/doctor/spatial.hpp
         include/didpix/apps/doctor/shapes.hpp
         include/didpix/apps/doctor/labels.hpp
         include/didpix/apps/doctor/files.hpp
         include/didpix/apps/doctor.hpp
         include/didpix/apps/doctor/report.hpp
     SOURCES
+        src/spatial.cpp
         src/shapes.cpp
         src/labels.cpp
         src/files.cpp
         src/report.cpp
     TESTS
+        tests/spatial.cpp
         tests/shapes.cpp
         tests/labels.cpp
         tests/files.cpp
