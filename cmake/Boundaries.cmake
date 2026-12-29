@@ -40,7 +40,7 @@ function(didpix_check_includes owner root file)
         elseif(header MATCHES "^(spng[.]h|png[.]h|turbojpeg[.]h|tiffio[.]h|webp/|zip[.]h|laszip/|assimp/|libav(codec|format|util|device)/|libswscale/)" AND
                (NOT owner MATCHES "^media[.]" OR file IN_LIST api OR NOT file MATCHES "^src/" OR NOT backend))
             message(FATAL_ERROR "Private media backend in ${path}: ${header}")
-        elseif(header MATCHES "^(rapidjson/|libxml/|yaml[.]h|csv[.]hpp|crc32c/|google/protobuf/|zlib[.]h)" AND
+        elseif(header MATCHES "^(rapidjson/|simdutf[.]h|simdutf/|libxml/|yaml[.]h|csv[.]hpp|crc32c/|google/protobuf/|zlib[.]h)" AND
                (NOT owner MATCHES "^fmt[.]" OR file IN_LIST api OR NOT file MATCHES "^src/" OR NOT backend STREQUAL "cmake/parsers.cmake"))
             message(FATAL_ERROR "Private format backend in ${path}: ${header}")
         elseif(header MATCHES "^didpix/")

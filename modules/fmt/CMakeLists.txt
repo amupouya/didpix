@@ -84,3 +84,12 @@ didpix_library(fmt.voc
     SOURCES src/voc.cpp src/voc.hpp src/voc_lists.cpp src/voc_mask.cpp src/voc_xml.cpp src/voc_reader.hpp src/voc_write.cpp
     TESTS tests/voc.cpp tests/voc_mask.cpp tests/voc_lists.cpp
 )
+
+didpix_declare(fmt.labelme fmt.profile fmt.layout fmt.ids fmt.loss io.reader io.stream ann.object ann.schema ann.shape geo.boxes geo.coords geo.polys mask.dense mask.runs)
+didpix_library(fmt.labelme
+    PUBLIC fmt.profile fmt.layout fmt.ids fmt.loss io.reader io.stream ann.object ann.schema ann.shape geo.boxes geo.coords geo.polys mask.dense mask.runs
+    BACKEND cmake/parsers.cmake
+    HEADERS include/didpix/fmt/labelme.hpp
+    SOURCES src/labelme.cpp src/labelme.hpp src/labelme_json.cpp src/labelme_write.cpp src/labelme_bind.cpp
+    TESTS tests/labelme.cpp
+)
