@@ -16,3 +16,11 @@ didpix_library(fmt.layout
     SOURCES src/layout.cpp
     TESTS tests/layout.cpp
 )
+
+didpix_declare(fmt.ids data.sample ann.schema ann.object)
+didpix_library(fmt.ids
+    PUBLIC data.sample ann.schema ann.object
+    HEADERS include/didpix/fmt/ids.hpp
+    SOURCES src/ids.cpp
+    TESTS tests/ids.cpp
+)
