@@ -24,3 +24,11 @@ didpix_library(fmt.ids
     SOURCES src/ids.cpp
     TESTS tests/ids.cpp
 )
+
+didpix_declare(fmt.loss fmt.profile fmt.ids data.sample ann.object)
+didpix_library(fmt.loss
+    PUBLIC fmt.profile fmt.ids data.sample ann.object
+    HEADERS include/didpix/fmt/loss.hpp
+    SOURCES src/loss.cpp src/loss_compare.cpp
+    TESTS tests/loss.cpp
+)
