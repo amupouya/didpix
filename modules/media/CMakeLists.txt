@@ -70,3 +70,12 @@ didpix_library(media.video
     SOURCES src/video.cpp src/video_write.cpp
     TESTS tests/video.cpp
 )
+
+didpix_declare(media.live media.video media.probe)
+didpix_library(media.live
+    PUBLIC media.video media.probe
+    BACKEND cmake/codecs.cmake
+    HEADERS include/didpix/media/live.hpp
+    SOURCES src/live.cpp
+    TESTS tests/live.cpp
+)
