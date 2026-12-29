@@ -107,3 +107,12 @@ didpix_library(media.depth
     SOURCES src/depth.cpp
     TESTS tests/depth.cpp
 )
+
+didpix_declare(media.volume media.probe io.reader scene.volume tensor.view media.array)
+didpix_library(media.volume
+    PUBLIC media.probe io.reader scene.volume tensor.view
+    PRIVATE media.array
+    HEADERS include/didpix/media/volume.hpp
+    SOURCES src/volume.cpp
+    TESTS tests/volume.cpp
+)
