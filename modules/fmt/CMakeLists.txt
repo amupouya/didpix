@@ -32,3 +32,11 @@ didpix_library(fmt.loss
     SOURCES src/loss.cpp src/loss_compare.cpp
     TESTS tests/loss.cpp
 )
+
+didpix_declare(fmt.rle mask.runs mask.dense)
+didpix_library(fmt.rle
+    PUBLIC mask.runs mask.dense
+    HEADERS include/didpix/fmt/rle.hpp
+    SOURCES src/rle.cpp src/rle_wire.cpp src/rle_wire.hpp
+    TESTS tests/rle.cpp
+)
