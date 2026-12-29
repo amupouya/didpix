@@ -71,3 +71,15 @@ didpix_library(tensor.compare
     SOURCES src/compare.cpp
     TESTS tests/compare.cpp
 )
+
+if(DIDPIX_WITH_CUDA)
+    didpix_declare(tensor.cuda tensor.device tensor.view tensor.layout tensor.slice)
+    didpix_library(tensor.cuda
+        BACKEND cmake/cuda.cmake
+        PUBLIC tensor.device tensor.view tensor.layout
+        PRIVATE tensor.slice
+        HEADERS include/didpix/tensor/cuda.hpp
+        SOURCES src/cuda.cpp
+        TESTS tests/cuda.cpp
+    )
+endif()

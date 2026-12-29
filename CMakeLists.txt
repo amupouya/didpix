@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 project(DidPix LANGUAGES CXX)
 
 set(CMAKE_CXX_EXTENSIONS OFF)
+option(DIDPIX_WITH_CUDA "Build CUDA tensor storage and enable GPU model execution" OFF)
 option(DIDPIX_BUILD_TESTS "Build native correctness tests" ${PROJECT_IS_TOP_LEVEL})
 set(DIDPIX_COMPONENTS "" CACHE STRING "Components to build (empty selects all implemented components)")
 

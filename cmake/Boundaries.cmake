@@ -35,6 +35,9 @@ function(didpix_check_includes owner root file)
         if(header MATCHES "^geos(_c[.]h$|/)" AND
            (NOT owner STREQUAL "geo.polys" OR file IN_LIST api OR NOT file MATCHES "^src/"))
             message(FATAL_ERROR "Private geometry backend in ${path}: ${header}")
+        elseif(header MATCHES "^(cuda[^/]*[.]h|cublas[^/]*[.]h|cudnn[^/]*[.]h)" AND
+               (NOT owner STREQUAL "tensor.cuda" OR file IN_LIST api OR NOT file MATCHES "^src/"))
+            message(FATAL_ERROR "Private CUDA backend in ${path}: ${header}")
         elseif(header MATCHES "^(onnxruntime.*[.]h|onnx[.]pb[.]h|openssl/)" AND
                (file IN_LIST api OR NOT file MATCHES "^src/" OR
                 (header MATCHES "^onnxruntime" AND NOT owner STREQUAL "model.backend") OR
@@ -104,6 +107,8 @@ function(didpix_verify_links)
                     list(APPEND allowed ${private})
                     if(name STREQUAL "geo.polys")
                         set(backend GEOS::geos_c)
+                    elseif(name STREQUAL "tensor.cuda")
+                        set(backend CUDA::cudart)
                     elseif(name STREQUAL "model.meta")
                         set(backend OpenSSL::Crypto)
                     elseif(name STREQUAL "model.graph")
