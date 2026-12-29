@@ -101,6 +101,10 @@ TEST(Preview, TileReadsUseSourceCoordinatesAndBoundScratch) {
     ann::Attachment shapes[]{{1, {7, 1}, 1, {8}, ann::Line{{1, 1}, {5, 5}}},
                              {2, {7, 1}, 1, {8}, ann::Line{{16, 17}, {24, 19}}}};
     EXPECT_EQ(overlays(*result, shapes), (std::vector<std::size_t>{1}));
+    using Cells = decltype(ann::Region::cells);
+    ann::Attachment masks[]{{3, {7, 1}, 1, {8}, ann::Region{Cells{{32, 32}, {}}}},
+                            {4, {7, 1}, 1, {8}, ann::Region{Cells{{32, 32}, {{0, 17, 18, 19}}}}}};
+    EXPECT_EQ(overlays(*result, masks), (std::vector<std::size_t>{1}));
     shapes[1].space.resource = 20;
     EXPECT_THROW((void)overlays(*result, shapes), std::invalid_argument);
 }

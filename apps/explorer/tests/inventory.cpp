@@ -13,6 +13,32 @@ fmt::Profile profile(std::string task) {
 }
 } // namespace
 
+TEST(Inventory, CompetingFolderConventionsStayVisible) {
+    fmt::Layout files({{{1, 1}, "images/a.png", 2},
+                       {{2, 1}, "images/b.jpg", 3},
+                       {{3, 1}, "labels/a.txt", 12},
+                       {{4, 1}, "images/a.txt", 4}});
+    fmt::PairRule options[]{
+        rule, {"images", "images", suffixes, ".txt"}, {"images", "annotations", suffixes, ".xml"}};
+    auto choices = layouts(files, options);
+    ASSERT_EQ(choices.size(), 2u);
+    EXPECT_EQ(choices[0].rule, 0u);
+    EXPECT_EQ(choices[1].rule, 1u);
+    EXPECT_EQ(choices[0].paired, 1u);
+    EXPECT_EQ(choices[1].missing, 1u);
+    EXPECT_THROW((void)layouts(files, options, {.matches = 1}), std::length_error);
+}
+
+TEST(Inventory, MixedPatchReportsRemovalAndAddition) {
+    data::Sample before{{{1, 2}, 1}}, added{{{1, 9}, 1}};
+    data::Snapshot base({{1, 2}}, {&before, 1});
+    data::Patch edits[]{{before.ref.key, {}}, {added.ref.key, added}};
+    auto next = refresh(base, {{1, 3}, {{1, 2}}}, edits);
+    EXPECT_EQ(next.changes.at(0).kind, data::Kind::removed);
+    EXPECT_EQ(next.changes.at(1).kind, data::Kind::added);
+    EXPECT_EQ(next.snapshot.at(0).ref, added.ref);
+}
+
 TEST(Inventory, ResolveOnlyWithCompleteStructuralEvidence) {
     fmt::Layout files(
         {{{4, 1}, "images/a.jpg", 20}, {{8, 1}, "labels/a.txt", 32}, {{9, 1}, "images/b.png", 12}});

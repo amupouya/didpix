@@ -3,6 +3,38 @@
 
 namespace didpix::apps::explorer {
 
+std::vector<LayoutMatch> layouts(const fmt::Layout &layout, std::span<const fmt::PairRule> rules,
+                                 fmt::LayoutLimits limits) {
+    if (rules.size() > limits.matches || rules.size() > limits.bytes / sizeof(LayoutMatch)) {
+        throw std::length_error("Too many layout candidates");
+    }
+    std::vector<LayoutMatch> found;
+    for (std::size_t i = 0; i < rules.size(); ++i) {
+        LayoutMatch m{i, 0, 0, 0, 0};
+        for (const auto &pair : layout.pair(rules[i], limits)) {
+            using enum fmt::Association::Kind;
+            switch (pair.kind) {
+            case paired:
+                ++m.paired;
+                break;
+            case missing:
+                ++m.missing;
+                break;
+            case orphan:
+                ++m.orphans;
+                break;
+            case ambiguous:
+                ++m.ambiguous;
+                break;
+            }
+        }
+        if (m.paired || m.ambiguous) {
+            found.push_back(m);
+        }
+    }
+    return found;
+}
+
 bool Discovery::ready() const {
     return !ambiguous_paths && read &&
            (read->status == fmt::Status::verified || read->status == fmt::Status::partial);

@@ -9,6 +9,18 @@
 
 namespace didpix::apps::explorer {
 
+/// Evidence for one of the submitted folder conventions. Indices refer to the
+/// supplied rules. A tie requires an explicit choice, regardless of pair count.
+struct LayoutMatch {
+    std::size_t rule, paired, missing, orphans, ambiguous;
+};
+
+/// Test plausible sidecar layouts without opening files. Rules with no paired
+/// or ambiguous stems are omitted. Use discover with the chosen rule afterwards.
+[[nodiscard]] std::vector<LayoutMatch> layouts(const fmt::Layout &layout,
+                                               std::span<const fmt::PairRule> rules,
+                                               fmt::LayoutLimits limits = {});
+
 /// Associations and collisions index the supplied layout. Profile witnesses index
 /// the supplied facts. A format can be recognized even when reading is unsupported.
 struct Discovery {

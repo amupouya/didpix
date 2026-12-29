@@ -138,6 +138,11 @@ std::vector<std::size_t> overlays(const Preview &preview, std::span<const ann::A
         }
         auto b = ann::bounds(item.geometry);
         if (!b) {
+            // An empty planar mask has no bounds. A volume has no implicit plane.
+            auto region = std::get_if<ann::Region>(&item.geometry);
+            if (region && region->kind != ann::MaskKind::volume) {
+                continue;
+            }
             throw std::invalid_argument("Projection required for spatial shape");
         }
         // Conservative candidate culling retains degenerate lines and points.
