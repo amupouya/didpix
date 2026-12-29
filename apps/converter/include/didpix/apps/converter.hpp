@@ -5,3 +5,4 @@
 
 #include <didpix/apps/converter/profile.hpp>
 #include <didpix/apps/converter/mapping.hpp>
+#include <didpix/apps/converter/source.hpp>
