@@ -49,3 +49,11 @@ didpix_library(pipe.labels
     SOURCES src/labels.cpp src/labels.hpp src/labels_mask.cpp src/labels_spatial.cpp
     TESTS tests/labels.cpp tests/labels_spatial.cpp
 )
+
+didpix_declare(pipe.plan pipe.graph)
+didpix_library(pipe.plan
+    PUBLIC pipe.graph
+    HEADERS include/didpix/pipe/plan.hpp
+    SOURCES src/plan.cpp
+    TESTS tests/plan.cpp
+)
