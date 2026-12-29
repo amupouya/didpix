@@ -41,3 +41,11 @@ didpix_library(pipe.spatial
     SOURCES src/spatial.cpp src/spatial_cloud.cpp src/spatial_sensor.cpp
     TESTS tests/spatial.cpp tests/spatial_sensor.cpp
 )
+
+didpix_declare(pipe.labels pipe.map ann.shape ann.object ann.schema ann.policy ann.track geo.boxes geo.coords geo.obb geo.maps geo.polys geo.warp geo.paths geo.frames geo.cuboids mask.dense mask.runs mask.measure mask.regions raster.fill raster.contours)
+didpix_library(pipe.labels
+    PUBLIC pipe.map ann.shape ann.object ann.schema ann.policy ann.track geo.boxes geo.coords geo.obb geo.maps geo.polys geo.warp geo.paths geo.frames geo.cuboids mask.dense mask.runs mask.measure mask.regions raster.fill raster.contours
+    HEADERS include/didpix/pipe/labels.hpp
+    SOURCES src/labels.cpp src/labels.hpp src/labels_mask.cpp src/labels_spatial.cpp
+    TESTS tests/labels.cpp tests/labels_spatial.cpp
+)
