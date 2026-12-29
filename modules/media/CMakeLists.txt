@@ -89,3 +89,12 @@ didpix_library(media.cloud
     SOURCES src/cloud.cpp src/cloud_las.cpp src/cloud.hpp
     TESTS tests/cloud.cpp
 )
+
+didpix_declare(media.mesh media.probe io.reader scene.mesh)
+didpix_library(media.mesh
+    PUBLIC media.probe io.reader scene.mesh
+    BACKEND cmake/codecs.cmake
+    HEADERS include/didpix/media/mesh.hpp
+    SOURCES src/mesh.cpp
+    TESTS tests/mesh.cpp
+)
