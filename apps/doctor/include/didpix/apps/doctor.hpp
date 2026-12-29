@@ -5,3 +5,4 @@
 
 #include <didpix/apps/doctor/report.hpp>
 #include <didpix/apps/doctor/files.hpp>
+#include <didpix/apps/doctor/labels.hpp>
