@@ -1,6 +1,7 @@
 #include <didpix/fmt/coco.hpp>
 #include <gtest/gtest.h>
 #include <algorithm>
+
 namespace didpix::fmt::coco {
 TEST(CocoRgb, KnownRgbIdsAndShuffledDescriptors) {
     Segment segs[] = {{197121, 5, 2, {0, 0, 2, 1}, false}, {7, 11, 1, {2, 1, 1, 1}, true}};
@@ -20,6 +21,7 @@ TEST(CocoRgb, KnownRgbIdsAndShuffledDescriptors) {
                               {.runs = 1}),
                  std::length_error);
 }
+
 TEST(CocoRgb, RejectInvalidDescriptionsBeforeEmission) {
     Segment segs[] = {{1, 2, 1, {0, 0, 1, 1}, false}, {2, 2, 1, {0, 0, 1, 1}, false}};
     mask::Runs masks[] = {mask::Runs({2, 1}, {{0, 0, 0, 1}}), mask::Runs({2, 1}, {{0, 0, 0, 1}})};
@@ -54,14 +56,68 @@ TEST(CocoRgb, RejectInvalidDescriptionsBeforeEmission) {
         EXPECT_EQ(e.entity, 6u);
     }
 }
+
 namespace {
 io::Reader source(std::string_view text) {
     return io::Reader(std::as_bytes(std::span(text)));
 }
+
 constexpr ResourceKey file{1, 7};
 constexpr auto example =
     R"({"annotations":[{"id":9007199254740993,"category_id":91,"image_id":0,"area":4,"iscrowd":1,"bbox":[0,0,1,1],"segmentation":{"counts":"02100","size":[2,3]},"note":{"rev":2}}],"info":{"year":2017},"images":[{"license":1,"id":0,"width":3,"height":2,"file_name":"img/ر.png"}],"categories":[{"name":"plate","id":91}],"licenses":[{"id":1,"name":"license","url":"https://example.org"}]})";
 } // namespace
+
+TEST(CocoProfile, WireNamesAndExternalInputs) {
+    struct Case {
+        Task task;
+        const char *name;
+        const char *version;
+        const char *dialect;
+        std::vector<std::string> required;
+    };
+
+    const Case cases[] = {
+        {Task::instances, "instances", "2017", "dataset", {}},
+        {Task::keypoints, "keypoints", "2017", "dataset", {}},
+        {Task::panoptic, "panoptic", "2018", "dataset", {"RGB rows"}},
+        {Task::boxes, "bbox", "2017", "results", {"catalog"}},
+        {Task::masks, "segmentation", "2017", "results", {"catalog"}},
+        {Task::poses, "keypoint", "2017", "results", {"catalog"}},
+    };
+    for (const auto &expected : cases) {
+        SCOPED_TRACE(expected.name);
+        const auto actual = profile(expected.task);
+        EXPECT_EQ(actual.key,
+                  (ProfileKey{"coco", expected.version, expected.dialect, "image", expected.name}));
+        std::vector<std::string> fields{"image_id", "category_id"};
+        if (actual.key.dialect == "results") {
+            fields.push_back("score");
+        }
+        for (const auto &support : actual.operations) {
+            EXPECT_EQ(support.status, Status::partial);
+            EXPECT_EQ(support.fields, fields);
+            EXPECT_EQ(support.required, expected.required);
+        }
+    }
+    EXPECT_THROW((void)profile(static_cast<Task>(99)), std::invalid_argument);
+}
+
+TEST(CocoProbe, OnlyDirectFieldsCanConfirmATask) {
+    constexpr auto prediction = R"([{"image_id":1,"category_id":2,"score":0.9,
+        "bbox":[1,2,3,4],"extra":{"segments_info":[],"keypoints":[]}}])";
+    const auto evidence = probe(source(prediction), file, {.chunk = 1});
+    ASSERT_EQ(evidence.size(), 6u);
+    EXPECT_EQ(evidence[0].signal, Signal::contradicts);
+    EXPECT_EQ(evidence[3].signal, Signal::structure);
+    EXPECT_EQ(evidence[4].signal, Signal::missing);
+    EXPECT_EQ(evidence[5].signal, Signal::missing);
+
+    const auto prefix = probe(source(prediction), file, {.bytes = 1});
+    ASSERT_EQ(prefix.size(), 6u);
+    EXPECT_EQ(prefix[0].signal, Signal::contradicts);
+    EXPECT_EQ(prefix[3].signal, Signal::missing);
+}
+
 TEST(CocoIndex, ShuffledTablesExactIdsAndSingleByteChunks) {
     std::string text = std::string("skip") + example;
     auto r = source(text);
@@ -78,6 +134,7 @@ TEST(CocoIndex, ShuffledTablesExactIdsAndSingleByteChunks) {
     EXPECT_EQ(text.substr(4 + range.offset(), range.size()), R"({"year":2017})");
     EXPECT_EQ(r.tell(), 4u);
 }
+
 TEST(CocoIndex, LimitsDuplicateFieldsReferencesAndMalformedDocuments) {
     for (auto raw :
          {R"({"images":[],"categories":[],"annotations":[{"image_id":1,"category_id":2,"id":4}]})",
@@ -143,12 +200,14 @@ TEST(CocoRead, IndependentBoxesMasksExtensionsAndSelection) {
     EXPECT_EQ(probe(r, file, {.bytes = 18})[0].signal, Signal::missing);
     EXPECT_EQ(probe(source("[]"), file)[3].signal, Signal::missing);
 }
+
 namespace {
 constexpr auto pose =
     R"({"images":[{"id":2,"width":100,"height":80,"file_name":"a.png"}],"categories":[{"id":7,"name":"person","keypoints":["a","b"],"skeleton":[[1,2]]}],"annotations":[{"id":0,"image_id":2,"category_id":7,"bbox":[40,20,20,40],"keypoints":[0,0,0,0,0,2],"num_keypoints":1,"segmentation":[[1,1,4,1,4,4],[12,12,16,12,16,16]]}]})";
 constexpr auto pan =
     R"({"images":[{"id":2,"width":3,"height":2,"file_name":"a.png"}],"categories":[{"id":7,"name":"road","isthing":0}],"annotations":[{"image_id":2,"file_name":"mask.png","segments_info":[{"id":197121,"area":2,"category_id":7,"bbox":[0,0,2,1],"iscrowd":0}]}]})";
 } // namespace
+
 TEST(CocoRead, KeypointsAndPanopticLinks) {
     auto r = source(pose);
     Index idx(r, file, Task::keypoints);
@@ -168,6 +227,7 @@ TEST(CocoRead, KeypointsAndPanopticLinks) {
     bad[bad.find("category_id\":7") + 13] = '9';
     EXPECT_THROW(Index(source(bad), file, Task::panoptic), Invalid);
 }
+
 TEST(CocoRead, ResultFamiliesAndBadLengths) {
     Catalog catalog{{2, 1}, {{9, {3, 2}}}, {{7, 2}}};
     auto get = [&](Task t, std::string_view fields) {
@@ -221,6 +281,7 @@ TEST(CocoIndex, LargeSelectionKeepsOriginalOrderAndRejectsLateFailures) {
     EXPECT_THROW(scan(partial, source(malformed), file, 1, [&](auto) { ++calls; }), Invalid);
     EXPECT_EQ(calls, 1u);
 }
+
 TEST(CocoIndex, MalformedIdentifiersAndInvalidUtf8) {
     Catalog catalog{{1, 2}, {{1, {20, 10}}}, {{7, 0}}};
     EXPECT_THROW(

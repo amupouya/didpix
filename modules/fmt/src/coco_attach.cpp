@@ -3,97 +3,111 @@
 #include <cmath>
 
 namespace didpix::fmt::coco {
+
 namespace {
+
 using namespace detail;
-Imported object(Id image, Id category, const Destination &d, bool crowd, bool result,
+
+Imported object(Id image, Id category, const Destination &destination, bool crowd, bool result,
                 std::optional<double> score) {
-    if (image != d.image || category != d.category || d.space.kind != ann::SpaceKind::edges) {
+    if (image != destination.image || category != destination.category ||
+        destination.space.kind != ann::SpaceKind::edges) {
         throw std::invalid_argument("Mismatched COCO destination");
     }
-    ann::Object o{d.object,
-                  d.sample,
-                  d.schema,
-                  {{d.label, {}, false, score}},
+    ann::Object o{destination.object,
+                  destination.sample,
+                  destination.schema,
+                  {{destination.label, {}, false, score}},
                   ann::Subject::instance,
                   ann::Origin::imported,
                   result ? ann::Layer::reference : ann::Layer::annotation,
                   crowd};
     return {std::move(o), {}};
 }
-void unique(const Destination &d) {
-    std::vector<ann::ShapeId> ids(d.regions.begin(), d.regions.end());
-    if (d.box) {
-        ids.push_back(*d.box);
+
+void unique(const Destination &destination) {
+    std::vector<ann::ShapeId> ids(destination.regions.begin(), destination.regions.end());
+    if (destination.box) {
+        ids.push_back(*destination.box);
     }
-    if (d.joints) {
-        ids.push_back(*d.joints);
+    if (destination.joints) {
+        ids.push_back(*destination.joints);
     }
     std::ranges::sort(ids);
     if (std::ranges::adjacent_find(ids) != ids.end()) {
         throw std::invalid_argument("Duplicate COCO attachment");
     }
 }
+
 void require(bool ok) {
     if (!ok) {
         throw std::invalid_argument("Missing or incompatible COCO shape binding");
     }
 }
 } // namespace
-Rle pack(const mask::Runs &mask, bool compressed, const rle::Limits &l) {
-    auto counts = rle::coco(mask, l);
+
+Rle pack(const mask::Runs &mask, bool compressed, const rle::Limits &limits) {
+    auto counts = rle::coco(mask, limits);
     if (compressed) {
-        return {mask.shape(), rle::pack(counts, mask.shape(), l)};
+        return {mask.shape(), rle::pack(counts, mask.shape(), limits)};
     }
     return {mask.shape(), std::move(counts)};
 }
-Imported attach(const Annotation &a, Task task, const Destination &d, const Limits &l) {
-    poll(l);
-    limit(d.regions.size() > l.segments || a.points.size() > l.vertices);
+
+Imported attach(const Annotation &annotation, Task task, const Destination &destination,
+                const Limits &limits) {
+    poll(limits);
+    limit(destination.regions.size() > limits.segments ||
+          annotation.points.size() > limits.vertices);
     require(task >= Task::instances && task <= Task::poses && task != Task::panoptic);
-    require(a.box.has_value() == d.box.has_value());
-    require((task == Task::poses || task == Task::keypoints) == !a.points.empty());
-    require(results(task) ? a.score.has_value() : a.id.has_value());
-    require(task == Task::poses || task == Task::masks || a.box.has_value());
-    require(task != Task::masks || std::holds_alternative<Rle>(a.segmentation));
-    unique(d);
-    auto out = object(a.image, a.category, d, a.crowd.value_or(false), results(task), a.score);
+    require(annotation.box.has_value() == destination.box.has_value());
+    require((task == Task::poses || task == Task::keypoints) == !annotation.points.empty());
+    require(results(task) ? annotation.score.has_value() : annotation.id.has_value());
+    require(task == Task::poses || task == Task::masks || annotation.box.has_value());
+    require(task != Task::masks || std::holds_alternative<Rle>(annotation.segmentation));
+    unique(destination);
+    auto out = object(annotation.image, annotation.category, destination,
+                      annotation.crowd.value_or(false), results(task), annotation.score);
     auto add = [&](ann::ShapeId id, ann::Geometry g) {
-        out.shapes.push_back({id, d.object, d.revision, d.space, std::move(g)});
+        out.shapes.push_back(
+            {id, destination.object, destination.revision, destination.space, std::move(g)});
     };
-    if (a.box) {
-        require(geo::validate(*a.box).issue == geo::BoxIssue::none);
-        add(*d.box, geo::convert<geo::XYXY>(*a.box));
+    if (annotation.box) {
+        require(geo::validate(*annotation.box).issue == geo::BoxIssue::none);
+        add(*destination.box, geo::convert<geo::XYXY>(*annotation.box));
     }
-    if (auto r = std::get_if<Rle>(&a.segmentation)) {
-        require(d.regions.size() == 1);
-        frame(r->shape, l);
-        add(d.regions[0],
-            ann::Region{unpack(
-                *r, {.counts = l.values, .runs = l.runs, .bytes = l.record, .stop = l.stop})});
-    } else if (auto parts = std::get_if<Parts>(&a.segmentation)) {
-        require(parts->size() == d.regions.size());
-        size_t remaining = l.vertices;
+    if (auto r = std::get_if<Rle>(&annotation.segmentation)) {
+        require(destination.regions.size() == 1);
+        frame(r->shape, limits);
+        add(destination.regions[0], ann::Region{unpack(*r, {.counts = limits.values,
+                                                            .runs = limits.runs,
+                                                            .bytes = limits.record,
+                                                            .stop = limits.stop})});
+    } else if (auto parts = std::get_if<Parts>(&annotation.segmentation)) {
+        require(parts->size() == destination.regions.size());
+        size_t remaining = limits.vertices;
         for (size_t i = 0; i < parts->size(); ++i) {
-            poll(l);
+            poll(limits);
             limit((*parts)[i].size() > remaining);
             remaining -= (*parts)[i].size();
             geo::Polys poly(1);
             poly[0].shell = (*parts)[i];
             require(geo::validate(poly).issue == geo::PolyIssue::none);
-            add(d.regions[i], std::move(poly));
+            add(destination.regions[i], std::move(poly));
         }
     } else {
-        require(d.regions.empty());
+        require(destination.regions.empty());
     }
-    if (!a.points.empty()) {
-        require(d.joints && d.skeleton && a.points.size() == d.skeleton->points().size());
+    if (!annotation.points.empty()) {
+        require(destination.joints && destination.skeleton &&
+                annotation.points.size() == destination.skeleton->points().size());
         ann::Joints2 joints;
-        joints.reserve(a.points.size());
-        for (size_t i = 0; i < a.points.size(); ++i) {
+        joints.reserve(annotation.points.size());
+        for (size_t i = 0; i < annotation.points.size(); ++i) {
             if (!(i % 2048)) {
-                poll(l);
+                poll(limits);
             }
-            auto &p = a.points[i];
+            auto &p = annotation.points[i];
             require(std::isfinite(p.point.x) && std::isfinite(p.point.y) && std::isfinite(p.third));
             if (task == Task::keypoints) {
                 if (!p.third) {
@@ -101,27 +115,30 @@ Imported attach(const Annotation &a, Task task, const Destination &d, const Limi
                 }
                 require(p.third == 1 || p.third == 2);
             }
-            joints.push_back({d.skeleton->points()[i].id, p.point});
+            joints.push_back({destination.skeleton->points()[i].id, p.point});
         }
         if (task == Task::keypoints) {
-            require(a.visible == joints.size());
+            require(annotation.visible == joints.size());
         }
         if (!joints.empty()) {
-            add(*d.joints, std::move(joints));
+            add(*destination.joints, std::move(joints));
         }
     } else {
-        require(!d.joints);
+        require(!destination.joints);
     }
     return out;
 }
-Imported attach(Id image, const Segment &s, mask::Runs cells, const Destination &d,
-                const Limits &l) {
-    require(d.regions.size() == 1 && !d.joints && d.box);
-    unique(d);
-    verify(cells.shape(), {&s, 1}, {&cells, 1}, l);
-    auto out = object(image, s.category, d, s.crowd, false, {});
-    out.shapes.push_back({*d.box, d.object, d.revision, d.space, geo::convert<geo::XYXY>(s.box)});
-    out.shapes.push_back({d.regions[0], d.object, d.revision, d.space,
+
+Imported attach(Id image, const Segment &s, mask::Runs cells, const Destination &destination,
+                const Limits &limits) {
+    require(destination.regions.size() == 1 && !destination.joints && destination.box);
+    unique(destination);
+    verify(cells.shape(), {&s, 1}, {&cells, 1}, limits);
+    auto out = object(image, s.category, destination, s.crowd, false, {});
+    out.shapes.push_back({*destination.box, destination.object, destination.revision,
+                          destination.space, geo::convert<geo::XYXY>(s.box)});
+    out.shapes.push_back({destination.regions[0], destination.object, destination.revision,
+                          destination.space,
                           ann::Region{std::move(cells), ann::MaskKind::panoptic, s.id}});
     return out;
 }

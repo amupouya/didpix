@@ -25,17 +25,37 @@
 #include <variant>
 
 namespace didpix::fmt::coco {
+
 using Id = std::uint64_t;
+/// The first three tasks describe datasets. Prediction arrays use an external catalog.
 enum class Task { instances, keypoints, panoptic, boxes, masks, poses };
 enum class Table { images, categories, licenses, annotations, metadata };
+
+/// Return the wire dialect, coordinate convention and required side inputs.
 [[nodiscard]] Profile profile(Task task);
+
+/// Independent input, indexing, per-record and batch budgets.
 struct Limits {
-    std::uint64_t bytes = 16ull << 30, pixels = 1ull << 32;
-    std::size_t rows = 1u << 24, index = 512u << 20, record = 32u << 20, token = 16u << 20,
-                depth = 64, values = 1u << 22, extensions = 4u << 20, vertices = 1u << 22,
-                segments = 1u << 20, runs = 1u << 24, chunk = 65536, batch = 64u << 20;
+    std::uint64_t bytes = 16ull << 30;
+    std::uint64_t pixels = 1ull << 32;
+    std::size_t rows = 1u << 24;
+    std::size_t index = 512u << 20;
+
+    std::size_t record = 32u << 20;
+    std::size_t token = 16u << 20;
+    std::size_t depth = 64;
+    std::size_t values = 1u << 22;
+    std::size_t extensions = 4u << 20;
+
+    std::size_t vertices = 1u << 22;
+    std::size_t segments = 1u << 20;
+    std::size_t runs = 1u << 24;
+
+    std::size_t chunk = 65536;
+    std::size_t batch = 64u << 20;
     std::stop_token stop = {};
 };
+
 enum class Fault {
     syntax,
     duplicate,
@@ -51,6 +71,7 @@ enum class Fault {
     empty_segment,
     overlap
 };
+
 /// The byte offset is relative to the selected reader window.
 struct Invalid : std::invalid_argument {
     Fault fault;
@@ -61,12 +82,15 @@ struct Invalid : std::invalid_argument {
     Invalid(Fault fault, std::string path, ResourceKey source = {}, std::uint64_t offset = 0,
             std::optional<Id> id = {});
 };
+
 /// Extra JSON values retain their types, including null and nested arrays.
 struct Field {
     std::string name, json;
     bool operator==(const Field &) const = default;
 };
+
 using Fields = std::vector<Field>;
+
 struct Segment {
     Id id, category;
     std::uint64_t area;
@@ -74,12 +98,14 @@ struct Segment {
     bool crowd;
     Fields extra = {};
 };
+
 struct Panoptic {
     Id image;
     std::string file;
     std::vector<Segment> segments;
     Fields extra = {};
 };
+
 /// The caller supplies one complete packed RGB row on each invocation.
 /// Rows are in stored order, with no EXIF orientation or palette conversion.
 using ReadRGB = std::function<void(std::uint32_t, std::span<std::uint8_t>)>;
@@ -90,6 +116,7 @@ using WriteRGB = std::function<void(std::uint32_t, std::span<const std::uint8_t>
 /// Verify IDs, shape, occupied bounds, area and disjointness before delivery.
 void verify(mask::Shape shape, std::span<const Segment> segments, std::span<const mask::Runs> masks,
             const Limits &limits = {});
+/// Write RGB scanlines in order after validating every segment and overlap.
 void encode(mask::Shape shape, std::span<const Segment> segments, std::span<const mask::Runs> masks,
             const WriteRGB &write, const Limits &limits = {});
 
@@ -98,33 +125,45 @@ struct ImageRef {
     Id id;
     mask::Shape shape;
 };
+
 struct CategoryRef {
     Id id;
     std::size_t joints = 0;
 };
+
 struct Catalog {
     ResourceKey revision;
     std::vector<ImageRef> images;
     std::vector<CategoryRef> categories;
 };
+
+/// Position in the original document plus links needed before decoding the row.
 struct Row {
     Table table;
     io::Range range;
     std::optional<Id> id = {}, image = {}, category = {}, license = {};
     std::string name = {};
 };
+
 /// The index owns identifiers and ranges only. Readers passed to decode
 /// functions must expose the same immutable resource from the same origin.
 class Index {
 public:
     Index(io::Reader input, ResourceKey revision, Task task, const Catalog *external = nullptr,
           const Limits &limits = {});
+
     [[nodiscard]] Task task() const noexcept { return task_; }
+
     [[nodiscard]] ResourceKey revision() const noexcept { return revision_; }
+
     [[nodiscard]] std::uint64_t bytes() const noexcept { return bytes_; }
+
     [[nodiscard]] const Catalog &catalog() const & noexcept { return catalog_; }
+
     const Catalog &catalog() const && = delete;
+
     [[nodiscard]] std::span<const Row> rows() const & noexcept { return rows_; }
+
     std::span<const Row> rows() const && = delete;
     /// Return annotation row indices in physical order for one image.
     [[nodiscard]] std::span<const std::size_t> select(Id image) const &;
@@ -142,10 +181,12 @@ private:
     std::vector<Row> rows_;
     std::vector<std::size_t> annotations_;
 };
+
 /// Inspect an envelope and structural evidence within a byte budget. The
 /// absence of a matching field in an incomplete prefix is not a contradiction.
 [[nodiscard]] std::vector<Evidence> probe(io::Reader input, ResourceKey source,
                                           const Limits &limits = {});
+
 struct Image {
     Id id;
     std::string file;
@@ -153,6 +194,7 @@ struct Image {
     std::optional<Id> license = {};
     Fields extra = {};
 };
+
 struct Category {
     Id id;
     std::string name;
@@ -161,23 +203,28 @@ struct Category {
     std::vector<std::array<std::size_t, 2>> skeleton = {};
     Fields extra = {};
 };
+
 struct License {
     Id id;
     std::string name, url;
     Fields extra = {};
 };
+
 struct Rle {
     mask::Shape shape;
     std::variant<rle::Counts, std::string> counts;
     Fields extra = {};
 };
+
 /// Polygon parts are independent shells. They do not encode holes.
 using Parts = std::vector<geo::Ring>;
 using Segmentation = std::variant<std::monostate, Parts, Rle>;
+
 struct Keypoint {
     geo::Point2 point;
     double third;
 };
+
 /// For keypoint labels third is a visibility code. Results retain the
 /// author's third value without interpreting it as an observation.
 struct Annotation {
@@ -191,11 +238,14 @@ struct Annotation {
     std::optional<std::size_t> visible = {};
     Fields extra = {};
 };
+
 using Record = std::variant<Image, Category, License, Annotation, Panoptic, Field>;
+
 struct Item {
     std::size_t row;
     Record record;
 };
+
 /// Read exactly one indexed record or stream bounded, borrowed batches.
 /// The callback may retain an owned copy, never the temporary span.
 [[nodiscard]] Record read(const Index &index, io::Reader input, ResourceKey revision,
@@ -222,10 +272,12 @@ struct Destination {
     std::span<const ann::ShapeId> regions = {};
     const ann::Skeleton *skeleton = nullptr;
 };
+
 struct Imported {
     ann::Object object;
     std::vector<ann::Attachment> shapes;
 };
+
 [[nodiscard]] Imported attach(const Annotation &source, Task task, const Destination &destination,
                               const Limits &limits = {});
 [[nodiscard]] Imported attach(Id image, const Segment &segment, mask::Runs cells,
@@ -245,10 +297,12 @@ struct Dataset {
     std::vector<Panoptic> panoptic = {};
     Fields metadata = {};
 };
+
 struct Sidecar {
     Id image;
     std::span<const mask::Runs> masks;
 };
+
 /// The caller supplies verified resources in separate image and mask roots.
 /// They can have identical file names without being the same asset.
 struct Resources {
@@ -257,11 +311,13 @@ struct Resources {
     std::span<const Sidecar> panoptic = {};
     const Catalog *catalog = nullptr;
 };
+
 /// Own the validated tables so the write cannot substitute unrelated data.
 /// The export key pins external resources, the catalog and all policy inputs.
 class Export {
 public:
     [[nodiscard]] const Plan &plan() const & noexcept { return plan_; }
+
     const Plan &plan() const && = delete;
     /// Sink errors propagate with the accepted prefix in the optional counter.
     [[nodiscard]] std::uint64_t write(const ExportKey &current, const io::Sink &sink,
@@ -270,12 +326,15 @@ public:
 private:
     friend Export check(Dataset, const Resources &, ExportKey, std::span<const Finding>,
                         std::span<const Finding>, const Limits &);
+
     Export(Dataset data, Plan plan, Limits limits)
         : data_(std::move(data)), plan_(std::move(plan)), limits_(limits) {}
+
     Dataset data_;
     Plan plan_;
     Limits limits_;
 };
+
 /// Validate every table, extension and output reference before delivery.
 /// Pass an rvalue to transfer the dataset without copying its geometry.
 [[nodiscard]] Export check(Dataset dataset, const Resources &resources, ExportKey key,

@@ -7,18 +7,22 @@
 #include <cmath>
 
 namespace didpix::fmt::coco::detail {
+
 namespace {
 using Json = rapidjson::Value;
 using View = std::string_view;
+
 struct Parser {
     const Index &index;
     const Row &row;
-    const Limits &l;
+    const Limits &limits;
     size_t left;
+
     [[noreturn]] void fail(Fault f, View key) const {
         throw Invalid(f, std::string(key), index.revision(), row.range.offset(),
                       row.id ? row.id : row.image);
     }
+
     const Json &field(const Json &obj, const char *key) const {
         if (!obj.IsObject()) {
             fail(Fault::type, key);
@@ -29,13 +33,15 @@ struct Parser {
         }
         return it->value;
     }
+
     std::string text(const Json &v, View key) const {
         if (!v.IsString()) {
             fail(Fault::type, key);
         }
-        limit(v.GetStringLength() > l.token);
+        limit(v.GetStringLength() > limits.token);
         return {v.GetString(), v.GetStringLength()};
     }
+
     std::string file(const Json &obj) const {
         auto name = text(field(obj, "file_name"), "file_name");
         try {
@@ -45,18 +51,21 @@ struct Parser {
         }
         return name;
     }
+
     Id integer(const Json &v, View key) const {
         if (!v.IsUint64()) {
             fail(Fault::type, key);
         }
         return v.GetUint64();
     }
+
     double real(const Json &v, View key) const {
         if (!v.IsNumber() || !std::isfinite(v.GetDouble())) {
             fail(Fault::type, key);
         }
         return v.GetDouble();
     }
+
     bool crowd(const Json &v) const {
         auto n = integer(v, "iscrowd");
         if (n > 1) {
@@ -64,13 +73,15 @@ struct Parser {
         }
         return n == 1;
     }
+
     Json::ConstArray array(const Json &v, View key) const {
         if (!v.IsArray()) {
             fail(Fault::type, key);
         }
-        limit(v.Size() > l.values);
+        limit(v.Size() > limits.values);
         return v.GetArray();
     }
+
     geo::XYWH box(const Json &v) const {
         auto a = array(v, "bbox");
         if (a.Size() != 4) {
@@ -82,6 +93,7 @@ struct Parser {
         }
         return b;
     }
+
     Fields extras(const Json &obj, std::initializer_list<View> known) {
         Fields out;
         for (auto &it : obj.GetObject()) {
@@ -102,6 +114,7 @@ struct Parser {
         }
         return out;
     }
+
     Category category(const Json &obj) {
         Category c{*row.id, text(field(obj, "name"), "name")};
         if (c.name.empty()) {
@@ -109,7 +122,7 @@ struct Parser {
         }
         if (obj.HasMember("keypoints")) {
             auto a = array(obj["keypoints"], "keypoints");
-            limit(a.Size() > l.vertices);
+            limit(a.Size() > limits.vertices);
             c.landmarks.reserve(a.Size());
             std::set<View> seen;
             for (auto &v : a) {
@@ -135,12 +148,13 @@ struct Parser {
         c.extra = extras(obj, {"id", "name", "keypoints", "skeleton"});
         return c;
     }
+
     Segmentation segmentation(const Json &v, mask::Shape shape) {
         if (v.IsArray()) {
             Parts parts;
-            size_t remaining = l.vertices;
+            size_t remaining = limits.vertices;
             for (auto &ring : v.GetArray()) {
-                poll(l);
+                poll(limits);
                 auto a = array(ring, "segmentation");
                 if (a.Size() < 6 || a.Size() % 2) {
                     fail(Fault::shape, "segmentation");
@@ -151,7 +165,7 @@ struct Parser {
                 part.reserve(a.Size() / 2);
                 for (unsigned i = 0; i < a.Size(); i += 2) {
                     if (!(i % 4096)) {
-                        poll(l);
+                        poll(limits);
                     }
                     part.push_back({real(a[i], "x"), real(a[i + 1], "y")});
                 }
@@ -173,13 +187,15 @@ struct Parser {
             out.reserve(a.Size());
             for (auto &x : a) {
                 if (!(out.size() % 2048)) {
-                    poll(l);
+                    poll(limits);
                 }
                 out.push_back(integer(x, "counts"));
             }
         }
-        auto opts =
-            rle::Limits{.counts = l.values, .runs = l.runs, .bytes = l.record, .stop = l.stop};
+        auto opts = rle::Limits{.counts = limits.values,
+                                .runs = limits.runs,
+                                .bytes = limits.record,
+                                .stop = limits.stop};
         try {
             std::visit([&](auto &data) { (void)rle::inspect(data, r.shape, opts); }, r.counts);
         } catch (const std::invalid_argument &) {
@@ -188,9 +204,10 @@ struct Parser {
         r.extra = extras(v, {"size", "counts"});
         return r;
     }
+
     void points(const Json &obj, Annotation &a) {
         auto v = array(field(obj, "keypoints"), "keypoints");
-        limit(v.Size() / 3 > l.vertices);
+        limit(v.Size() / 3 > limits.vertices);
         if (!v.Size() || v.Size() % 3 || v.Size() / 3 != index.category(a.category).joints) {
             fail(Fault::shape, "keypoints");
         }
@@ -198,7 +215,7 @@ struct Parser {
         size_t visible = 0;
         for (unsigned j = 0; j < v.Size(); j += 3) {
             if (!(j % 3072)) {
-                poll(l);
+                poll(limits);
             }
             auto t = real(v[j + 2], "keypoints[2]");
             if (index.task() == Task::keypoints && t != 0 && t != 1 && t != 2) {
@@ -216,6 +233,7 @@ struct Parser {
             fail(Fault::missing, "num_keypoints");
         }
     }
+
     Annotation annotation(const Json &obj) {
         Annotation a{*row.image, *row.category, row.id};
         auto task = index.task();
@@ -258,15 +276,16 @@ struct Parser {
                                "segmentation", "keypoints", "num_keypoints"});
         return a;
     }
+
     Panoptic panoptic(const Json &obj) {
         Panoptic p{*row.image, file(obj), {}};
         auto a = array(field(obj, "segments_info"), "segments_info");
-        limit(a.Size() > l.segments);
+        limit(a.Size() > limits.segments);
         auto shape = index.image(p.image).shape;
         uint64_t remaining = mask::cells(shape);
         std::set<Id> ids;
         for (auto &v : a) {
-            poll(l);
+            poll(limits);
             auto id = integer(field(v, "id"), "segment.id");
             if (!id || id > 0xffffff) {
                 fail(Fault::range, "segment.id");
@@ -295,9 +314,10 @@ struct Parser {
         p.extra = extras(obj, {"image_id", "file_name", "segments_info"});
         return p;
     }
+
     Record parse(View bytes) {
         if (row.table == Table::metadata) {
-            limit(bytes.size() > l.extensions);
+            limit(bytes.size() > limits.extensions);
             return Field{row.name, std::string(bytes)};
         }
         // Only this indexed row is materialized. The SAX pass already
@@ -328,6 +348,7 @@ struct Parser {
     }
 };
 } // namespace
+
 Record parse_row(const Index &index, const Row &row, std::string_view bytes, const Limits &limits) {
     return Parser{index, row, limits, limits.extensions}.parse(bytes);
 }

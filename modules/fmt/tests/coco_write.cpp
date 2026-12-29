@@ -1,17 +1,22 @@
 #include <didpix/fmt/coco.hpp>
 #include <gtest/gtest.h>
 #include <algorithm>
+
 namespace didpix::fmt::coco {
 namespace {
 constexpr ResourceKey revision{2, 4};
+
 ExportKey key(Task task) {
     return {profile(task).key, {1, 2}, {2, 3}, {3, 4}, {4, 5}, {5, 6}, "source precision"};
 }
+
 io::Reader source(std::string_view s) {
     return io::Reader(std::as_bytes(std::span(s)));
 }
+
 const Layout images({{{0, 3}, "img/ر.png", 32}});
 const Layout labels({{{1, 4}, "mask.png", 24}});
+
 std::string emit(const Export &e, Task task) {
     std::string text;
     auto count = e.write(key(task), [&](auto chunk) {
@@ -20,6 +25,7 @@ std::string emit(const Export &e, Task task) {
     EXPECT_EQ(count, text.size());
     return text;
 }
+
 Dataset dataset(Task t) {
     Dataset d{t};
     d.images.push_back({0, "img/ر.png", {3, 2}, 1, {{"description", R"("original")"}}});
@@ -28,7 +34,9 @@ Dataset dataset(Task t) {
     d.metadata = {{"info", R"({"year":2017})"}};
     return d;
 }
+
 const mask::Runs mask3({3, 2}, {{0, 0, 0, 1}, {0, 0, 2, 3}, {0, 1, 0, 2}});
+
 Annotation instance() {
     Annotation a{0, 91, 9007199254740993ULL, geo::XYWH{0, 0, 1, 1}, 4};
     a.crowd = true;
@@ -37,6 +45,7 @@ Annotation instance() {
     return a;
 }
 } // namespace
+
 TEST(CocoWrite, AuthoredAreaRleAndIndependentShapeBindings) {
     auto d = dataset(Task::instances);
     d.annotations.push_back(instance());
@@ -61,6 +70,7 @@ TEST(CocoWrite, AuthoredAreaRleAndIndependentShapeBindings) {
     dest.box = 21;
     EXPECT_THROW((void)attach(a, Task::instances, dest), std::invalid_argument);
 }
+
 TEST(CocoWrite, LossRevisionSinkAndHostileExtensionGuards) {
     auto d = dataset(Task::instances);
     d.annotations.push_back(instance());
@@ -94,6 +104,7 @@ TEST(CocoWrite, LossRevisionSinkAndHostileExtensionGuards) {
     d.annotations.front().extra = {{"other", R"({"a":1,"a":2})"}};
     EXPECT_THROW((void)check(d, {&images}, k), Invalid);
 }
+
 TEST(CocoWrite, PoseOrderSkeletonAndIndependentPolygonParts) {
     auto d = dataset(Task::keypoints);
     auto &c = d.categories[0];
@@ -120,6 +131,7 @@ TEST(CocoWrite, PoseOrderSkeletonAndIndependentPolygonParts) {
     d.annotations[0].visible = 2;
     EXPECT_THROW((void)check(d, {&images}, key(d.task)), Invalid);
 }
+
 TEST(CocoWrite, PanopticRequiresCompleteMaskEvidence) {
     auto d = dataset(Task::panoptic);
     d.panoptic.push_back({0, "mask.png", {{197121, 91, 4, {0, 0, 3, 2}, false}}});
@@ -138,6 +150,7 @@ TEST(CocoWrite, PanopticRequiresCompleteMaskEvidence) {
     d.panoptic[0].segments[0].area = 5;
     EXPECT_THROW((void)check(d, resources, k), Invalid);
 }
+
 TEST(CocoWrite, AllResultDialectsUseExternalCatalog) {
     Catalog catalog{{4, 3}, {{0, {3, 2}}}, {{91, 2}}};
     for (auto task : {Task::boxes, Task::masks, Task::poses}) {
