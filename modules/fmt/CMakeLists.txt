@@ -111,3 +111,12 @@ didpix_library(fmt.oid
     SOURCES src/oid.cpp src/oid_csv.cpp src/oid_join.cpp src/oid_tree.cpp src/delimited.hpp
     TESTS tests/oid.cpp
 )
+
+didpix_declare(fmt.tf fmt.profile fmt.layout fmt.loss fmt.record io.reader io.stream data.sample geo.boxes geo.coords)
+didpix_library(fmt.tf
+    PUBLIC fmt.profile fmt.layout fmt.loss fmt.record io.reader io.stream data.sample geo.boxes geo.coords
+    BACKEND cmake/parsers.cmake
+    HEADERS include/didpix/fmt/tf.hpp
+    SOURCES src/tf.cpp src/tf_wire.cpp src/tf_schema.cpp src/tf.hpp
+    TESTS tests/tf.cpp
+)
