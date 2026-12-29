@@ -61,3 +61,12 @@ didpix_library(media.seq
     SOURCES src/seq.cpp
     TESTS tests/seq.cpp
 )
+
+didpix_declare(media.video media.time media.probe io.reader img.view tensor.view scene.clock)
+didpix_library(media.video
+    PUBLIC media.time media.probe io.reader img.view tensor.view scene.clock
+    BACKEND cmake/codecs.cmake
+    HEADERS include/didpix/media/video.hpp
+    SOURCES src/video.cpp src/video_write.cpp
+    TESTS tests/video.cpp
+)
