@@ -44,4 +44,17 @@ TEST(CudaBackend, CompileVerifiedExternalWeightsAndReuseWorker) {
     EXPECT_EQ(y, (std::array<float, 4>{3, -1, -7, 2}));
     EXPECT_EQ(positive, (std::array<float, 4>{3, 0, 0, 2}));
 }
+
+TEST(CudaBackend, CpuOnlyScalerCannotFallBackSilently) {
+    if (tensor::cuda_devices().empty()) {
+        GTEST_SKIP();
+    }
+    auto gpu = onnx_cuda();
+    const auto path = std::filesystem::path(__FILE__).parent_path() / "models/scaler.onnx";
+    Artifact artifact{io::Reader{io::File{path}}};
+    Graph graph(artifact);
+    const Properties roles{{"y", "raw"}};
+    ASSERT_NO_THROW((void)onnx_cpu()->compile(graph, artifact, roles));
+    EXPECT_THROW((void)gpu->compile(graph, artifact, roles), std::runtime_error);
+}
 } // namespace didpix::model

@@ -49,6 +49,10 @@ if(DIDPIX_WITH_CUDA)
     set(cuda_provider tensor.cuda)
     set(cuda_source src/backend_cuda.cpp)
     set(cuda_tests tests/backend_cuda.cpp)
+    set(cuda_run_tests tests/run_cuda.cpp)
+    set(cuda_batch_tests tests/batch_cuda.cpp)
+else()
+    set(cuda_tests tests/backend_cpu.cpp)
 endif()
 
 didpix_declare(model.backend
@@ -91,7 +95,7 @@ didpix_library(model.run
     PRIVATE io.reader model.graph model.meta tensor.layout
     HEADERS include/didpix/model/run.hpp
     SOURCES src/run.cpp
-    TESTS tests/run.cpp
+    TESTS tests/run.cpp ${cuda_run_tests}
 )
 
 didpix_declare(model.batch
@@ -103,7 +107,7 @@ didpix_library(model.batch
     PRIVATE tensor.slice tensor.layout model.graph model.meta model.backend io.reader
     HEADERS include/didpix/model/batch.hpp
     SOURCES src/batch.cpp
-    TESTS tests/batch.cpp
+    TESTS tests/batch.cpp ${cuda_batch_tests}
 )
 
 if(DIDPIX_WITH_CUDA)

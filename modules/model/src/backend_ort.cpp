@@ -10,11 +10,6 @@ namespace didpix::model {
 #ifdef DIDPIX_WITH_ORT
 namespace ort {
 namespace {
-Ort::Env &environment() {
-    static Ort::Env env(ORT_LOGGING_LEVEL_ERROR, "didpix");
-    return env;
-}
-
 Ort::SessionOptions configure(const Graph &graph, const Files &files, Options options,
                               const std::optional<CudaOptions> &gpu) {
     Ort::SessionOptions config;
@@ -99,7 +94,7 @@ public:
     Worker(const Graph &graph, const Artifact &model, const Files &files, Options options,
            std::optional<CudaOptions> gpu)
         : signature_(graph.info().signature), gpu_(gpu),
-          session_(environment(), model.bytes().data(), model.bytes().size(),
+          session_(environment_, model.bytes().data(), model.bytes().size(),
                    configure(graph, files, options, gpu)) {
         if (session_.GetInputCount() != signature_.inputs().size() ||
             session_.GetOutputCount() != signature_.outputs().size()) {
@@ -171,6 +166,9 @@ private:
     Signature signature_;
     std::optional<CudaOptions> gpu_;
     Ort::MemoryInfo cpu_ = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+    // ORT shares the underlying environment. Release this reference after
+    // the session, while the provider and CUDA runtime are still loaded.
+    Ort::Env environment_{ORT_LOGGING_LEVEL_ERROR, "didpix"};
     Ort::Session session_;
     std::vector<const char *> names_;
 };

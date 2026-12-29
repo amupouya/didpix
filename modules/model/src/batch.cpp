@@ -39,6 +39,40 @@ void window(std::span<const Input> inputs, std::span<const size_t> rows, size_t 
     }
 }
 
+// Only symbolic extents derived from row inputs can grow with the batch.
+// Probe metadata once for the common case. An oversized request uses a
+// binary search over shapes, without running a kernel or allocating outputs.
+size_t fit(const Session &session, std::span<const Input> inputs, std::span<const size_t> rows,
+           std::span<Input> chunk, std::span<const Output> outputs, const Batch &spec,
+           size_t requested) {
+    const auto &gpu = session.identity().cuda;
+    if (!gpu) {
+        return requested;
+    }
+    const auto fits = [&](size_t count) {
+        window(inputs, rows, 0, count, chunk);
+        const auto plan =
+            prepare(session.signature(), chunk, outputs, {SIZE_MAX, SIZE_MAX, spec.limits.stop});
+        return plan.input_bytes <= gpu->io_bytes &&
+               plan.output_bytes <= gpu->io_bytes - plan.input_bytes;
+    };
+    if (fits(requested)) {
+        return requested;
+    }
+    size_t low = 0, high = requested;
+    while (high - low > 1) {
+        const auto mid = low + (high - low) / 2;
+        if (fits(mid)) {
+            low = mid;
+        } else {
+            high = mid;
+        }
+    }
+    if (!low) {
+        throw std::length_error("One row exceeds CUDA I/O budget");
+    }
+    return low;
+}
 } // namespace
 
 Progress batch(Session &session, std::span<const Input> inputs, std::span<const uint64_t> ids,
@@ -57,17 +91,21 @@ Progress batch(Session &session, std::span<const Input> inputs, std::span<const 
         outputs.push_back({name});
     }
     std::vector<Input> chunk(inputs.begin(), inputs.end());
-    const auto tail = ids.size() % spec.max_rows;
+    size_t capacity = std::min(spec.max_rows, ids.size());
     while (progress.delivered < ids.size()) {
-        const auto count = std::min(spec.max_rows, ids.size() - progress.delivered);
+        size_t count = 0;
         std::optional<Result> result;
         try {
             tensor::checkpoint(stop);
-            // Reject an incompatible tail before publishing the first chunk.
-            if (!progress.delivered && tail && tail != ids.size()) {
-                window(inputs, rows, ids.size() - tail, tail, chunk);
-                (void)prepare(session.signature(), chunk, outputs, spec.limits);
+            if (!progress.delivered) {
+                capacity = fit(session, inputs, rows, chunk, outputs, spec, capacity);
+                // Reject an incompatible tail before publishing the first chunk.
+                if (const auto tail = ids.size() % capacity) {
+                    window(inputs, rows, ids.size() - tail, tail, chunk);
+                    (void)prepare(session.signature(), chunk, outputs, spec.limits);
+                }
             }
+            count = std::min(capacity, ids.size() - progress.delivered);
             window(inputs, rows, progress.delivered, count, chunk);
             result = run(session, chunk, outputs, spec.limits, spec.phase);
         } catch (const std::runtime_error &) {

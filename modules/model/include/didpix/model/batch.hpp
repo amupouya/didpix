@@ -8,6 +8,8 @@ namespace didpix::model {
 struct Batch {
     /// Only these named inputs are sliced on axis zero. The rest are shared.
     std::vector<std::string> rows;
+    /// A CUDA worker also caps rows by its combined I/O budget. The
+    /// scheduler never retries an attempted inference after an allocation error.
     std::size_t max_rows;
     std::vector<std::string> outputs = {};
     Limits limits = {};
