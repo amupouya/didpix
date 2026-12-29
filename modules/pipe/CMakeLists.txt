@@ -65,3 +65,11 @@ didpix_library(pipe.trace
     SOURCES src/trace.cpp
     TESTS tests/trace.cpp
 )
+
+didpix_declare(pipe.replay pipe.graph pipe.sample)
+didpix_library(pipe.replay
+    PUBLIC pipe.graph pipe.sample
+    HEADERS include/didpix/pipe/replay.hpp
+    SOURCES src/replay.cpp
+    TESTS tests/replay.cpp
+)
