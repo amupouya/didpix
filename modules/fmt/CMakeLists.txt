@@ -49,3 +49,11 @@ didpix_library(fmt.record
     SOURCES src/record.cpp src/record_write.cpp src/record_codec.hpp
     TESTS tests/record.cpp
 )
+
+didpix_declare(fmt.yolo_txt io.reader io.stream geo.coords geo.boxes)
+didpix_library(fmt.yolo_txt
+    PUBLIC io.reader io.stream geo.coords geo.boxes
+    HEADERS include/didpix/fmt/yolo_txt.hpp
+    SOURCES src/yolo_txt.cpp src/yolo_txt_write.cpp src/yolo_txt.hpp
+    TESTS tests/yolo_txt.cpp
+)
