@@ -146,3 +146,12 @@ didpix_library(fmt.nus
     SOURCES src/nus.cpp src/nus.hpp src/nus_json.cpp src/nus_links.cpp src/nus_write.cpp
     TESTS tests/nus.cpp tests/nus_links.cpp
 )
+
+didpix_declare(fmt.openlabel fmt.profile fmt.loss io.reader io.stream geo.coords geo.boxes geo.obb geo.frames geo.cuboids)
+didpix_library(fmt.openlabel
+    PUBLIC fmt.profile fmt.loss io.reader io.stream geo.coords geo.boxes geo.obb geo.frames geo.cuboids
+    BACKEND cmake/parsers.cmake
+    HEADERS include/didpix/fmt/openlabel.hpp
+    SOURCES src/openlabel.cpp src/openlabel.hpp src/openlabel_schema.cpp src/openlabel_data.cpp src/openlabel_pose.cpp src/openlabel_write.cpp
+    TESTS tests/openlabel.cpp tests/openlabel_pose.cpp
+)

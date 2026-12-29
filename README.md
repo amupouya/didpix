@@ -18,6 +18,7 @@
   <a href="#quickstart">Quickstart</a> ·
   <a href="#modules">Modules</a> ·
   <a href="#media-profiles">Media profiles</a> ·
+  <a href="#dataset-formats">Dataset formats</a> ·
   <a href="#build-and-test">Build and test</a> ·
   <a href="apps/README.md">Workflows</a> ·
   <a href="https://github.com/amupouya/didpix-py">Python</a>
@@ -109,9 +110,10 @@ Follow a module link to browse its public C++ headers.
 | [ann](modules/ann/include/didpix/ann) | Define label schemas, attach shapes, track objects and manage proposals, reviews and revisions. |
 | [media](modules/media/include/didpix/media) | Inspect encoded streams, decode regions and frames, and exchange typed arrays and 3D observations. |
 | [data](modules/data/include/didpix/data) | Page immutable snapshots, filter and group samples, trace origins, validate splits, summarize slices and preview reversible changes. |
+| [fmt](modules/fmt/include/didpix/fmt) | Read dataset labels, resolve identities, inspect conversion losses and write a checked selection. |
 
 The remaining [module directories](modules) declare dependencies for future
-format, storage, pipeline, model, prediction and evaluation
+storage, pipeline, model, prediction and evaluation
 work. The [apps](apps/README.md) directory describes how tools will combine
 these modules. There are no runnable apps in this snapshot.
 
@@ -153,6 +155,28 @@ bounds logical buffers, records and inspected headers. Backend scratch space
 and allocations internal to a codec are separate. A recognized container can
 still carry an unsupported encoding.
 
+## Dataset formats
+
+Select a CMake target such as `didpix::fmt.yolo_txt` for standalone label rows
+or `didpix::fmt.yolo` for dataset manifests and class mappings. Each family
+has a [public header](modules/fmt/include/didpix/fmt) and
+[independent C++ tests](modules/fmt/tests).
+
+| Target suffix | Scope |
+| --- | --- |
+| `profile`, `layout`, `ids`, `loss` | Compare format evidence, resolve logical files and scoped IDs, and check field-level decisions against exact revisions. |
+| `rle`, `record` | COCO and CVAT mask counts, TFRecord checksums, indexing and compressed shards. |
+| `yolo_txt`, `yolo`, `coco`, `voc` | Normalized rows, YOLO datasets, COCO annotations and results, and Pascal VOC XML, splits and palette references. |
+| `labelme`, `cvat`, `oid` | LabelMe shapes, CVAT XML 1.1 images and tracks, and Open Images V7 tables. |
+| `tf`, `custom` | TensorFlow Example and SequenceExample features, and typed CSV, TSV, JSON and JSON Lines mappings. |
+| `kitti`, `nus`, `openlabel` | KITTI object and tracking records, nuScenes v1.0 tables and ASAM OpenLABEL 1.0.0 documents. |
+
+Choose a profile explicitly when the same bytes admit multiple interpretations.
+The adapters keep media references separate from decoding. A caller supplies
+pixel data, point labels or source timestamps when those facts are needed.
+The [COCO to YOLO example](tests/fmt/coco_yolo.cpp) shows how to preserve a
+sparse class ID, check the export and compare the result in pixels.
+
 ## Build and test
 
 For the full build, install the OpenCV 4 C++ development files for `core` and
@@ -164,6 +188,15 @@ libraries and headers under a prefix and pass `-DDIDPIX_MEDIA_ROOT=/path/to/sdk`
 if they are outside the system search path. With an active virtual environment
 the default prefix is `$VIRTUAL_ENV/opt/media`. Selecting only `media.probe`,
 `media.meta` or `media.time` requires no codec installation.
+
+Format adapters discover their private dependencies under `DIDPIX_FMT_ROOT`
+(default `$VIRTUAL_ENV/opt/fmt`) or the usual CMake search paths. The full
+build and `fmt.openlabel` need the pinned
+[OpenLABEL schema](https://raw.githubusercontent.com/Vicomtech/video-content-description-VCD/b5111f580cdcc069019ffcb2b6c7d5c870034de2/schema/openlabel_json_schema-v1.0.0.json)
+at `share/openlabel/openlabel_json_schema-v1.0.0.json` under that prefix,
+or an absolute path supplied via `-DDIDPIX_FMT_OPENLABEL_SCHEMA=...`.
+CMake checks the file digest and generates the schema source in the build tree.
+Validation runs offline.
 
 ```sh
 cmake --preset debug
@@ -178,6 +211,7 @@ just one family or the architecture checks, filter by CTest label.
 ```sh
 ctest --preset debug -L '^geo[.]boxes$'
 ctest --preset debug -L '^media[.]'
+ctest --preset debug -L '^fmt[.]'
 ctest --preset debug -L '^architecture$'
 ```
 
@@ -190,6 +224,11 @@ ctest --preset debug -L '^architecture$'
 | libtiff 4.7.2, libzip 1.12.1 | TIFF pages and NPZ archives | Installed development packages |
 | FFmpeg 7.1.1 | Video and live capture | avformat, avcodec, avutil, swscale and avdevice for live inputs |
 | LASzip 3.4.3, Assimp 6.0.6 | Point clouds and meshes | Installed development packages |
+| CRC32C 1.1.2, zlib 1.3.2 | TFRecord framing | Installed development packages |
+| LibYAML 0.2.7, libxml2 2.14+ | YOLO manifests, VOC and CVAT XML | Installed development packages |
+| RapidJSON, simdutf 9.6.0, libcsv 3.0.3 | JSON, LabelMe base64 and delimited tables | RapidJSON headers and installed development packages |
+| Protobuf 6.31.1 | TensorFlow features | CMake package with protobuf-lite |
+| Valijson 1.0.5 | OpenLABEL Draft 7 validation | Headers and pinned schema above |
 | [GoogleTest](https://github.com/google/googletest) | Correctness tests | Installed package or pinned 1.17.0 source |
 
 Media versions above identify the tested configuration. The video tests use
