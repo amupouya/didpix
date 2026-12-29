@@ -98,3 +98,12 @@ didpix_library(media.mesh
     SOURCES src/mesh.cpp
     TESTS tests/mesh.cpp
 )
+
+didpix_declare(media.depth media.probe io.reader scene.depth tensor.view media.array media.image media.tiff)
+didpix_library(media.depth
+    PUBLIC media.probe io.reader scene.depth tensor.view
+    PRIVATE media.array media.image media.tiff
+    HEADERS include/didpix/media/depth.hpp
+    SOURCES src/depth.cpp
+    TESTS tests/depth.cpp
+)
