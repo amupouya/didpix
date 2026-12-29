@@ -4,3 +4,4 @@
 /// @brief Dataset cleaning, reversible review and verified image corrections.
 
 #include <didpix/apps/cleaner/quality.hpp>
+#include <didpix/apps/cleaner/duplicates.hpp>
