@@ -6,7 +6,7 @@ the result through a terminal, an API or an editor. The host application owns
 project persistence, including autosave, conflict checks against saved revisions
 and recovery after a restart. Workflows accept inputs in memory.
 
-**Status · dev** — Explorer is a C++20 library. The other 15 tools have
+**Status · dev** — Explorer and Doctor are C++20 libraries. The other 14 tools have
 dependency declarations only.
 
 ## Explorer
@@ -38,13 +38,45 @@ A consumer can reopen a saved `data::Selection` without linking Explorer.
 | [Search](explorer/include/didpix/apps/explorer/search.hpp) | Count classes on a page, compare snapshots and rank perceptual hashes from a selected cohort. A low distance is a candidate for inspection. |
 | [Handoff](explorer/include/didpix/apps/explorer/handoff.hpp) | Inspect changed, missing or ambiguous subjects before reusing a queue. |
 
-## Example · Doctor
+## Doctor
 
-Suppose a label extends outside an image. Geometry can compute the visible
-fraction, and the annotation module can identify the object and its label.
-Doctor would combine those answers with the sample ID, report the issue and
-offer a repair preview. The user could inspect the finding before applying a
-change. The same geometry operation remains available to other workflows.
+Link `didpix::apps.doctor` and include `<didpix/apps/doctor.hpp>`. Select
+`DIDPIX_COMPONENTS=apps.doctor` to build the workflow independently.
+Run only the checks relevant to the supplied evidence.
+
+```cpp
+#include <didpix/apps/doctor.hpp>
+
+didpix::apps::doctor::Queue inspect_boxes() {
+    namespace doc = didpix::apps::doctor;
+    doc::Report report({1, 3});
+    didpix::data::Ref sample{{1, 4}, 2};
+    doc::Box rows[]{{{2, {9, 1}}, 4, 7, {-2, 1, 6, 5}}};
+    didpix::geo::XYXY window{0, 0, 10, 10};
+    doc::boxes(report, sample, rows, window);
+    auto proposal = doc::preview(report, 0, sample, rows[0], window);
+    // The preview retains 75% of the original area. The source remains unchanged.
+    return doc::review(report);
+}
+```
+
+| Operation | Evidence and output |
+| --- | --- |
+| [Report](doctor/include/didpix/apps/doctor/report.hpp) | Set rule severities, a dataset version and a cohort identifier. Count all findings and retain bounded evidence. |
+| [Files](doctor/include/didpix/apps/doctor/files.hpp) | Check paired sidecars and format evidence. Decode supplied PNG, JPEG, WebP or TIFF inputs. Other media require their own checks. |
+| [Labels](doctor/include/didpix/apps/doctor/labels.hpp) | Inspect annotation classes and assignment counts. Distinguish missing files, unexamined scopes and explicit negatives. |
+| [Shapes](doctor/include/didpix/apps/doctor/shapes.hpp) | Check bounds and minimum area, volume or cell count. Find exact repeated boxes in the same class and document. |
+| [Spatial](doctor/include/didpix/apps/doctor/spatial.hpp) | Trace nonfinite points to original IDs. Check pose gaps, calibration validity, units, repeated observations and track continuity. |
+| [Leaks](doctor/include/didpix/apps/doctor/leaks.hpp) | Compare supplied byte evidence within fingerprint groups. Inspect existing split constraints and trace conflicts through their witnesses. |
+| [Baseline](doctor/include/didpix/apps/doctor/baseline.hpp) | Compare findings by stable location. Only newly added errors count as regressions. A partial comparison cannot pass. |
+| [Repair](doctor/include/didpix/apps/doctor/repair.hpp) | Preview clipping and removal of identical repeated assignments. Export a versioned sample queue and keep unbound issues visible. |
+
+A report covers the checks and inputs the host supplies. Pin the cohort and
+advance the policy version when thresholds or check settings change. Inspect
+`complete()` alongside totals. A limited witness list or interrupted scan cannot
+establish a clean result. Use `compare` for like-for-like checks in CI.
+The host owns serialization, exit codes, approval and persistence. Doctor has
+no write or apply operation.
 
 ## Tool catalog
 
