@@ -63,3 +63,11 @@ didpix_library(model.session
     SOURCES src/session.cpp
     TESTS tests/session.cpp
 )
+
+didpix_declare(model.bind model.signature tensor.view tensor.layout)
+didpix_library(model.bind
+    PUBLIC model.signature tensor.view tensor.layout
+    HEADERS include/didpix/model/bind.hpp
+    SOURCES src/bind.cpp
+    TESTS tests/bind.cpp
+)
