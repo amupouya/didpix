@@ -17,3 +17,12 @@ didpix_library(media.meta
     SOURCES src/meta.cpp
     TESTS tests/meta.cpp
 )
+
+didpix_declare(media.image media.probe io.reader img.view tensor.view)
+didpix_library(media.image
+    PUBLIC media.probe io.reader img.view tensor.view
+    BACKEND cmake/codecs.cmake
+    HEADERS include/didpix/media/image.hpp
+    SOURCES src/image.cpp
+    TESTS tests/image.cpp
+)

@@ -37,7 +37,7 @@ function(didpix_check_includes owner root file)
             message(FATAL_ERROR "Private geometry backend in ${path}: ${header}")
         elseif(header MATCHES "^opencv2/" AND NOT image_backend)
             message(FATAL_ERROR "Private image backend in ${path}: ${header}")
-        elseif(header MATCHES "^(png[.]h|turbojpeg[.]h|tiffio[.]h|webp/|zip[.]h|laszip/|assimp/|libav(codec|format|util|device)/|libswscale/)" AND
+        elseif(header MATCHES "^(spng[.]h|png[.]h|turbojpeg[.]h|tiffio[.]h|webp/|zip[.]h|laszip/|assimp/|libav(codec|format|util|device)/|libswscale/)" AND
                (NOT owner MATCHES "^media[.]" OR file IN_LIST api OR NOT file MATCHES "^src/" OR NOT backend))
             message(FATAL_ERROR "Private media backend in ${path}: ${header}")
         elseif(header MATCHES "^didpix/")
