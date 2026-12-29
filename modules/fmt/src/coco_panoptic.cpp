@@ -1,0 +1,178 @@
+#include "coco.hpp"
+#include <algorithm>
+#include <queue>
+#include <unordered_map>
+namespace didpix::fmt::coco {
+namespace {
+using namespace detail;
+using Lookup = std::unordered_map<Id, size_t>;
+Lookup descriptors(mask::Shape shape, std::span<const Segment> segments, const Limits &l) {
+    frame(shape, l);
+    limit(segments.size() > l.segments || shape.width > SIZE_MAX / 3);
+    Lookup result;
+    result.reserve(segments.size());
+    for (size_t i = 0; i < segments.size(); ++i) {
+        poll(l);
+        auto id = segments[i].id;
+        if (!id || id > 0xffffff) {
+            throw Invalid(Fault::range, "segment.id", {}, 0, id);
+        }
+        if (!result.emplace(id, i).second) {
+            throw Invalid(Fault::duplicate, "segment.id", {}, 0, id);
+        }
+    }
+    return result;
+}
+void check(const Segment &seg, const mask::Runs &cells, const Limits &l) {
+    auto m = mask::measure(cells, l.stop);
+    if (!m.bounds) {
+        throw Invalid(Fault::empty_segment, "segment", {}, 0, seg.id);
+    }
+    if (m.count != seg.area) {
+        throw Invalid(Fault::area, "segment.area", {}, 0, seg.id);
+    }
+    auto [a, b] = *m.bounds;
+    geo::XYWH actual{double(a.x), double(a.y), double(b.x - a.x), double(b.y - a.y)};
+    if (seg.box != actual) {
+        throw Invalid(Fault::bounds, "segment.bbox", {}, 0, seg.id);
+    }
+}
+/// Merge canonical scanlines in O(runs log segments) with one cursor per
+/// nonempty mask. A validation pass precedes the first output callback.
+template <class Emit> void merge(std::span<const mask::Runs> masks, const Limits &l, Emit emit) {
+    struct Cursor {
+        size_t mask, at;
+    };
+    auto run = [&](Cursor c) { return masks[c.mask].spans()[c.at]; };
+    auto after = [&](Cursor a, Cursor b) {
+        auto x = run(a), y = run(b);
+        return std::tie(x.y, x.x0) > std::tie(y.y, y.x0);
+    };
+    std::priority_queue<Cursor, std::vector<Cursor>, decltype(after)> heap(after);
+    for (size_t i = 0; i < masks.size(); ++i) {
+        if (!masks[i].spans().empty()) {
+            heap.push({i, 0});
+        }
+    }
+    mask::Run prev{};
+    while (!heap.empty()) {
+        poll(l);
+        auto c = heap.top();
+        heap.pop();
+        auto r = run(c);
+        if (prev.y == r.y && prev.x1 > r.x0) {
+            throw Invalid(Fault::overlap, "segments_info");
+        }
+        emit(c.mask, r);
+        prev = r;
+        if (++c.at < masks[c.mask].spans().size()) {
+            heap.push(c);
+        }
+    }
+}
+} // namespace
+std::vector<mask::Runs> decode(mask::Shape shape, std::span<const Segment> segments,
+                               const ReadRGB &read, const Limits &l) {
+    if (!read) {
+        throw std::invalid_argument("Missing RGB source");
+    }
+    auto lookup = descriptors(shape, segments, l);
+    std::vector<std::vector<mask::Run>> runs(segments.size());
+    size_t count = 0;
+    limit(size_t(shape.width) * 3 > l.record);
+    std::vector<uint8_t> row(size_t(shape.width) * 3);
+    auto get = [&](size_t x) {
+        auto i = x * 3;
+        return Id(row[i]) | (Id(row[i + 1]) << 8) | (Id(row[i + 2]) << 16);
+    };
+    for (uint32_t y = 0; y < shape.height; ++y) {
+        poll(l);
+        read(y, row);
+        for (uint32_t x = 0; x < shape.width;) {
+            auto start = x;
+            Id id = get(x++);
+            while (x < shape.width && get(x) == id) {
+                if (!(x % 4096)) {
+                    poll(l);
+                }
+                ++x;
+            }
+            if (!(start % 4096)) {
+                poll(l);
+            }
+            if (!id) {
+                continue;
+            }
+            auto slot = lookup.find(id);
+            if (slot == lookup.end()) {
+                throw Invalid(Fault::unknown_segment, "rgb", {},
+                              (uint64_t(y) * shape.width + start) * 3, id);
+            }
+            limit(count >= l.runs);
+            ++count;
+            runs[slot->second].push_back({0, y, start, x});
+        }
+    }
+    std::vector<mask::Runs> out;
+    out.reserve(segments.size());
+    for (size_t i = 0; i < segments.size(); ++i) {
+        poll(l);
+        out.emplace_back(shape, std::move(runs[i]));
+        check(segments[i], out.back(), l);
+    }
+    poll(l);
+    return out;
+}
+void verify(mask::Shape shape, std::span<const Segment> segments, std::span<const mask::Runs> masks,
+            const Limits &l) {
+    (void)descriptors(shape, segments, l);
+    if (masks.size() != segments.size()) {
+        throw Invalid(Fault::missing, "segment masks");
+    }
+    size_t remaining = l.runs;
+    for (size_t i = 0; i < masks.size(); ++i) {
+        poll(l);
+        auto &m = masks[i];
+        if (m.shape() != shape) {
+            throw Invalid(Fault::shape, "segment mask", {}, 0, segments[i].id);
+        }
+        limit(m.spans().size() > remaining);
+        remaining -= m.spans().size();
+        check(segments[i], m, l);
+    }
+    merge(masks, l, [](size_t, mask::Run) {});
+}
+void encode(mask::Shape shape, std::span<const Segment> segments, std::span<const mask::Runs> masks,
+            const WriteRGB &write, const Limits &l) {
+    if (!write) {
+        throw std::invalid_argument("Missing RGB destination");
+    }
+    verify(shape, segments, masks, l);
+    limit(size_t(shape.width) * 3 > l.record);
+    std::vector<uint8_t> row(size_t(shape.width) * 3);
+    uint32_t y = 0;
+    auto flush = [&] {
+        poll(l);
+        write(y++, row);
+        std::ranges::fill(row, 0);
+    };
+    merge(masks, l, [&](size_t i, mask::Run r) {
+        while (y < r.y) {
+            flush();
+        }
+        auto id = segments[i].id;
+        for (size_t x = r.x0; x < r.x1; ++x) {
+            if (!(x % 4096)) {
+                poll(l);
+            }
+            row[3 * x] = uint8_t(id);
+            row[3 * x + 1] = uint8_t(id >> 8);
+            row[3 * x + 2] = uint8_t(id >> 16);
+        }
+    });
+    while (y < shape.height) {
+        flush();
+    }
+    poll(l);
+}
+} // namespace didpix::fmt::coco

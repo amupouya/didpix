@@ -17,4 +17,5 @@ didpix_build()
 
 if(DIDPIX_BUILD_TESTS)
     add_subdirectory(tests/architecture)
+    add_subdirectory(tests/fmt)
 endif()

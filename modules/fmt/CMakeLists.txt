@@ -66,3 +66,12 @@ didpix_library(fmt.yolo
     SOURCES src/yolo.cpp src/yolo_manifest.cpp src/yolo_bind.cpp src/yolo_attach.cpp src/yolo.hpp
     TESTS tests/yolo.cpp
 )
+
+didpix_declare(fmt.coco fmt.profile fmt.layout fmt.ids fmt.loss fmt.rle io.range io.reader io.stream data.sample ann.object ann.schema ann.shape geo.boxes geo.coords geo.polys mask.dense mask.runs mask.measure)
+didpix_library(fmt.coco
+    PUBLIC fmt.profile fmt.layout fmt.ids fmt.loss fmt.rle io.range io.reader io.stream data.sample ann.object ann.schema ann.shape geo.boxes geo.coords geo.polys mask.dense mask.runs mask.measure
+    BACKEND cmake/parsers.cmake
+    HEADERS include/didpix/fmt/coco.hpp
+    SOURCES src/coco.cpp src/coco.hpp src/coco_panoptic.cpp src/coco_index.cpp src/coco_json.hpp src/coco_read.cpp src/coco_scan.cpp src/coco_attach.cpp src/coco_check.cpp src/coco_write.cpp
+    TESTS tests/coco.cpp tests/coco_write.cpp
+)
