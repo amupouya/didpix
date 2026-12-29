@@ -8,3 +8,4 @@
 #include <didpix/apps/annotator/schema.hpp>
 #include <didpix/apps/annotator/labels.hpp>
 #include <didpix/apps/annotator/boxes.hpp>
+#include <didpix/apps/annotator/polys.hpp>
