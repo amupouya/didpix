@@ -26,3 +26,12 @@ didpix_library(media.image
     SOURCES src/image.cpp
     TESTS tests/image.cpp
 )
+
+didpix_declare(media.tiff media.probe io.reader img.view tensor.view)
+didpix_library(media.tiff
+    PUBLIC media.probe io.reader img.view tensor.view
+    BACKEND cmake/codecs.cmake
+    HEADERS include/didpix/media/tiff.hpp
+    SOURCES src/tiff.cpp
+    TESTS tests/tiff.cpp
+)
