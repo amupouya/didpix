@@ -9,3 +9,11 @@ didpix_library(media.probe
     SOURCES src/probe.cpp
     TESTS tests/probe.cpp
 )
+
+didpix_declare(media.meta media.probe io.reader)
+didpix_library(media.meta
+    PUBLIC media.probe io.reader
+    HEADERS include/didpix/media/meta.hpp
+    SOURCES src/meta.cpp
+    TESTS tests/meta.cpp
+)
