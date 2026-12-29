@@ -29,8 +29,12 @@ struct Audit {
 /// validation and overlay use geo's own temporary storage and error model.
 [[nodiscard]] Audit audit(geo::PolyView source, const mask::Dense &actual, mask::Window window,
                           ContourBudget budget, const std::stop_token &stop = {});
+
+/// Compare recorded runs with the visible polygon inside the selected window.
 [[nodiscard]] Audit audit(geo::PolyView source, const mask::Runs &actual, mask::Window window,
                           ContourBudget budget, const std::stop_token &stop = {});
+
+/// Compare tiled occupancy with the polygon across tile boundaries.
 [[nodiscard]] Audit audit(geo::PolyView source, const mask::Tiles &actual, mask::Window window,
                           ContourBudget budget, const std::stop_token &stop = {});
 

@@ -39,6 +39,7 @@ private:
         geo::Point2 a, b;
         std::uint32_t first, end, subtree_end;
     };
+
     mask::Shape grid_;
     std::vector<Edge> edges_;
     std::uint32_t left_, right_ = 0;

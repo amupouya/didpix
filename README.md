@@ -250,6 +250,18 @@ reproducible input, the expected result and the component name in a bug report.
 For changes, add a focused test with an independently known answer and run
 the affected family and architecture checks. Keep generated files under `build/`.
 
+Use descriptive names for domain objects and keep each function focused on one
+operation. Document public contracts with `///`, including units, ownership,
+limits and loss of information where relevant. Use `//` inside implementations to
+explain invariants or non-obvious decisions. Keep test cases focused on observable
+behavior.
+
+Check the C++ layout with clang-format 23 from the repository root.
+
+```sh
+git ls-files -z -- '*.cpp' '*.hpp' | xargs -0 clang-format --dry-run --Werror
+```
+
 ## License
 
 DidPix is distributed under the [MIT License](LICENSE).

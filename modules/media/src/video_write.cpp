@@ -3,8 +3,11 @@ extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 }
+
 namespace didpix::media {
+
 namespace {
+
 struct Encoder {
     Limits limits;
     Bytes output;
@@ -16,7 +19,8 @@ struct Encoder {
     AVIOContext *io = nullptr;
     AVStream *stream = nullptr;
 
-    explicit Encoder(Limits l) : limits(l) {}
+    explicit Encoder(Limits bounds) : limits(bounds) {}
+
     ~Encoder() {
         av_frame_free(&frame);
         av_packet_free(&packet);
@@ -27,6 +31,7 @@ struct Encoder {
             avio_context_free(&io);
         }
     }
+
     static int write(void *opaque, const uint8_t *p, int n) noexcept {
         auto &self = *static_cast<Encoder *>(opaque);
         try {
@@ -39,6 +44,7 @@ struct Encoder {
             return AVERROR(EIO);
         }
     }
+
     void check(int code) const {
         if (failure) {
             std::rethrow_exception(failure);
@@ -47,6 +53,7 @@ struct Encoder {
             throw Corrupt("FFV1 output failed");
         }
     }
+
     void start(int w, int h) {
         limits.check(uint64_t(w) * h, 4, limits.decoded);
         auto encoder = avcodec_find_encoder(AV_CODEC_ID_FFV1);
@@ -86,6 +93,7 @@ struct Encoder {
         frame->height = h;
         check(av_frame_get_buffer(frame, 32));
     }
+
     void send(AVFrame *input) {
         check(avcodec_send_frame(codec, input));
         for (;;) {
@@ -99,6 +107,7 @@ struct Encoder {
             check(av_interleaved_write_frame(container, packet));
         }
     }
+
     void add(const VideoSample &sample) {
         limits.checkpoint();
         auto v = sample.pixels;
@@ -121,13 +130,15 @@ struct Encoder {
         send(frame);
     }
 };
+
 } // namespace
-Bytes encode_video(std::span<const VideoSample> frames, const Limits &l) {
-    l.check(frames.size(), 1, l.records);
+
+Bytes encode_video(std::span<const VideoSample> frames, const Limits &limits) {
+    limits.check(frames.size(), 1, limits.records);
     if (frames.empty()) {
         throw std::invalid_argument("Empty clip");
     }
-    Encoder e(l);
+    Encoder e(limits);
     e.start(frames.front().pixels.cols(), frames.front().pixels.rows());
     int64_t last = -1;
     for (auto &sample : frames) {
@@ -138,9 +149,13 @@ Bytes encode_video(std::span<const VideoSample> frames, const Limits &l) {
         e.add(sample);
     }
     e.send(nullptr);
+
+    // The encoder may delay packets. Finish draining them before closing the container and
+    // flushing its byte stream.
     e.check(av_write_trailer(e.container));
     avio_flush(e.io);
     e.check(e.io->error);
     return std::move(e.output);
 }
+
 } // namespace didpix::media

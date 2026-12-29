@@ -61,13 +61,18 @@ public:
     /// Validate and index the supplied anchors for one object.
     Track(TrackId id, ObjectId object, std::vector<Keyframe> keys,
           std::vector<TrackId> parents = {});
+
     [[nodiscard]] TrackId id() const noexcept { return id_; }
+
     [[nodiscard]] ObjectId object() const noexcept { return object_; }
+
     [[nodiscard]] std::span<const Keyframe> keys() const & noexcept { return keys_; }
+
     std::span<const Keyframe> keys() const && = delete;
 
     /// Direct track identities retained across split and merge operations.
     [[nodiscard]] std::span<const TrackId> parents() const & noexcept { return parents_; }
+
     std::span<const TrackId> parents() const && = delete;
 
     /// Borrow keys in [begin.time, end) within the starting segment.

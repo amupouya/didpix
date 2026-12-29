@@ -1,15 +1,21 @@
 #include <didpix/media/cloud.hpp>
 #include <gtest/gtest.h>
 #include <cstring>
+
 namespace didpix::media {
+
 namespace {
+
 io::Reader reader(std::string_view s) {
     return io::Reader(std::as_bytes(std::span(s)));
 }
+
 constexpr auto xyz =
     "ply\nformat ascii 1.0\nelement vertex 2\nproperty double x\nproperty double y\nproperty "
     "double z\nproperty ushort intensity\nend_header\n1.25 2 3 65535\n4 5 6 0\n";
+
 } // namespace
+
 TEST(Cloud, TypedBatchesAndStableSourceRows) {
     size_t calls = 0;
     read_cloud(reader(xyz), 1, [&](Points &&p) {
@@ -20,6 +26,7 @@ TEST(Cloud, TypedBatchesAndStableSourceRows) {
     EXPECT_EQ(calls, 2u);
     EXPECT_THROW(read_cloud(reader(xyz), 1, [](Points &&) {}, {.decoded = 25}), std::length_error);
 }
+
 TEST(Cloud, PointProfilesPreserveMeasuredCoordinates) {
     read_cloud(reader(xyz), 2, [&](Points &&p) {
         for (auto f : {Format::ply, Format::pcd, Format::las, Format::laz}) {
@@ -38,6 +45,7 @@ TEST(Cloud, PointProfilesPreserveMeasuredCoordinates) {
         }
     });
 }
+
 TEST(Cloud, UnknownVectorFieldsAndTruncation) {
     std::string text = "VERSION .7\nFIELDS x y z custom\nSIZE 4 4 4 8\nTYPE F F F U\nCOUNT 1 1 1 "
                        "2\nPOINTS 1\nDATA ascii\n1 2 3 9007199254740993 7\n";
@@ -51,6 +59,7 @@ TEST(Cloud, UnknownVectorFieldsAndTruncation) {
     text.resize(text.size() - 3);
     EXPECT_THROW(read_cloud(reader(text), 1, [](Points &&) {}), Corrupt);
 }
+
 TEST(Cloud, EarlyExitReleasesCompressedStream) {
     read_cloud(reader(xyz), 2, [](Points &&p) {
         auto bytes = encode_cloud(p, Format::laz);
@@ -62,4 +71,5 @@ TEST(Cloud, EarlyExitReleasesCompressedStream) {
         EXPECT_THROW((void)encode_cloud(p, Format::laz, {}, {{1e-20, 1, 1}}), Unsupported);
     });
 }
+
 } // namespace didpix::media

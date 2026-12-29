@@ -42,7 +42,9 @@ std::span<const std::size_t> window(const Series &&, Id, Time, Time) = delete;
 class Rig {
 public:
     explicit Rig(std::vector<Series> sensors);
+
     [[nodiscard]] std::span<const Series> streams() const & noexcept { return sensors_; }
+
     std::span<const Series> streams() const && = delete;
 
     /// Write one slot per sensor for each query in query-major order.

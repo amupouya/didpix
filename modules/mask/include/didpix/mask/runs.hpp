@@ -15,10 +15,12 @@ class Runs {
 public:
     /// Accept only ordered maximal intervals inside the supplied shape.
     explicit Runs(Shape shape, std::vector<Run> runs = {});
+
     [[nodiscard]] Shape shape() const noexcept { return shape_; }
 
     /// Borrow the canonical run sequence for the lifetime of this owner.
     [[nodiscard]] std::span<const Run> spans() const & noexcept { return runs_; }
+
     std::span<const Run> spans() const && = delete;
 
     /// Test a cell without unpacking its row.

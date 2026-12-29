@@ -3,13 +3,20 @@
 #include <cstring>
 
 namespace didpix::media {
+
 namespace {
+
 using tensor::DType;
+
+// Each serialized run occupies four consecutive uint32 columns. Direct byte views require a
+// packed record with no padding.
 static_assert(sizeof(mask::Run) == 4 * sizeof(uint32_t) && std::is_trivially_copyable_v<mask::Run>);
+
 NamedArray rows(std::string name, const mask::Runs &runs) {
     auto spans = runs.spans();
     return {std::move(name), {std::as_bytes(spans), DType::u32, tensor::Layout({spans.size(), 4})}};
 }
+
 mask::Runs runs(tensor::View data, mask::Shape shape, Limits &budget) {
     const auto &s = data.layout().shape();
     if (data.dtype() != DType::u32 || s.size() != 2 || s[1] != 4 || !data.layout().compact()) {
@@ -23,6 +30,7 @@ mask::Runs runs(tensor::View data, mask::Shape shape, Limits &budget) {
     }
     return mask::Runs(shape, std::move(out));
 }
+
 GridInfo metadata(const Arrays &arrays) {
     auto id = field<uint64_t, 3>(arrays, "source");
     auto frame = field<uint64_t, 2>(arrays, "frame");
@@ -38,6 +46,7 @@ GridInfo metadata(const Arrays &arrays) {
             {t[4], t[5], t[6]},
             {t[7], t[8], t[9], t[10]}};
 }
+
 } // namespace
 
 VolumeFile::VolumeFile(GridInfo info, std::optional<tensor::Tensor> data,
@@ -45,14 +54,16 @@ VolumeFile::VolumeFile(GridInfo info, std::optional<tensor::Tensor> data,
     : info_(info), data_(std::move(data)),
       view_(info.source, info.frame, {info.shape, info.origin, info.spacing, info.orientation},
             values(), std::move(o)) {}
+
 std::optional<tensor::View> VolumeFile::values() const & {
     if (data_) {
         return data_->read();
     }
     return {};
 }
-VolumeFile read_volume(io::Reader input, const Limits &l) {
-    auto arrays = read_npz(input, l);
+
+VolumeFile read_volume(io::Reader input, const Limits &limits) {
+    auto arrays = read_npz(input, limits);
     auto info = metadata(arrays);
     std::optional<tensor::Tensor> data;
     if (auto node = arrays.extract("values")) {
@@ -65,7 +76,7 @@ VolumeFile read_volume(io::Reader input, const Limits &l) {
             throw Corrupt("Missing occupied rows");
         }
         mask::Shape shape{info.shape.x, info.shape.y, info.shape.z};
-        auto budget = l;
+        auto budget = limits;
         occupancy.emplace(scene::Occupancy{runs(known.mapped().read(), shape, budget),
                                            runs(occupied.mapped().read(), shape, budget)});
     }
@@ -74,7 +85,8 @@ VolumeFile read_volume(io::Reader input, const Limits &l) {
     }
     return VolumeFile(info, std::move(data), std::move(occupancy));
 }
-Bytes encode_volume(const VolumeFile &file, const Limits &l) {
+
+Bytes encode_volume(const VolumeFile &file, const Limits &limits) {
     auto &g = file.info();
     std::array source{g.source.scene, g.source.sensor, g.source.sample};
     std::array frame{g.frame.id, uint64_t(g.frame.hand)};
@@ -97,11 +109,12 @@ Bytes encode_volume(const VolumeFile &file, const Limits &l) {
         entries.push_back({"values", *v});
     }
     if (auto &o = file.view().occupancy()) {
-        auto n = l.check(o->known.spans().size(), 1, l.records);
-        l.check(o->occupied.spans().size(), 1, l.records - n);
+        auto n = limits.check(o->known.spans().size(), 1, limits.records);
+        limits.check(o->occupied.spans().size(), 1, limits.records - n);
         entries.push_back(rows("known", o->known));
         entries.push_back(rows("occupied", o->occupied));
     }
-    return encode_npz(entries, l);
+    return encode_npz(entries, limits);
 }
+
 } // namespace didpix::media

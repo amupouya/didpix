@@ -50,8 +50,10 @@ Proposal Proposal::decide(const Context &current, Resolution resolution,
 
 namespace {
 
-auto identity(const Candidate &c) {
-    return std::tie(c.context, c.identity);
+// Scope rejection history to the originating prediction context so a later run can present
+// fresh evidence.
+auto identity(const Candidate &candidate) {
+    return std::tie(candidate.context, candidate.identity);
 }
 
 } // namespace

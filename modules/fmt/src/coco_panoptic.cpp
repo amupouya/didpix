@@ -79,6 +79,7 @@ void merge(std::span<const mask::Runs> masks, const Limits &limits, Emit emit) {
         }
     }
 }
+
 } // namespace
 
 std::vector<mask::Runs> decode(mask::Shape shape, std::span<const Segment> segments,
@@ -188,4 +189,5 @@ void encode(mask::Shape shape, std::span<const Segment> segments, std::span<cons
     }
     poll(limits);
 }
+
 } // namespace didpix::fmt::coco

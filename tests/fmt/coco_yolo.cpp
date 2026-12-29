@@ -1,21 +1,28 @@
 #include <didpix/fmt/coco.hpp>
 #include <didpix/fmt/yolo.hpp>
 #include <gtest/gtest.h>
+
 namespace didpix::fmt {
+
 namespace {
+
 io::Reader source(std::string_view s) {
     return io::Reader(std::as_bytes(std::span(s)));
 }
+
 std::vector<Fact> pixels(Subject context, geo::XYXY box) {
     return {{{context, "x1"}, box.x1, "px", true},
             {{context, "x2"}, box.x2, "px", true},
             {{context, "y1"}, box.y1, "px", true},
             {{context, "y2"}, box.y2, "px", true}};
 }
+
 } // namespace
+
 TEST(Conversion, SparseIdentityAndDriftInImagePixels) {
-    constexpr auto raw =
-        R"({"annotations":[{"id":85,"image_id":13,"category_id":91,"bbox":[40,20,20,40]}],"images":[{"id":13,"file_name":"nested/a.png","width":100,"height":80}],"categories":[{"id":91,"name":"plate"}]})";
+    constexpr auto raw = R"({"annotations":[{"id":85,"image_id":13,"category_id":91,)"
+                         R"("bbox":[40,20,20,40]}],"images":[{"id":13,"file_name":"nested/a.png",)"
+                         R"("width":100,"height":80}],"categories":[{"id":91,"name":"plate"}]})";
     auto reader = source(raw);
     ResourceKey revision{10, 7};
     coco::Index index(reader, revision, coco::Task::instances);
@@ -62,4 +69,5 @@ TEST(Conversion, SparseIdentityAndDriftInImagePixels) {
     EXPECT_EQ(delta.drift[0].maximum, 0.125);
     EXPECT_EQ(delta.drift[0].units, "px");
 }
+
 } // namespace didpix::fmt

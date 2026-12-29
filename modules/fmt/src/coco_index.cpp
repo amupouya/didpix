@@ -25,7 +25,8 @@ Table table(View name) {
     return Table::metadata;
 }
 
-template <class T> auto lookup(const std::vector<T> &rows, Id id) {
+template <class T>
+auto lookup(const std::vector<T> &rows, Id id) {
     auto i = std::ranges::lower_bound(rows, id, {}, &T::id);
     return i != rows.end() && i->id == id ? &*i : nullptr;
 }
@@ -334,6 +335,7 @@ struct IndexBuilder {
         poll(limits);
     }
 };
+
 } // namespace
 
 Index::Index(io::Reader input, ResourceKey revision, Task task, const Catalog *external,

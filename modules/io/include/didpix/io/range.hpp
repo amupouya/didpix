@@ -14,8 +14,11 @@ class Range {
 public:
     /// Reject a length whose exclusive end would overflow the offset type.
     Range(std::uint64_t offset, std::uint64_t length);
+
     [[nodiscard]] std::uint64_t offset() const noexcept { return offset_; }
+
     [[nodiscard]] std::uint64_t size() const noexcept { return size_; }
+
     [[nodiscard]] std::uint64_t end() const noexcept { return offset_ + size_; }
 
     /// Translate a relative interval. Reject requests beyond either boundary.

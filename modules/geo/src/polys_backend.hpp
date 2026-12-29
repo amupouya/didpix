@@ -23,6 +23,7 @@ inline Context context() {
 
 struct Destroy {
     Handle ctx;
+
     void operator()(GEOSGeometry *p) const { GEOSGeom_destroy_r(ctx, p); }
 };
 

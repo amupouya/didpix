@@ -56,8 +56,11 @@ class Series {
 public:
     /// Build the lookup indexes without retaining the caller's sample span.
     Series(Sensor sensor, std::span<const Sample> samples);
+
     [[nodiscard]] Sensor sensor() const noexcept { return sensor_; }
+
     [[nodiscard]] std::span<const Record> records() const & noexcept { return records_; }
+
     std::span<const Record> records() const && = delete;
 
     /// Sorted record indices for one segment, excluding missing samples.

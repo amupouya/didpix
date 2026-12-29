@@ -1,4 +1,5 @@
 #pragma once
+
 #include "voc.hpp"
 #include <libxml/xmlreader.h>
 #include <memory>
@@ -9,10 +10,13 @@
 #error "DidPix VOC requires libxml2 >= 2.14 with per-reader resource isolation"
 #endif
 namespace didpix::fmt::voc::detail {
+
 using View = std::string_view;
+
 inline View string(const xmlChar *s) {
     return s ? View(reinterpret_cast<const char *>(s)) : View{};
 }
+
 inline View trim(View s) {
     auto start = s.find_first_not_of(" \n\r\t");
     if (start == s.npos) {
@@ -20,13 +24,15 @@ inline View trim(View s) {
     }
     return s.substr(start, s.find_last_not_of(" \n\r\t") - start + 1);
 }
+
 /// Only a single, byte-capped UTF-8 document is accepted. Resource loading
 /// is denied per parser, without changing libxml's process-wide defaults.
 class Reader {
 public:
-    Reader(View bytes, const Limits &limits) : l(limits), source(bytes), budget(l.extensions) {
-        poll(l);
-        limit(bytes.size() > l.bytes || bytes.size() > INT_MAX);
+    Reader(View bytes, const Limits &bounds)
+        : limits(bounds), source(bytes), budget(limits.extensions) {
+        poll(limits);
+        limit(bytes.size() > limits.bytes || bytes.size() > INT_MAX);
         if (bytes.empty() || bytes.find('\0') != bytes.npos ||
             bytes.find("<!DOCTYPE") != bytes.npos) {
             throw Invalid("XML input");
@@ -46,6 +52,7 @@ public:
             },
             nullptr);
     }
+
     [[noreturn]] void fail(View field) const {
         auto node = xmlTextReaderCurrentNode(parser.get());
         long number = node ? xmlGetLineNo(node) : xmlTextReaderGetParserLineNumber(parser.get());
@@ -59,8 +66,9 @@ public:
         }
         throw Invalid(std::string(field), uint64_t(std::max(1L, number)), pos);
     }
+
     bool advance() {
-        poll(l);
+        poll(limits);
         auto p = parser.get();
         int status = xmlTextReaderRead(p);
         if (status < 0) {
@@ -70,31 +78,39 @@ public:
             return false;
         }
         int depth = xmlTextReaderDepth(p);
-        limit(depth < 0 || size_t(depth) >= l.depth);
+        limit(depth < 0 || size_t(depth) >= limits.depth);
         type = xmlTextReaderNodeType(p);
         if (type == XML_READER_TYPE_DOCUMENT_TYPE || type == XML_READER_TYPE_ENTITY_REFERENCE ||
             type == XML_READER_TYPE_ENTITY || type == XML_READER_TYPE_PROCESSING_INSTRUCTION) {
             fail("XML node");
         }
-        limit(name().size() > l.text || value().size() > l.text);
+        limit(name().size() > limits.text || value().size() > limits.text);
         return true;
     }
+
     View name() const { return string(xmlTextReaderConstName(parser.get())); }
+
     View value() const { return string(xmlTextReaderConstValue(parser.get())); }
+
     bool start() const { return type == XML_READER_TYPE_ELEMENT; }
+
     bool end() const { return type == XML_READER_TYPE_END_ELEMENT; }
+
     bool empty() const { return xmlTextReaderIsEmptyElement(parser.get()) == 1; }
+
     void plain() const {
         if (xmlTextReaderHasAttributes(parser.get()) == 1 ||
             xmlTextReaderConstNamespaceUri(parser.get())) {
             fail(name());
         }
     }
+
     bool whitespace() const {
         return type == XML_READER_TYPE_COMMENT || type == XML_READER_TYPE_WHITESPACE ||
                type == XML_READER_TYPE_SIGNIFICANT_WHITESPACE ||
                (type == XML_READER_TYPE_TEXT && trim(value()).empty());
     }
+
     void root() {
         while (advance()) {
             if (start()) {
@@ -106,7 +122,9 @@ public:
         }
         fail("missing root");
     }
-    template <class Accept> void children(Accept accept) {
+
+    template <class Accept>
+    void children(Accept accept) {
         plain();
         if (empty()) {
             return;
@@ -124,6 +142,7 @@ public:
         }
         fail("unclosed element");
     }
+
     std::string text() {
         plain();
         std::string out;
@@ -139,13 +158,15 @@ public:
                     continue;
                 }
                 auto part = value();
-                limit(part.size() > l.text - out.size());
+                limit(part.size() > limits.text - out.size());
                 out += part;
             }
         }
         return std::string(trim(out));
     }
-    template <class T> T integer(View field) {
+
+    template <class T>
+    T integer(View field) {
         auto s = text();
         T n;
         auto r = std::from_chars(s.data(), s.data() + s.size(), n);
@@ -154,6 +175,7 @@ public:
         }
         return n;
     }
+
     bool flag(View field) {
         auto n = integer<unsigned>(field);
         if (n > 1) {
@@ -161,6 +183,7 @@ public:
         }
         return n != 0;
     }
+
     void skip() {
         if (empty()) {
             return;
@@ -178,6 +201,7 @@ public:
             fail("truncated extension");
         }
     }
+
     void extra(Extra &output) {
         std::unique_ptr<xmlChar, xmlFreeFunc> raw(xmlTextReaderReadOuterXml(parser.get()), xmlFree);
         if (!raw) {
@@ -189,6 +213,7 @@ public:
         output.emplace_back(s);
         skip();
     }
+
     void finish() {
         while (advance()) {
             if (!whitespace()) {
@@ -196,7 +221,8 @@ public:
             }
         }
     }
-    const Limits &l;
+
+    const Limits &limits;
 
 private:
     View source;
@@ -204,4 +230,5 @@ private:
     std::unique_ptr<xmlTextReader, decltype(&xmlFreeTextReader)> parser{nullptr, xmlFreeTextReader};
     int type = 0;
 };
+
 } // namespace didpix::fmt::voc::detail

@@ -21,6 +21,8 @@ Reader::Reader(const File &file) : source_(file), range_(0, file.size()) {}
 Reader::Reader(std::span<const std::byte> bytes) : source_(bytes), range_(0, bytes.size()) {}
 
 Reader Reader::window(Range part) const {
+    // A nested window shares the underlying resource but has its own origin and independent
+    // cursor.
     Reader result = *this;
     result.range_ = range_.sub(part.offset(), part.size());
     result.cursor_ = 0;

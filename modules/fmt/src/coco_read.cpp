@@ -9,6 +9,7 @@
 namespace didpix::fmt::coco::detail {
 
 namespace {
+
 using Json = rapidjson::Value;
 using View = std::string_view;
 
@@ -347,9 +348,11 @@ struct Parser {
         }
     }
 };
+
 } // namespace
 
 Record parse_row(const Index &index, const Row &row, std::string_view bytes, const Limits &limits) {
     return Parser{index, row, limits, limits.extensions}.parse(bytes);
 }
+
 } // namespace didpix::fmt::coco::detail

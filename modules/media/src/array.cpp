@@ -6,7 +6,9 @@
 #include <cstring>
 
 namespace didpix::media {
+
 namespace {
+
 using Type = tensor::DType;
 using Order = tensor::Order;
 constexpr std::pair<Type, std::string_view> types[]{
@@ -24,6 +26,7 @@ void check(bool valid) {
 // evaluate Python or allocate according to an unchecked shape.
 struct Header {
     std::string_view s;
+
     bool take(std::string_view token) {
         s.remove_prefix(std::min(s.size(), s.find_first_not_of(" \t\r\n")));
         if (!s.starts_with(token)) {
@@ -32,6 +35,7 @@ struct Header {
         s.remove_prefix(token.size());
         return true;
     }
+
     std::string_view text() {
         bool single = take("'");
         if (!single) {
@@ -43,6 +47,7 @@ struct Header {
         s.remove_prefix(end + 1);
         return value;
     }
+
     tensor::Shape dimensions() {
         check(take("("));
         tensor::Shape shape;
@@ -59,6 +64,7 @@ struct Header {
         }
         return shape;
     }
+
     void dtype(ArrayInfo &info) {
         auto v = text();
         if (v.size() != 3) {
@@ -77,6 +83,7 @@ struct Header {
             check(v.front() == '=' || (v.front() == '|' && tensor::width(info.type) == 1));
         }
     }
+
     ArrayInfo parse() {
         ArrayInfo info{};
         unsigned seen = 0;
@@ -113,7 +120,7 @@ struct Header {
     }
 };
 
-void swap_bytes(std::span<std::byte> bytes, size_t width, std::endian order, const Limits &l) {
+void swap_bytes(std::span<std::byte> bytes, size_t width, std::endian order, const Limits &limits) {
     if (width == 1 || order == std::endian::native) {
         return;
     }
@@ -122,64 +129,66 @@ void swap_bytes(std::span<std::byte> bytes, size_t width, std::endian order, con
     }
     for (size_t i = 0; i < bytes.size(); i += width) {
         if (!(i & 65535)) {
-            l.checkpoint();
+            limits.checkpoint();
         }
         std::ranges::reverse(bytes.subspan(i, width));
     }
 }
+
 } // namespace
 
-ArrayInfo inspect_npy(io::Reader r, const Limits &l) {
+ArrayInfo inspect_npy(io::Reader reader, const Limits &limits) {
     std::array<uint8_t, 12> h{};
-    r.exact(std::as_writable_bytes(std::span(h)).first(10), l.stop);
+    reader.exact(std::as_writable_bytes(std::span(h)).first(10), limits.stop);
     check(std::memcmp(h.data(), "\x93NUMPY", 6) == 0);
     if (h[6] < 1 || h[6] > 3 || h[7]) {
         throw Unsupported("NPY version");
     }
     if (h[6] > 1) {
-        r.exact(std::as_writable_bytes(std::span(h)).last(2), l.stop);
+        reader.exact(std::as_writable_bytes(std::span(h)).last(2), limits.stop);
     }
     auto length = h[8] + (uint32_t(h[9]) << 8) + (uint32_t(h[10]) << 16) + (uint32_t(h[11]) << 24);
-    auto header = r.take(length, l.header, l.stop);
+    auto header = reader.take(length, limits.header, limits.stop);
     check(length && header.back() == std::byte{10});
     auto info = Header{{reinterpret_cast<const char *>(header.data()), length}}.parse();
     info.offset = uint64_t(length) + (h[6] == 1 ? 10 : 12);
     auto n = tensor::Layout(info.shape, info.order).bytes(info.type);
-    l.check(n, 1, l.decoded);
-    check(n == r.remaining());
+    limits.check(n, 1, limits.decoded);
+    check(n == reader.remaining());
     return info;
 }
 
-tensor::Tensor raw(io::Reader r, const ArrayInfo &info, const Limits &l) {
+tensor::Tensor raw(io::Reader reader, const ArrayInfo &info, const Limits &limits) {
     auto n = tensor::Layout(info.shape, info.order).bytes(info.type);
-    if (info.offset > r.remaining() || r.remaining() - info.offset != n) {
+    if (info.offset > reader.remaining() || reader.remaining() - info.offset != n) {
         throw Corrupt("Raw array size mismatch");
     }
-    l.check(n, 1, l.encoded);
-    r.seek(r.tell() + info.offset);
-    tensor::Tensor out(info.type, info.shape, l.decoded, info.order);
+    limits.check(n, 1, limits.encoded);
+    reader.seek(reader.tell() + info.offset);
+    tensor::Tensor out(info.type, info.shape, limits.decoded, info.order);
     auto bytes = out.write().storage();
-    r.exact(bytes, l.stop);
-    swap_bytes(bytes, tensor::width(info.type), info.endian, l);
+    reader.exact(bytes, limits.stop);
+    swap_bytes(bytes, tensor::width(info.type), info.endian, limits);
     if (info.type == Type::boolean &&
         std::ranges::any_of(bytes, [](auto x) { return x > std::byte{1}; })) {
         throw Corrupt("Nonbinary array");
     }
     return out;
 }
-tensor::Tensor npy(io::Reader input, const Limits &l) {
-    return raw(input, inspect_npy(input, l), l);
+
+tensor::Tensor npy(io::Reader input, const Limits &limits) {
+    return raw(input, inspect_npy(input, limits), limits);
 }
 
-Bytes encode_raw(tensor::View v, Order order, std::endian endian, const Limits &l) {
+Bytes encode_raw(tensor::View v, Order order, std::endian endian, const Limits &limits) {
     tensor::Layout layout(v.layout().shape(), order);
-    Bytes out(l.check(layout.bytes(v.dtype()), 1, l.encoded));
-    tensor::copy(v, {out, v.dtype(), layout}, l.stop);
-    swap_bytes(out, tensor::width(v.dtype()), endian, l);
+    Bytes out(limits.check(layout.bytes(v.dtype()), 1, limits.encoded));
+    tensor::copy(v, {out, v.dtype(), layout}, limits.stop);
+    swap_bytes(out, tensor::width(v.dtype()), endian, limits);
     return out;
 }
 
-Bytes encode_npy(tensor::View v, const Limits &l) {
+Bytes encode_npy(tensor::View v, const Limits &limits) {
     auto it = std::ranges::find_if(types, [&](auto x) { return x.first == v.dtype(); });
     if (it == std::end(types)) {
         throw Unsupported("No portable NPY descriptor");
@@ -200,9 +209,9 @@ Bytes encode_npy(tensor::View v, const Limits &l) {
     dict += "), }";
     dict.append(63 - (10 + dict.size()) % 64, ' ');
     dict += '\n';
-    l.check(dict.size(), 1, std::min<size_t>(l.header, 65535));
-    auto start = l.check(10 + dict.size(), 1, l.encoded);
-    auto n = l.check(v.layout().bytes(v.dtype()), 1, l.encoded - start);
+    limits.check(dict.size(), 1, std::min<size_t>(limits.header, 65535));
+    auto start = limits.check(10 + dict.size(), 1, limits.encoded);
+    auto n = limits.check(v.layout().bytes(v.dtype()), 1, limits.encoded - start);
     Bytes out(start + n);
     std::memcpy(out.data(), "\x93NUMPY\1\0", 8);
     out[8] = std::byte(dict.size() & 255);
@@ -210,7 +219,8 @@ Bytes encode_npy(tensor::View v, const Limits &l) {
     std::memcpy(out.data() + 10, dict.data(), dict.size());
     tensor::copy(
         v, {std::span(out).subspan(start), v.dtype(), tensor::Layout(v.layout().shape(), order)},
-        l.stop);
+        limits.stop);
     return out;
 }
+
 } // namespace didpix::media

@@ -8,9 +8,11 @@
 #include <stdexcept>
 
 namespace didpix::img::detail {
+
 /// External-memory headers only. OpenCV has no const-data constructor.
 /// Source headers must be passed solely to input parameters.
-template <class Byte> cv::Mat mat(BasicView<Byte> a) {
+template <class Byte>
+cv::Mat mat(BasicView<Byte> a) {
     // Several OpenCV reductions and flattened kernels store counts in int.
     if (a.rows() > std::numeric_limits<int>::max() / a.cols() / channels(a.format())) {
         throw std::length_error("Too many samples for a single image kernel");

@@ -5,11 +5,16 @@
 #include <cmath>
 
 namespace didpix::fmt::yolo_txt {
+
 Invalid::Invalid(Issue item) : std::invalid_argument("Invalid YOLO row"), issue(item) {}
+
 namespace {
+
 using namespace detail;
+
 struct Tokens {
     std::string_view remaining;
+
     std::string_view next() {
         auto start = remaining.find_first_not_of(" \t\r");
         if (start == remaining.npos) {
@@ -22,11 +27,14 @@ struct Tokens {
         return token;
     }
 };
-template <class T> bool number(std::string_view token, T &value) {
+
+template <class T>
+bool number(std::string_view token, T &value) {
     auto end = token.data() + token.size();
     auto parsed = std::from_chars(token.data(), end, value);
     return parsed.ec == std::errc{} && parsed.ptr == end;
 }
+
 struct Parser {
     Batch data;
     const Limits &limits;
@@ -36,6 +44,7 @@ struct Parser {
     Report report{};
     std::vector<double> values{};
     size_t processed = 0;
+
     void flush() {
         if (data.rows.empty()) {
             return;
@@ -56,6 +65,7 @@ struct Parser {
         data.third.clear();
         data.scores.clear();
     }
+
     void reject(Position p, Fault fault) {
         if (strict) {
             throw Invalid({p, fault});
@@ -70,6 +80,7 @@ struct Parser {
             report.examples.push_back({p, fault});
         }
     }
+
     void line(std::string_view text, Position p) {
         poll(limits);
         if (p.offset == 0 && text.starts_with("\xef\xbb\xbf")) {
@@ -177,20 +188,24 @@ struct Parser {
         poll(limits);
     }
 };
+
 } // namespace
 
-Report scan(io::Reader input, Grammar g, size_t capacity, const Receive &receive, const Limits &l) {
+Report scan(io::Reader input, Grammar grammar, size_t capacity, const Receive &receive,
+            const Limits &limits) {
     if (!capacity) {
         throw std::invalid_argument("Expected nonzero batch size");
     }
-    Parser parser{{g}, l, capacity, receive, false};
+    Parser parser{{grammar}, limits, capacity, receive, false};
     parser.consume(input);
     return std::move(parser.report);
 }
-Batch read(io::Reader input, Grammar g, const Limits &l) {
+
+Batch read(io::Reader input, Grammar grammar, const Limits &limits) {
     const Receive sink{};
-    Parser parser{{g}, l, l.rows, sink, true};
+    Parser parser{{grammar}, limits, limits.rows, sink, true};
     parser.consume(input);
     return std::move(parser.data);
 }
+
 } // namespace didpix::fmt::yolo_txt

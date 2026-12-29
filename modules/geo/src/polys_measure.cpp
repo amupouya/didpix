@@ -23,7 +23,8 @@ struct Moments {
 
 // Translate before forming cross products to retain small shapes at large offsets.
 // Area-only queries share the same arithmetic without computing a centroid.
-template <bool centroid> Moments integrate(std::span<const Point2> ring) {
+template <bool centroid>
+Moments integrate(std::span<const Point2> ring) {
     const auto v = vertices(ring);
     const long double ax = v.front().x, ay = v.front().y;
     Moments sum;
@@ -43,7 +44,8 @@ template <bool centroid> Moments integrate(std::span<const Point2> ring) {
     return sum;
 }
 
-template <bool centroid> Moments accumulate(PolyView input, Point2 origin) {
+template <bool centroid>
+Moments accumulate(PolyView input, Point2 origin) {
     Moments sum;
     auto add = [&](const Ring &ring, bool hole) {
         const auto m = integrate<centroid>(ring);

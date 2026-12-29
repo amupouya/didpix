@@ -3,6 +3,8 @@
 
 namespace didpix::img {
 
+// Select the structuring element independently of the operation so repeated passes use the same
+// neighborhood.
 void morph(View a, Writable b, Morph op, int w, int h, Element element, int iterations) {
     check(a, b);
     detail::kernel(w);

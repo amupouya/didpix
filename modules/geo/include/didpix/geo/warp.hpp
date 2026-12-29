@@ -25,11 +25,15 @@ struct WarpedBox {
 /// A connected edge touching or crossing the projective horizon throws
 /// domain_error. Invalid geometry throws invalid_argument. Never fit a box implicitly.
 [[nodiscard]] WarpedBox warp(const Map2 &map, XYXY box);
+
+/// Preserve all four corners of an oriented box under a projective map.
 [[nodiscard]] WarpedBox warp(const Map2 &map, OBB box);
 
 /// Batches keep the original row index, including rows outside an image.
 /// Output spans must be disjoint and aligned. Discard output following a failure.
 void warp(const Map2 &map, std::span<const XYXY> boxes, std::span<WarpedBox> output);
+
+/// Map oriented boxes in input order, retaining the original corner correspondence.
 void warp(const Map2 &map, std::span<const OBB> boxes, std::span<WarpedBox> output);
 
 /// Visible region after clipping in destination space. Fraction is relative
@@ -45,13 +49,19 @@ struct VisibleRegion {
 /// One output per input object, including fully removed objects.
 void warp_clip(const Map2 &map, std::span<const XYXY> boxes, XYXY window,
                std::span<VisibleRegion> output);
+
+/// Clip transformed oriented boxes and report each visible fraction independently.
 void warp_clip(const Map2 &map, std::span<const OBB> boxes, XYXY window,
                std::span<VisibleRegion> output);
 
 /// Preserve component, ring and vertex order. Disconnected components may
 /// lie on opposite sides of the horizon. No implicit topology repair.
 [[nodiscard]] Polys warp(const Map2 &map, PolyView input);
+
+/// Map and clip polygon components together with their holes.
 [[nodiscard]] VisibleRegion warp_clip(const Map2 &map, PolyView input, XYXY window);
+
+/// Retain one result per input polygon set, including fully clipped sets.
 void warp_clip(const Map2 &map, std::span<const Polys> objects, XYXY window,
                std::span<VisibleRegion> output);
 

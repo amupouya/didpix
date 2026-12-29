@@ -5,6 +5,7 @@ namespace didpix::geo {
 
 namespace {
 
+// Check all span relationships once before invoking the scalar predicate for each aligned row.
 template <class Out, class Op, class... In>
 void aligned(std::span<Out> out, Op op, std::span<const In>... inputs) {
     (buf::check_batch(inputs, out), ...);

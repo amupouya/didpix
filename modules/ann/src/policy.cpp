@@ -56,6 +56,9 @@ Decision Policy::decide(const Measurement &m) const {
     check(m.visibility, m.size, m.overlap);
     auto p = std::ranges::lower_bound(rules_, m.label, {},
                                       [](const Prepared &r) { return r.rule.label; });
+
+    // A missing measurement must trigger review before any threshold can reject the object.
+    // Equality at a configured limit is accepted.
     const Decision unknown{m.object, m.label, Action::review, Reason::missing};
     if (p == rules_.end() || p->rule.label != m.label) {
         return unknown;
@@ -121,15 +124,15 @@ std::vector<Decision> Policy::evaluate(SchemaVersion version, std::span<const Me
     return out;
 }
 
-std::vector<LandmarkId> mirror(const Skeleton &s, std::span<const LandmarkId> ids) {
+std::vector<LandmarkId> mirror(const Skeleton &skeleton, std::span<const LandmarkId> ids) {
     std::vector<LandmarkId> out;
     out.reserve(ids.size());
     for (auto id : ids) {
-        auto i = s.index(id);
+        auto i = skeleton.index(id);
         if (!i) {
             throw std::invalid_argument("Unknown landmark");
         }
-        out.push_back(s.points()[s.flip()[*i]].id);
+        out.push_back(skeleton.points()[skeleton.flip()[*i]].id);
     }
     return out;
 }

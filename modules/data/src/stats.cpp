@@ -77,14 +77,14 @@ void count_sample(const Sample &sample, std::span<const Subject> group, Level le
 // A multilabel object can contribute several occurrences but only one object
 // per class. Sort on (class, focus, sample) to count those distinct populations.
 void count_classes(std::vector<Focus> &objects, std::vector<Occurrence> &entries, Distribution &out,
-                   Limits l, std::size_t &bytes) {
+                   Limits limits, std::size_t &bytes) {
     std::ranges::sort(objects);
     out.objects = std::ranges::unique(objects).begin() - objects.begin();
     out.occurrences = entries.size();
     std::ranges::sort(entries);
     std::vector<Key> keys;
     for (std::size_t i = 0; i < entries.size();) {
-        l.check();
+        limits.check();
         auto label = std::get<0>(entries[i]);
         Distribution::Class row{label, 0, 0, 0};
         keys.clear();
@@ -100,8 +100,8 @@ void count_classes(std::vector<Focus> &objects, std::vector<Occurrence> &entries
         }
         std::ranges::sort(keys);
         row.samples = std::ranges::unique(keys).begin() - keys.begin();
-        l.emit(out.classes.size() + 1);
-        l.charge(bytes, 1, sizeof(row));
+        limits.emit(out.classes.size() + 1);
+        limits.charge(bytes, 1, sizeof(row));
         out.classes.push_back(row);
     }
 }
@@ -109,21 +109,21 @@ void count_classes(std::vector<Focus> &objects, std::vector<Occurrence> &entries
 } // namespace
 
 Distribution summarize(const Snapshot &snapshot, const Selection &selection,
-                       decltype(Document::layer) layer, Limits l) {
+                       decltype(Document::layer) layer, Limits limits) {
     require(snapshot.version() == selection.version() &&
             layer <= decltype(Document::layer)::reference);
-    l.check(selection.items().size());
+    limits.check(selection.items().size());
     Distribution out{.snapshot = snapshot.version()};
     std::vector<Occurrence> entries;
     std::vector<Focus> objects;
     auto items = selection.items();
     std::size_t bytes = 0;
-    l.charge(bytes, items.size(), sizeof(Subject));
+    limits.charge(bytes, items.size(), sizeof(Subject));
     std::vector<Subject> sorted(items.begin(), items.end());
     std::ranges::sort(sorted);
     std::vector<bool> found;
     for (std::size_t i = 0; i < sorted.size();) {
-        l.check();
+        limits.check();
         auto first = i;
         auto ref = sorted[i].sample;
         while (i < sorted.size() && sorted[i].sample == ref) {
@@ -139,7 +139,7 @@ Distribution summarize(const Snapshot &snapshot, const Selection &selection,
         check_subjects(*r, group, selection.level(), found);
         count_sample(*r, group, selection.level(), layer, out);
         for (auto &a : r->labels) {
-            l.check();
+            limits.check();
             if (r->document(a.focus.document)->layer != layer) {
                 continue;
             }
@@ -147,7 +147,7 @@ Distribution summarize(const Snapshot &snapshot, const Selection &selection,
                 !std::ranges::binary_search(group, Subject{ref, a.focus})) {
                 continue;
             }
-            l.charge(bytes, 1, sizeof(Occurrence) + sizeof(Focus) + sizeof(Key));
+            limits.charge(bytes, 1, sizeof(Occurrence) + sizeof(Focus) + sizeof(Key));
             entries.emplace_back(a.label, a.focus, ref.key);
             objects.push_back(a.focus);
         }
@@ -157,7 +157,7 @@ Distribution summarize(const Snapshot &snapshot, const Selection &selection,
         out.first.reset();
         out.last.reset();
     }
-    count_classes(objects, entries, out, l, bytes);
+    count_classes(objects, entries, out, limits, bytes);
     return out;
 }
 
@@ -262,15 +262,15 @@ void Histogram::merge(const Histogram &other, Limits l) {
     }
 }
 
-std::vector<Delta> compare(const Histogram &a, const Histogram &b, Limits l) {
+std::vector<Delta> compare(const Histogram &a, const Histogram &b, Limits limits) {
     require(a.scale() == b.scale());
-    l.emit(a.bins().size());
+    limits.emit(a.bins().size());
     std::size_t used = 0;
-    l.charge(used, a.bins().size(), sizeof(Delta));
+    limits.charge(used, a.bins().size(), sizeof(Delta));
     std::vector<Delta> result;
     result.reserve(a.bins().size());
     for (std::size_t i = 0; i < a.bins().size(); ++i) {
-        l.check();
+        limits.check();
         Id x = a.bins()[i], y = b.bins()[i];
         long double d = x > y ? -static_cast<long double>(x - y) : static_cast<long double>(y - x);
         result.push_back({x, y, d, x ? std::optional<long double>(d / x) : std::nullopt});
@@ -279,19 +279,19 @@ std::vector<Delta> compare(const Histogram &a, const Histogram &b, Limits l) {
 }
 
 Slices slice(const Selection &sel, const Column &groups, const Column &values, const Scale &scale,
-             std::size_t examples, Limits l) {
-    groups.validate(sel.version(), l);
-    values.validate(sel.version(), l);
+             std::size_t examples, Limits limits) {
+    groups.validate(sel.version(), limits);
+    values.validate(sel.version(), limits);
     require(groups.type == 2 && values.type == 4 && values.field == scale.field &&
             values.unit == scale.unit);
-    l.check(sel.items().size());
+    limits.check(sel.items().size());
     std::size_t used = 0;
     using Point = std::pair<Id, Subject>;
-    l.charge(used, sel.items().size(), sizeof(Point) + sizeof(Measure));
+    limits.charge(used, sel.items().size(), sizeof(Point) + sizeof(Measure));
     std::vector<Point> points;
     Slices out;
     for (auto s : sel.items()) {
-        l.check();
+        limits.check();
         auto g = groups.lookup(s);
         if (auto id = std::get_if<Id>(&g)) {
             points.emplace_back(*id, s);
@@ -302,14 +302,14 @@ Slices slice(const Selection &sel, const Column &groups, const Column &values, c
     std::ranges::sort(points);
     std::vector<Measure> batch;
     for (std::size_t i = 0; i < points.size();) {
-        l.emit(out.groups.size() + 1);
-        l.charge(used, 1, sizeof(Slice));
-        l.charge(used, scale.edges.size(), sizeof(Id) + sizeof(double));
+        limits.emit(out.groups.size() + 1);
+        limits.charge(used, 1, sizeof(Slice));
+        limits.charge(used, scale.edges.size(), sizeof(Id) + sizeof(double));
         Id group = points[i].first;
-        Slice row{group, Histogram(scale, l), {}};
+        Slice row{group, Histogram(scale, limits), {}};
         batch.clear();
         while (i < points.size() && points[i].first == group) {
-            l.check();
+            limits.check();
             auto s = points[i++].second;
             auto value = values.lookup(s);
             if (auto x = std::get_if<double>(&value)) {
@@ -318,11 +318,11 @@ Slices slice(const Selection &sel, const Column &groups, const Column &values, c
                 batch.push_back({0, Status::missing});
             }
             if (row.examples.size() < examples) {
-                l.charge(used, 1, sizeof(Subject));
+                limits.charge(used, 1, sizeof(Subject));
                 row.examples.push_back(s);
             }
         }
-        row.values.add(batch, l);
+        row.values.add(batch, limits);
         out.groups.push_back(std::move(row));
     }
     return out;

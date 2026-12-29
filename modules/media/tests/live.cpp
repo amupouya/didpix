@@ -1,6 +1,8 @@
 #include <didpix/media/live.hpp>
 #include <gtest/gtest.h>
+
 namespace didpix::media {
+
 TEST(Live, BoundedVirtualCameraAndDrain) {
     Live feed({SourceKind::pattern, "", 1});
     EXPECT_EQ(feed.info().width, 64);
@@ -12,6 +14,7 @@ TEST(Live, BoundedVirtualCameraAndDrain) {
     EXPECT_EQ(frames, 10u);
     EXPECT_EQ(feed.backlog().dropped, 0u);
 }
+
 TEST(Live, DropAccountingAndCancellation) {
     for (auto policy : {Overflow::drop_oldest, Overflow::drop_newest}) {
         Live feed({SourceKind::pattern, "", 1, policy});
@@ -26,8 +29,10 @@ TEST(Live, DropAccountingAndCancellation) {
     stop.request_stop();
     EXPECT_THROW((void)feed.next(), std::system_error);
 }
+
 TEST(Live, RefuseOtherProtocolsBeforeOpen) {
     EXPECT_THROW((void)Live({SourceKind::rtsp, "file:///invalid"}), std::invalid_argument);
     EXPECT_THROW((void)Live({SourceKind::camera, "", 0}), std::invalid_argument);
 }
+
 } // namespace didpix::media

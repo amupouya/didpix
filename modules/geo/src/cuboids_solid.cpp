@@ -92,10 +92,12 @@ struct Body {
         }
         const auto x = unit(cross(n, std::abs(n.x) < .8 ? Vec3{1, 0, 0} : Vec3{0, 1, 0})),
                    y = cross(n, x);
+
         struct Polar {
             Vec3 point;
             double angle;
         };
+
         std::array<Polar, 24> order;
         for (unsigned i = 0; i < cap.count; ++i) {
             const auto r = cap.v[i] - center;

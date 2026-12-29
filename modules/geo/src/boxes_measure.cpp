@@ -4,7 +4,8 @@ namespace didpix::geo {
 
 namespace {
 
-template <class Box> void measure_batch(std::span<const Box> input, std::span<BoxMetrics> output) {
+template <class Box>
+void measure_batch(std::span<const Box> input, std::span<BoxMetrics> output) {
     box_detail::check_batch(input, output);
     for (std::size_t i = 0; i < input.size(); ++i) {
         box_detail::require_valid(input[i]);

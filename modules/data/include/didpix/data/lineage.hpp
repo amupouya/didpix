@@ -41,13 +41,17 @@ class Lineage {
 public:
     /// Validate endpoints, ordinal uniqueness and acyclicity before publishing either index.
     Lineage(std::span<const Node>, std::span<const Edge>, Limits = {});
+
     std::span<const Node> nodes() const & { return nodes_; }
+
     std::span<const Node> nodes() const && = delete;
 
     /// Return direct inputs in operation order, including repeated uses of one source.
     std::span<const Edge> parents(Ref) const &;
     std::span<const Edge> parents(Ref) const && = delete;
+
     std::span<const Edge> edges() const & { return edges_; }
+
     std::span<const Edge> edges() const && = delete;
 
     /// Locate an exact revision without falling back to a newer version.

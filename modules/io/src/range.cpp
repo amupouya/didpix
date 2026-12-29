@@ -4,6 +4,8 @@
 
 namespace didpix::io {
 
+// Prove that the exclusive end fits once so subranges can safely use offsets relative to this
+// range.
 Range::Range(std::uint64_t offset, std::uint64_t length) : offset_(offset), size_(length) {
     if (length > std::numeric_limits<std::uint64_t>::max() - offset) {
         throw std::overflow_error("Byte range end overflow");

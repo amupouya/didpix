@@ -25,6 +25,7 @@ Imported object(Id image, Id category, const Destination &destination, bool crow
     return {std::move(o), {}};
 }
 
+// The box, joints and each disconnected region share a single shape ID namespace.
 void unique(const Destination &destination) {
     std::vector<ann::ShapeId> ids(destination.regions.begin(), destination.regions.end());
     if (destination.box) {
@@ -44,6 +45,7 @@ void require(bool ok) {
         throw std::invalid_argument("Missing or incompatible COCO shape binding");
     }
 }
+
 } // namespace
 
 Rle pack(const mask::Runs &mask, bool compressed, const rle::Limits &limits) {
@@ -129,17 +131,18 @@ Imported attach(const Annotation &annotation, Task task, const Destination &dest
     return out;
 }
 
-Imported attach(Id image, const Segment &s, mask::Runs cells, const Destination &destination,
+Imported attach(Id image, const Segment &segment, mask::Runs cells, const Destination &destination,
                 const Limits &limits) {
     require(destination.regions.size() == 1 && !destination.joints && destination.box);
     unique(destination);
-    verify(cells.shape(), {&s, 1}, {&cells, 1}, limits);
-    auto out = object(image, s.category, destination, s.crowd, false, {});
+    verify(cells.shape(), {&segment, 1}, {&cells, 1}, limits);
+    auto out = object(image, segment.category, destination, segment.crowd, false, {});
     out.shapes.push_back({*destination.box, destination.object, destination.revision,
-                          destination.space, geo::convert<geo::XYXY>(s.box)});
+                          destination.space, geo::convert<geo::XYXY>(segment.box)});
     out.shapes.push_back({destination.regions[0], destination.object, destination.revision,
                           destination.space,
-                          ann::Region{std::move(cells), ann::MaskKind::panoptic, s.id}});
+                          ann::Region{std::move(cells), ann::MaskKind::panoptic, segment.id}});
     return out;
 }
+
 } // namespace didpix::fmt::coco

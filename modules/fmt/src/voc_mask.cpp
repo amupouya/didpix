@@ -2,35 +2,43 @@
 #include <algorithm>
 #include <queue>
 #include <map>
+
 namespace didpix::fmt::voc {
+
 namespace {
+
 using namespace detail;
+
 void plane(Plane p) {
     if (p != Plane::classes && p != Plane::objects) {
         throw std::invalid_argument("Unknown VOC plane");
     }
 }
+
 uint32_t color(RGB c) {
     return (uint32_t(c[0]) << 16) | (uint32_t(c[1]) << 8) | c[2];
 }
+
 struct Cursor {
     uint8_t index;
     std::span<const mask::Run> runs;
+
     bool operator<(const Cursor &other) const {
         auto &a = runs.front();
         auto &b = other.runs.front();
         return std::tie(a.y, a.x0) > std::tie(b.y, b.x0);
     }
 };
+
 /// Traverse all active layers together. Scratch is bounded by the palette
 /// width, even when individual runs span a very large image.
 class Scan {
 public:
-    Scan(const Indexed &map, const Limits &limits) : l(limits) {
-        poll(l);
+    Scan(const Indexed &map, const Limits &bounds) : limits(bounds) {
+        poll(limits);
         frame(map.shape);
         plane(map.plane);
-        size_t remaining = l.runs;
+        size_t remaining = limits.runs;
         std::array<bool, 256> present{};
         for (auto &layer : map.layers) {
             auto code = layer.index;
@@ -45,8 +53,9 @@ public:
             heap.push({code, runs});
         }
     }
+
     bool next() {
-        poll(l);
+        poll(limits);
         if (heap.empty()) {
             return false;
         }
@@ -64,14 +73,17 @@ public:
         }
         return true;
     }
+
     mask::Run span{};
     uint8_t code = 0;
 
 private:
-    const Limits &l;
+    const Limits &limits;
     std::priority_queue<Cursor> heap;
 };
+
 } // namespace
+
 std::array<RGB, 256> palette() {
     std::array<RGB, 256> colors{};
     for (unsigned i = 0; i < 256; ++i) {
@@ -85,10 +97,11 @@ std::array<RGB, 256> palette() {
     }
     return colors;
 }
+
 std::vector<uint8_t> indices(std::span<const RGB> rgb, std::span<const RGB> colors,
-                             const Limits &l) {
-    poll(l);
-    limit(rgb.size() > l.bytes);
+                             const Limits &limits) {
+    poll(limits);
+    limit(rgb.size() > limits.bytes);
     if (colors.empty() || colors.size() > 256) {
         throw Invalid("palette size");
     }
@@ -102,7 +115,7 @@ std::vector<uint8_t> indices(std::span<const RGB> rgb, std::span<const RGB> colo
     out.reserve(rgb.size());
     for (size_t i = 0; i < rgb.size(); ++i) {
         if (!(i % 4096)) {
-            poll(l);
+            poll(limits);
         }
         auto it = lookup.find(color(rgb[i]));
         if (it == lookup.end()) {
@@ -112,30 +125,31 @@ std::vector<uint8_t> indices(std::span<const RGB> rgb, std::span<const RGB> colo
     }
     return out;
 }
-Indexed decode(Plane p, mask::Shape shape, std::span<const uint8_t> pixels, const Limits &l) {
-    poll(l);
+
+Indexed decode(Plane p, mask::Shape shape, std::span<const uint8_t> pixels, const Limits &limits) {
+    poll(limits);
     frame(shape);
     plane(p);
     if (mask::cells(shape) != pixels.size()) {
         throw Invalid("indexed plane extent");
     }
-    limit(pixels.size() > l.bytes);
+    limit(pixels.size() > limits.bytes);
     std::array<std::vector<mask::Run>, 256> layers;
     size_t count = 0;
     for (uint32_t y = 0; y < shape.height; ++y) {
-        poll(l);
+        poll(limits);
         auto row = pixels.subspan(size_t(y) * shape.width, shape.width);
         for (uint32_t x = 0; x < shape.width;) {
             auto x0 = x;
             auto code = row[x];
             do {
                 if (!(x % 4096)) {
-                    poll(l);
+                    poll(limits);
                 }
                 ++x;
             } while (x < shape.width && row[x] == code);
             if (code) {
-                limit(count >= l.runs);
+                limit(count >= limits.runs);
                 ++count;
                 layers[code].push_back({0, y, x0, x});
             }
@@ -149,10 +163,11 @@ Indexed decode(Plane p, mask::Shape shape, std::span<const uint8_t> pixels, cons
     }
     return out;
 }
-std::vector<uint8_t> encode(const Indexed &map, const Limits &l) {
-    Scan scan(map, l);
+
+std::vector<uint8_t> encode(const Indexed &map, const Limits &limits) {
+    Scan scan(map, limits);
     auto n = mask::cells(map.shape);
-    limit(n > l.bytes);
+    limit(n > limits.bytes);
     std::vector<uint8_t> out(size_t(n), 0);
     while (scan.next()) {
         auto r = scan.span;
@@ -161,13 +176,14 @@ std::vector<uint8_t> encode(const Indexed &map, const Limits &l) {
     }
     return out;
 }
+
 std::vector<Instance> associate(const Indexed &classes, const Indexed &objects,
-                                const Classes &labels, const Limits &l) {
+                                const Classes &labels, const Limits &limits) {
     if (classes.plane != Plane::classes || objects.plane != Plane::objects ||
         classes.shape != objects.shape) {
         throw Invalid("incompatible planes");
     }
-    Scan c(classes, l), o(objects, l);
+    Scan c(classes, limits), o(objects, limits);
     std::array<std::optional<ann::ClassId>, 256> ids{}, assigned{};
     for (auto &row : classes.layers) {
         if (row.index == 255) {
@@ -217,4 +233,5 @@ std::vector<Instance> associate(const Indexed &classes, const Indexed &objects,
     }
     return result;
 }
+
 } // namespace didpix::fmt::voc

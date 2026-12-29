@@ -5,11 +5,15 @@
 #include <memory>
 
 namespace didpix::fmt::cvat::detail {
+
 namespace {
+
 const xmlChar *xml(const char *s) {
     return reinterpret_cast<const xmlChar *>(s);
 }
-template <typename T> auto decimal(T value) {
+
+template <typename T>
+auto decimal(T value) {
     std::array<char, 64> bytes{};
     auto [end, ec] = std::to_chars(bytes.data(), bytes.data() + bytes.size() - 1, value);
     if (ec != std::errc{}) {
@@ -18,26 +22,28 @@ template <typename T> auto decimal(T value) {
     *end = 0;
     return bytes;
 }
+
 /// Keep exceptions inside the C callback and count only successful deliveries.
 /// The dry run uses this same byte path without retaining a second document.
 struct Output {
-    const Limits &l;
+    const Limits &limits;
     const io::Sink &sink;
     uint64_t *accepted;
     uint64_t bytes = 0;
     std::exception_ptr error = {};
     bool discard = false;
+
     static int send(void *ptr, const char *data, int n) noexcept {
         auto &self = *static_cast<Output *>(ptr);
         if (self.error || self.discard || n <= 0) {
             return n;
         }
         try {
-            limit(uint64_t(n) > self.l.bytes - self.bytes);
+            limit(uint64_t(n) > self.limits.bytes - self.bytes);
             auto view = std::as_bytes(std::span(data, size_t(n)));
             while (!view.empty()) {
-                poll(self.l);
-                auto part = view.first(std::min(view.size(), self.l.chunk));
+                poll(self.limits);
+                auto part = view.first(std::min(view.size(), self.limits.chunk));
                 if (self.sink) {
                     self.sink(part);
                 }
@@ -53,9 +59,11 @@ struct Output {
         return n;
     }
 };
+
 class Writer {
     Output &out;
     std::unique_ptr<xmlTextWriter, decltype(&xmlFreeTextWriter)> w{nullptr, xmlFreeTextWriter};
+
     void ok(int code) {
         if (out.error) {
             std::rethrow_exception(out.error);
@@ -64,8 +72,9 @@ class Writer {
             throw Invalid("XML output");
         }
     }
+
     const xmlChar *text(const std::string &value) {
-        limit(value.size() > out.l.text || value.size() > INT_MAX);
+        limit(value.size() > out.limits.text || value.size() > INT_MAX);
         auto p = xml(value.c_str());
         for (size_t offset = 0; offset < value.size();) {
             int len = int(value.size() - offset);
@@ -77,21 +86,29 @@ class Writer {
         }
         return p;
     }
+
     void start(const char *k) { ok(xmlTextWriterStartElement(w.get(), xml(k))); }
+
     void end() { ok(xmlTextWriterEndElement(w.get())); }
+
     void attr(const char *k, const std::string &v) {
         ok(xmlTextWriterWriteAttribute(w.get(), xml(k), text(v)));
     }
-    template <class T> void attr(const char *k, T v) {
+
+    template <class T>
+    void attr(const char *k, T v) {
         auto a = decimal(+v);
-        limit(View(a.data()).size() > out.l.text);
+        limit(View(a.data()).size() > out.limits.text);
         ok(xmlTextWriterWriteAttribute(w.get(), xml(k), xml(a.data())));
     }
-    template <class T> void opt(const char *k, const std::optional<T> &v) {
+
+    template <class T>
+    void opt(const char *k, const std::optional<T> &v) {
         if (v) {
             attr(k, *v);
         }
     }
+
     void extras(const Fields &f) {
         for (auto &[key, v] : f) {
             if (key == "xmlns" || xmlValidateNCName(text(key), 0) != 0) {
@@ -100,6 +117,7 @@ class Writer {
             attr(key.c_str(), v);
         }
     }
+
     void attributes(const Fields &f) {
         for (auto &[key, v] : f) {
             start("attribute");
@@ -108,9 +126,10 @@ class Writer {
             end();
         }
     }
+
     void shape(const Shape &s) {
         size_t index = 0;
-        poll(out.l);
+        poll(out.limits);
         start(kinds[size_t(s.kind)].data());
         if (!s.label.empty()) {
             attr("label", s.label);
@@ -137,7 +156,7 @@ class Writer {
             std::string pairs;
             for (auto point : *p) {
                 if (!(index++ % 2048)) {
-                    poll(out.l);
+                    poll(out.limits);
                 }
                 if (!pairs.empty()) {
                     pairs += ';';
@@ -145,7 +164,7 @@ class Writer {
                 pairs += decimal(point.x).data();
                 pairs += ',';
                 pairs += decimal(point.y).data();
-                limit(pairs.size() > out.l.text);
+                limit(pairs.size() > out.limits.text);
             }
             attr("points", pairs);
         } else if (auto m = std::get_if<Mask>(&s.geometry)) {
@@ -157,13 +176,13 @@ class Writer {
             std::string counts;
             for (auto n : m->counts) {
                 if (!(index++ % 2048)) {
-                    poll(out.l);
+                    poll(out.limits);
                 }
                 if (!counts.empty()) {
                     counts += ',';
                 }
                 counts += decimal(n).data();
-                limit(counts.size() > out.l.text);
+                limit(counts.size() > out.limits.text);
             }
             attr("rle", counts);
         }
@@ -177,7 +196,7 @@ class Writer {
 
 public:
     explicit Writer(Output &output) : out(output) {
-        if (!out.l.chunk) {
+        if (!out.limits.chunk) {
             throw std::invalid_argument("Empty CVAT chunk");
         }
         auto buf = xmlOutputBufferCreateIO(Output::send, nullptr, &out, nullptr);
@@ -190,14 +209,16 @@ public:
             throw std::bad_alloc();
         }
     }
+
     ~Writer() { out.discard = true; }
+
     void write(const Document &d) {
-        poll(out.l);
+        poll(out.limits);
         start("annotations");
         ok(xmlTextWriterWriteElement(w.get(), xml("version"), xml("1.1")));
         ok(xmlTextWriterWriteRaw(w.get(), xml(d.header.metadata.c_str())));
         for (auto &record : d.records) {
-            poll(out.l);
+            poll(out.limits);
             if (auto img = std::get_if<Image>(&record)) {
                 start("image");
                 attr("id", img->id);
@@ -230,10 +251,14 @@ public:
         ok(0);
     }
 };
+
 } // namespace
-uint64_t emit(const Document &d, const Limits &l, const io::Sink &sink, uint64_t *accepted) {
-    Output output{l, sink, accepted};
-    Writer(output).write(d);
+
+uint64_t emit(const Document &document, const Limits &limits, const io::Sink &sink,
+              uint64_t *accepted) {
+    Output output{limits, sink, accepted};
+    Writer(output).write(document);
     return output.bytes;
 }
+
 } // namespace didpix::fmt::cvat::detail

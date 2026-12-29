@@ -5,6 +5,8 @@ namespace didpix::geo {
 
 namespace {
 
+// Collinearity tests the entire line. Inclusive bounds on each axis restrict it to the closed
+// segment, even when its endpoints coincide.
 bool within(double a, double b, double v) {
     return std::min(a, b) <= v && v <= std::max(a, b);
 }

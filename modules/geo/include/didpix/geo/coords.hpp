@@ -128,7 +128,8 @@ inline bool finite(Point3 p) noexcept {
     return std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z);
 }
 
-template <class Point> inline void require_finite(Point p) {
+template <class Point>
+inline void require_finite(Point p) {
     if (!finite(p)) {
         throw std::invalid_argument("Nonfinite point");
     }
@@ -223,11 +224,16 @@ constexpr Vec3 cross(Vec3 a, Vec3 b) {
     return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
 }
 
+/// Return the Euclidean length in the vector's own units.
 [[nodiscard]] double norm(Vec2 v);
+
+/// Return the Euclidean length including the third axis.
 [[nodiscard]] double norm(Vec3 v);
 
 /// A zero vector has no direction. Nonfinite components throw std::invalid_argument.
 [[nodiscard]] Vec2 unit(Vec2 v);
+
+/// Normalize a spatial direction. A zero vector has no direction.
 [[nodiscard]] Vec3 unit(Vec3 v);
 
 } // namespace didpix::geo

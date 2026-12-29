@@ -7,7 +7,9 @@
 #include <algorithm>
 
 namespace didpix::media::cloud {
+
 namespace {
+
 void check(int status) {
     if (status) {
         throw Corrupt("LASzip operation failed");
@@ -18,24 +20,30 @@ struct Handle {
     laszip_POINTER ptr = nullptr;
     laszip_header_struct *header = nullptr;
     laszip_point_struct *point = nullptr;
+
     Handle() { check(laszip_create(&ptr)); }
+
     void bind() {
         check(laszip_get_header_pointer(ptr, &header));
         check(laszip_get_point_pointer(ptr, &point));
     }
+
     // Also finish the codec when validation, cancellation or a caller sink throws.
     using Close = decltype(&laszip_close_reader);
     Close close = nullptr;
+
     void finish() {
         auto fn = std::exchange(close, nullptr);
         check(fn(ptr));
     }
+
     ~Handle() {
         if (close) {
             close(ptr);
         }
         laszip_destroy(ptr);
     }
+
     Handle(const Handle &) = delete;
 };
 
@@ -48,7 +56,9 @@ class Output : public std::streambuf {
 public:
     Bytes bytes;
     bool exceeded = false;
-    explicit Output(const Limits &l) : limits(l) {}
+
+    explicit Output(const Limits &bounds) : limits(bounds) {}
+
     std::streamsize xsputn(const char *s, std::streamsize n) override {
         if (n < 0 || uint64_t(n) > limits.encoded - at) {
             exceeded = true;
@@ -63,6 +73,7 @@ public:
         at += n;
         return n;
     }
+
     int_type overflow(int_type ch) override {
         if (ch == traits_type::eof()) {
             return traits_type::not_eof(ch);
@@ -70,6 +81,7 @@ public:
         char c = static_cast<char>(ch);
         return xsputn(&c, 1) ? ch : traits_type::eof();
     }
+
     pos_type seekoff(off_type delta, std::ios::seekdir dir, std::ios::openmode) override {
         auto base = dir == std::ios::beg ? 0 : dir == std::ios::end ? bytes.size() : at;
         auto dest = base + delta;
@@ -79,6 +91,7 @@ public:
         at = dest;
         return pos_type(dest);
     }
+
     pos_type seekpos(pos_type pos, std::ios::openmode mode) override {
         return seekoff(pos, std::ios::beg, mode);
     }
@@ -111,7 +124,7 @@ std::vector<Spec> schema(int format, int extra) {
     return fields;
 }
 
-void decode(Handle &h, int fmt, Points &out, const Limits &l) {
+void decode(Handle &h, int fmt, Points &out, const Limits &limits) {
     std::vector<std::byte *> columns;
     for (auto &field : out.fields) {
         columns.push_back(field.values.write().flat().data());
@@ -119,7 +132,7 @@ void decode(Handle &h, int fmt, Points &out, const Limits &l) {
     bool modern = fmt >= 6;
     for (size_t i = 0; i < out.count; ++i) {
         if (!(i % 4096)) {
-            l.checkpoint();
+            limits.checkpoint();
         }
         check(laszip_read_point(h.ptr));
         double xyz[3];
@@ -158,6 +171,7 @@ void decode(Handle &h, int fmt, Points &out, const Limits &l) {
 struct Column {
     tensor::View view;
     std::span<const std::byte> bytes;
+
     double value(size_t i) const {
         double result = 0;
         tensor::visit(view.dtype(), [&]<class T>() {
@@ -166,7 +180,8 @@ struct Column {
         return result;
     }
 };
-void fill(const Points &in, Handle &h, Quantization q, const Limits &l) {
+
+void fill(const Points &in, Handle &h, Quantization q, const Limits &limits) {
     auto specs = schema(3, 0);
     std::array<std::optional<Column>, 13> columns;
     for (auto &f : in.fields) {
@@ -182,7 +197,7 @@ void fill(const Points &in, Handle &h, Quantization q, const Limits &l) {
     }
     for (size_t i = 0; i < in.count; ++i) {
         if (!(i % 4096)) {
-            l.checkpoint();
+            limits.checkpoint();
         }
         auto value = [&](int id, int max, int min = 0) {
             auto x = columns[id] ? columns[id]->value(i) : 0.;
@@ -230,9 +245,10 @@ void fill(const Points &in, Handle &h, Quantization q, const Limits &l) {
         check(laszip_update_inventory(h.ptr));
     }
 }
+
 } // namespace
 
-void las(std::istream &input, size_t batch, const PointSink &sink, const Limits &l) {
+void las(std::istream &input, size_t batch, const PointSink &sink, const Limits &limits) {
     Handle h;
     laszip_BOOL compressed = 0;
     check(laszip_open_reader_stream(h.ptr, input, &compressed));
@@ -244,26 +260,26 @@ void las(std::istream &input, size_t batch, const PointSink &sink, const Limits 
     }
     auto count = h.header->number_of_point_records ? uint64_t(h.header->number_of_point_records)
                                                    : h.header->extended_number_of_point_records;
-    l.check(count, 1, l.records);
+    limits.check(count, 1, limits.records);
     auto fields = schema(fmt, h.point->num_extra_bytes);
     for (size_t i = 0; i < count;) {
-        auto part = allocate(fields, i, std::min<size_t>(batch, count - i), l);
-        decode(h, fmt, part, l);
+        auto part = allocate(fields, i, std::min<size_t>(batch, count - i), limits);
+        decode(h, fmt, part, limits);
         i += part.count;
         sink(std::move(part));
     }
     h.finish();
 }
 
-Bytes write_las(const Points &p, bool compress, Quantization q, const Limits &l) {
-    l.check(p.count, 1, UINT32_MAX);
-    l.check(227, 1, l.encoded);
+Bytes write_las(const Points &points, bool compress, Quantization q, const Limits &limits) {
+    limits.check(points.count, 1, UINT32_MAX);
+    limits.check(227, 1, limits.encoded);
     for (int j = 0; j < 3; ++j) {
         if (!(q.step[j] > 0 && std::isfinite(q.step[j]) && std::isfinite(q.offset[j]))) {
             throw std::invalid_argument("Invalid LAS lattice");
         }
     }
-    Output buffer(l);
+    Output buffer(limits);
     std::ostream stream(&buffer);
     Handle h;
     h.bind();
@@ -273,7 +289,7 @@ Bytes write_las(const Points &p, bool compress, Quantization q, const Limits &l)
     head.header_size = head.offset_to_point_data = 227;
     head.point_data_format = 3;
     head.point_data_record_length = 34;
-    head.number_of_point_records = p.count;
+    head.number_of_point_records = points.count;
     head.x_scale_factor = q.step[0];
     head.y_scale_factor = q.step[1];
     head.z_scale_factor = q.step[2];
@@ -283,7 +299,7 @@ Bytes write_las(const Points &p, bool compress, Quantization q, const Limits &l)
     try {
         check(laszip_open_writer_stream(h.ptr, stream, compress, 0));
         h.close = laszip_close_writer;
-        fill(p, h, q, l);
+        fill(points, h, q, limits);
         h.finish();
     } catch (...) {
         if (!buffer.exceeded) {
@@ -295,4 +311,5 @@ Bytes write_las(const Points &p, bool compress, Quantization q, const Limits &l)
     }
     return std::move(buffer.bytes);
 }
+
 } // namespace didpix::media::cloud

@@ -97,15 +97,19 @@ class Preview {
 public:
     /// Pin validated changes without modifying the base or acknowledging a durable save.
     Preview(const Dataset &base, const Proposal &request, Limits = {});
+
     Id operation() const { return operation_; }
+
     Version expected() const { return expected_; }
 
     /// Inspect the proposed result before applying it to the current dataset.
     const Dataset &candidate() const & { return candidate_; }
+
     const Dataset &candidate() const && = delete;
 
     /// Inspect only touched records, in stable key order.
     std::span<const Difference> changes() const & { return changes_; }
+
     std::span<const Difference> changes() const && = delete;
 
     /// Identify manifest changes independently of per-sample differences.
@@ -113,6 +117,7 @@ public:
 
     /// Separate block sharing and payload copies from directory allocation.
     CopyStats copies() const { return copies_; }
+
     bool reversible() const { return before_.has_value(); }
 
     /// Reject a stale base even when a different dataset instance reports the same revision.

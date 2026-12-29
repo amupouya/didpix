@@ -3,7 +3,9 @@
 #include <algorithm>
 
 namespace didpix::fmt::coco {
+
 namespace {
+
 constexpr ResourceKey revision{2, 4};
 
 ExportKey key(Task task) {
@@ -44,6 +46,7 @@ Annotation instance() {
     a.extra = {{"attributes", R"({"name":"ر","ok":true})"}, {"empty", "null"}};
     return a;
 }
+
 } // namespace
 
 TEST(CocoWrite, AuthoredAreaRleAndIndependentShapeBindings) {
@@ -180,4 +183,5 @@ TEST(CocoWrite, AllResultDialectsUseExternalCatalog) {
         }
     }
 }
+
 } // namespace didpix::fmt::coco

@@ -6,7 +6,9 @@
 #include <system_error>
 
 namespace didpix::fmt {
+
 namespace {
+
 void check_names(const std::vector<std::string> &names) {
     std::set<std::string_view> unique;
     for (auto &name : names) {
@@ -15,6 +17,7 @@ void check_names(const std::vector<std::string> &names) {
         }
     }
 }
+
 void validate(const Profile &profile) {
     auto &k = profile.key;
     if (k.family.empty() || k.version.empty() || k.dialect.empty() || k.modality.empty() ||
@@ -33,19 +36,23 @@ void validate(const Profile &profile) {
         check_names(op.required);
     }
 }
+
 struct Facts {
     bool structural = false, missing = false, conflict = false;
 };
-void checkpoint(const ProbeLimits &l) {
-    if (l.stop.stop_requested()) {
+
+void checkpoint(const ProbeLimits &limits) {
+    if (limits.stop.stop_requested()) {
         throw std::system_error(std::make_error_code(std::errc::operation_canceled));
     }
 }
+
 } // namespace
 
 const Support &Profile::describe(Operation op) const & {
     return operations.at(static_cast<size_t>(op));
 }
+
 Profiles::Profiles(std::vector<Profile> entries) : entries_(std::move(entries)) {
     for (auto &p : entries_) {
         validate(p);
@@ -55,14 +62,16 @@ Profiles::Profiles(std::vector<Profile> entries) : entries_(std::move(entries)) 
         throw std::invalid_argument("Duplicate profile key");
     }
 }
+
 const Profile *Profiles::find(const ProfileKey &key) const & noexcept {
     auto it = std::ranges::lower_bound(entries_, key, {}, &Profile::key);
     return it != entries_.end() && it->key == key ? &*it : nullptr;
 }
+
 Match Profiles::match(std::span<const Evidence> facts, bool complete,
-                      const std::optional<ProfileKey> &selected, const ProbeLimits &l) const {
-    checkpoint(l);
-    if (facts.size() > l.observations) {
+                      const std::optional<ProfileKey> &selected, const ProbeLimits &limits) const {
+    checkpoint(limits);
+    if (facts.size() > limits.observations) {
         throw std::length_error("Probe observation limit");
     }
     Match result{Resolution::unknown, {}, {}};
@@ -75,7 +84,7 @@ Match Profiles::match(std::span<const Evidence> facts, bool complete,
     result.witnesses.reserve(facts.size());
     for (size_t i = 0; i < facts.size(); ++i) {
         if (!(i % 1024)) {
-            checkpoint(l);
+            checkpoint(limits);
         }
         auto &f = facts[i];
         if (selected && f.key != *selected) {
@@ -86,7 +95,7 @@ Match Profiles::match(std::span<const Evidence> facts, bool complete,
             throw std::invalid_argument("Invalid probe evidence");
         }
         auto pos = static_cast<size_t>(p - entries_.data());
-        if (states.size() == l.candidates && !states.contains(pos)) {
+        if (states.size() == limits.candidates && !states.contains(pos)) {
             throw std::length_error("Probe candidate limit");
         }
         auto &s = states[pos];
@@ -118,7 +127,8 @@ Match Profiles::match(std::span<const Evidence> facts, bool complete,
     } else {
         result.state = Resolution::unique;
     }
-    checkpoint(l);
+    checkpoint(limits);
     return result;
 }
+
 } // namespace didpix::fmt

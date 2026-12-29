@@ -25,6 +25,8 @@ void median(View a, Writable b, int size) {
     cv::medianBlur(detail::mat(a), detail::mat(b), size);
 }
 
+// Unsharp masking uses the difference from a blurred copy, so the original pixels must remain
+// available until the final blend.
 void sharpen(View a, Writable b, int size, double amount, double sigma) {
     if (!std::isfinite(amount) || amount < 0 || amount > 64) {
         throw std::invalid_argument("Invalid sharpening amount");

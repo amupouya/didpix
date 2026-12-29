@@ -1,25 +1,42 @@
 #include <didpix/fmt/cvat.hpp>
 #include <gtest/gtest.h>
+
 namespace didpix::fmt::cvat {
+
 namespace {
+
 io::Reader source(std::string_view text) {
     return io::Reader(std::as_bytes(std::span(text)));
 }
+
 const ExportKey key{profile(Mode::image).key, {1, 2}, {2, 3}, {3, 4}, {4, 5}, {5, 6},
                     "source coordinates"};
-const std::string prefix =
-    R"(<annotations><version>1.1</version><meta><task><id>8</id><mode>annotation</mode><extra>v</extra></task></meta>)";
+const std::string prefix = R"(<annotations><version>1.1</version><meta><task><id>8</id>)"
+                           R"(<mode>annotation</mode><extra>v</extra></task></meta>)";
 const std::string all =
-    prefix + R"(<image id="0" name="a&amp;b.png" width="12" height="8" vendor="x">
-<tag label="آسمان"><attribute name="weather">a &amp; b</attribute></tag>
-<box label="person" xtl="-0.5" ytl="0" xbr="4" ybr="5" z_order="-1" group_id="0" occluded="1" source="manual"/>
-<polygon label="area" points="1,1;3,1;3,4;1,4"/>
-<polyline label="road" points="1,2;4,6"/>
-<points label="tip" points="2,4;5,2"/>
-<skeleton label="hand"><points label="p1" points="1,4" outside="1"/><points label="p2" points="8,1"/></skeleton>
-<mask label="region" left="4" top="3" width="3" height="2" rle="0, 1, 1, 3, 1"/>
-<ellipse label="thing" cx="4" cy="3" rx="6" ry="1"/></image></annotations>)";
+    prefix + R"(<image id="0" name="a&amp;b.png" width="12" height="8" vendor="x">)"
+             "\n"
+             R"(<tag label="آسمان"><attribute name="weather">a &amp; b</attribute></tag>)"
+             "\n"
+             R"(<box label="person" xtl="-0.5" ytl="0" xbr="4" ybr="5" z_order="-1" )"
+             R"(group_id="0" occluded="1" source="manual"/>)"
+             "\n"
+             R"(<polygon label="area" points="1,1;3,1;3,4;1,4"/>)"
+             "\n"
+             R"(<polyline label="road" points="1,2;4,6"/>)"
+             "\n"
+             R"(<points label="tip" points="2,4;5,2"/>)"
+             "\n"
+             R"(<skeleton label="hand"><points label="p1" points="1,4" outside="1"/>)"
+             R"(<points label="p2" points="8,1"/></skeleton>)"
+             "\n"
+             R"(<mask label="region" left="4" top="3" width="3" height="2" )"
+             R"(rle="0, 1, 1, 3, 1"/>)"
+             "\n"
+             R"(<ellipse label="thing" cx="4" cy="3" rx="6" ry="1"/></image></annotations>)";
+
 } // namespace
+
 TEST(CvatImage, KnownGeometryAndOffsets) {
     auto d = read(source(all), {.chunk = 7});
     EXPECT_EQ(d.header.task, 8u);
@@ -51,6 +68,7 @@ TEST(CvatImage, KnownGeometryAndOffsets) {
         EXPECT_THROW((void)geometry(s[i], img.extent), Invalid);
     }
 }
+
 TEST(CvatImage, CheckedStreamingAndExtensions) {
     auto p = check(read(source(all)), key, {}, {}, {.chunk = 13});
     std::string bytes;
@@ -83,6 +101,7 @@ TEST(CvatImage, CheckedStreamingAndExtensions) {
     std::get<Image>(d.records[0]).extra.emplace_back("vendor bad", "bad");
     EXPECT_THROW((void)check(d, key), Invalid);
 }
+
 TEST(CvatImage, LimitsAndInvalidXml) {
     EXPECT_THROW((void)scan(source(all), {}, {.points = 5}), std::length_error);
     EXPECT_THROW((void)scan(source(all), {}, {.counts = 4}), std::length_error);
@@ -95,14 +114,15 @@ TEST(CvatImage, LimitsAndInvalidXml) {
                  Invalid);
     EXPECT_THROW(
         (void)scan(source(
-            prefix +
-            R"(<image id="1" name="a" width="1" height="1"><mask label="m" width="1" height="1" left="0" top="0" rle="0,2"/></image></annotations>)")),
+            prefix + R"(<image id="1" name="a" width="1" height="1"><mask label="m" width="1" )"
+                     R"(height="1" left="0" top="0" rle="0,2"/></image></annotations>)")),
         Invalid);
     auto version = all;
     version.replace(version.find("1.1"), 3, "2.0");
     EXPECT_EQ(probe(source(version), {2, 1})[0].signal, Signal::contradicts);
     EXPECT_EQ(probe(source(all), {2, 1})[0].signal, Signal::structure);
 }
+
 TEST(CvatImage, BoundedScanAndCancellation) {
     auto xml = prefix;
     for (int i = 0; i < 512; ++i) {
@@ -126,4 +146,5 @@ TEST(CvatImage, BoundedScanAndCancellation) {
                  std::system_error);
     EXPECT_EQ(count, 31u);
 }
+
 } // namespace didpix::fmt::cvat

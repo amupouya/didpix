@@ -30,6 +30,9 @@ void tone(View a, Writable b, std::span<const Curve> curves) {
             lut[x * n + c] = c == 3 ? x : curves[curves.size() == 1 ? 0 : c][x];
         }
     }
+
+    // The table is indexed by intensity first and channel second. An identity alpha column
+    // preserves transparency.
     cv::LUT(detail::mat(a), cv::Mat(1, 256, CV_8UC(n), lut.data()), detail::mat(b));
 }
 

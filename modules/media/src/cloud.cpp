@@ -12,8 +12,10 @@
 #include <set>
 
 namespace didpix::media {
+
 namespace cloud {
 namespace {
+
 // Buffer line-oriented formats and let LASzip perform bounded random reads
 // against the same handle. tellg refers to unread bytes, not the next refill.
 class Buffer : public std::streambuf {
@@ -22,13 +24,15 @@ class Buffer : public std::streambuf {
     std::array<char, 32768> block;
 
 public:
-    Buffer(io::Reader r, const Limits &l)
-        : reader(r.window({r.tell(), r.remaining()})), limits(l) {}
+    Buffer(io::Reader r, const Limits &bounds)
+        : reader(r.window({r.tell(), r.remaining()})), limits(bounds) {}
+
     int_type underflow() override {
         auto n = reader.read(std::as_writable_bytes(std::span(block)), limits.stop);
         setg(block.data(), block.data(), block.data() + n);
         return n ? traits_type::to_int_type(*gptr()) : traits_type::eof();
     }
+
     pos_type seekoff(off_type delta, std::ios::seekdir dir, std::ios::openmode) override {
         if (dir == std::ios::cur && gptr()) {
             reader.seek(reader.tell() - (egptr() - gptr()));
@@ -39,6 +43,7 @@ public:
         setg(nullptr, nullptr, nullptr);
         return pos_type(reader.tell());
     }
+
     pos_type seekpos(pos_type pos, std::ios::openmode mode) override {
         return seekoff(pos, std::ios::beg, mode);
     }
@@ -49,12 +54,14 @@ struct Encoding {
     std::string_view ply, alias;
     char code;
 };
+
 constexpr Encoding types[]{
     {Type::u8, "uchar", "uint8", 'U'},    {Type::i8, "char", "int8", 'I'},
     {Type::u16, "ushort", "uint16", 'U'}, {Type::i16, "short", "int16", 'I'},
     {Type::u32, "uint", "uint32", 'U'},   {Type::i32, "int", "int32", 'I'},
     {Type::u64, "uint64", "uint64", 'U'}, {Type::i64, "int64", "int64", 'I'},
     {Type::f32, "float", "float32", 'F'}, {Type::f64, "double", "float64", 'F'}};
+
 Type resolve(std::string_view name, size_t size = 0) {
     for (auto e : types) {
         if (size ? (name.size() == 1 && name[0] == e.code && size == tensor::width(e.type))
@@ -64,7 +71,9 @@ Type resolve(std::string_view name, size_t size = 0) {
     }
     throw Unsupported("Unsupported point property");
 }
-template <class T> T number(std::string_view s) {
+
+template <class T>
+T number(std::string_view s) {
     T value{};
     auto [p, ec] = std::from_chars(s.data(), s.data() + s.size(), value);
     if (ec != std::errc{} || p != s.data() + s.size()) {
@@ -72,12 +81,15 @@ template <class T> T number(std::string_view s) {
     }
     return value;
 }
+
 struct Header {
     std::vector<Spec> fields;
     size_t count = 0;
     bool binary = false, big = false;
 };
+
 using Words = std::vector<std::string>;
+
 Words line(std::istream &in, size_t &left) {
     std::string text;
     for (;;) {
@@ -96,6 +108,7 @@ Words line(std::istream &in, size_t &left) {
     std::istringstream parser(text);
     return {std::istream_iterator<std::string>(parser), std::istream_iterator<std::string>()};
 }
+
 Header ply(std::istream &in, size_t left) {
     Header h;
     if (line(in, left) != Words{"ply"}) {
@@ -129,6 +142,7 @@ Header ply(std::istream &in, size_t left) {
         }
     }
 }
+
 Header pcd(std::istream &in, size_t left) {
     std::map<std::string, Words> tags;
     for (;;) {
@@ -176,6 +190,7 @@ Header pcd(std::istream &in, size_t left) {
     }
     return h;
 }
+
 void validate(std::span<const Spec> specs) {
     std::set<std::string_view> names;
     for (auto &f : specs) {
@@ -192,7 +207,7 @@ void validate(std::span<const Spec> specs) {
     }
 }
 
-void read_fields(std::istream &in, const Header &h, Points &out, const Limits &l) {
+void read_fields(std::istream &in, const Header &h, Points &out, const Limits &limits) {
     std::vector<std::span<std::byte>> columns;
     for (auto &field : out.fields) {
         columns.push_back(field.values.write().flat());
@@ -200,7 +215,7 @@ void read_fields(std::istream &in, const Header &h, Points &out, const Limits &l
     std::array<char, 128> token{};
     for (size_t i = 0; i < out.count; ++i) {
         if (!(i % 4096)) {
-            l.checkpoint();
+            limits.checkpoint();
         }
         for (size_t j = 0; j < h.fields.size(); ++j) {
             auto &f = h.fields[j];
@@ -267,22 +282,24 @@ std::string header(std::span<const Spec> fields, size_t count, bool ply) {
     }
     return s.str();
 }
+
 } // namespace
 
-Points allocate(std::span<const Spec> fields, uint64_t first, size_t count, const Limits &l) {
+Points allocate(std::span<const Spec> fields, uint64_t first, size_t count, const Limits &limits) {
     Points result{first, count, {}};
-    size_t remaining = l.decoded;
+    size_t remaining = limits.decoded;
     for (auto &f : fields) {
-        auto bytes = l.check(f.components, tensor::width(f.type), remaining);
-        remaining -= l.check(count, bytes, remaining);
+        auto bytes = limits.check(f.components, tensor::width(f.type), remaining);
+        remaining -= limits.check(count, bytes, remaining);
         tensor::Shape shape{count};
         if (f.components > 1) {
             shape.push_back(f.components);
         }
-        result.fields.push_back({f.name, tensor::Tensor(f.type, shape, l.decoded)});
+        result.fields.push_back({f.name, tensor::Tensor(f.type, shape, limits.decoded)});
     }
     return result;
 }
+
 } // namespace cloud
 
 scene::Attributes Points::attributes(scene::Source source) const & {
@@ -298,60 +315,62 @@ scene::Attributes Points::attributes(scene::Source source) const & {
     return {source, count, std::move(columns), std::move(ids)};
 }
 
-void read_cloud(io::Reader r, size_t batch, const PointSink &sink, const Limits &l) {
+void read_cloud(io::Reader reader, size_t batch, const PointSink &sink, const Limits &limits) {
     if (!batch || !sink) {
         throw std::invalid_argument("Invalid point delivery");
     }
-    auto format = probe(r, l);
-    cloud::Buffer buffer(r, l);
+    auto format = probe(reader, limits);
+    cloud::Buffer buffer(reader, limits);
     std::istream stream(&buffer);
     stream.exceptions(std::ios::badbit);
     if (format == Format::las || format == Format::laz) {
-        return cloud::las(stream, batch, sink, l);
+        return cloud::las(stream, batch, sink, limits);
     }
     if (format != Format::ply && format != Format::pcd) {
         throw Unsupported("Unknown point format");
     }
-    auto h = format == Format::ply ? cloud::ply(stream, l.header) : cloud::pcd(stream, l.header);
+    auto h = format == Format::ply ? cloud::ply(stream, limits.header)
+                                   : cloud::pcd(stream, limits.header);
     cloud::validate(h.fields);
-    l.check(h.count, 1, l.records);
+    limits.check(h.count, 1, limits.records);
     for (size_t i = 0; i < h.count;) {
-        auto part = cloud::allocate(h.fields, i, std::min(batch, h.count - i), l);
-        cloud::read_fields(stream, h, part, l);
+        auto part = cloud::allocate(h.fields, i, std::min(batch, h.count - i), limits);
+        cloud::read_fields(stream, h, part, limits);
         i += part.count;
         sink(std::move(part));
     }
 }
-Bytes encode_cloud(const Points &p, Format format, const Limits &l, Quantization q) {
-    l.check(p.count, 1, l.records);
+
+Bytes encode_cloud(const Points &points, Format format, const Limits &limits, Quantization q) {
+    limits.check(points.count, 1, limits.records);
     std::vector<cloud::Spec> specs;
     std::vector<std::span<const std::byte>> columns;
     size_t size = 0;
-    for (auto &f : p.fields) {
+    for (auto &f : points.fields) {
         auto view = f.values.read();
         auto &shape = view.layout().shape();
-        if (shape.empty() || shape.size() > 2 || shape[0] != p.count) {
+        if (shape.empty() || shape.size() > 2 || shape[0] != points.count) {
             throw std::invalid_argument("Invalid point shape");
         }
         specs.push_back({f.name, view.dtype(), shape.size() == 1 ? 1 : shape[1]});
         columns.push_back(view.flat());
-        size += l.check(view.flat().size(), 1, l.decoded - size);
+        size += limits.check(view.flat().size(), 1, limits.decoded - size);
     }
     cloud::validate(specs);
     if (format == Format::las || format == Format::laz) {
-        return cloud::write_las(p, format == Format::laz, q, l);
+        return cloud::write_las(points, format == Format::laz, q, limits);
     }
     if (format != Format::ply && format != Format::pcd) {
         throw Unsupported("Point output format");
     }
-    auto text = cloud::header(specs, p.count, format == Format::ply);
-    l.check(text.size(), 1, std::min(l.header, l.encoded));
-    Bytes out(text.size() + l.check(size, 1, l.encoded - text.size()));
+    auto text = cloud::header(specs, points.count, format == Format::ply);
+    limits.check(text.size(), 1, std::min(limits.header, limits.encoded));
+    Bytes out(text.size() + limits.check(size, 1, limits.encoded - text.size()));
     std::memcpy(out.data(), text.data(), text.size());
     auto dst = out.data() + text.size();
-    for (size_t i = 0; i < p.count; ++i) {
+    for (size_t i = 0; i < points.count; ++i) {
         if (!(i % 4096)) {
-            l.checkpoint();
+            limits.checkpoint();
         }
         for (size_t j = 0; j < columns.size(); ++j) {
             auto width = tensor::width(specs[j].type);
@@ -367,4 +386,5 @@ Bytes encode_cloud(const Points &p, Format format, const Limits &l, Quantization
     }
     return out;
 }
+
 } // namespace didpix::media

@@ -2,15 +2,21 @@
 #include "json.hpp"
 #include <algorithm>
 #include <cmath>
+
 namespace didpix::fmt::nus {
+
 namespace {
+
 using namespace detail;
 using J = json::Value;
+
 struct Reader {
     Kind kind;
     const J &row;
     std::string token;
+
     [[noreturn]] void fail(const char *key) const { throw Invalid(kind, token, key); }
+
     const J &get(const char *k) const {
         auto it = row.FindMember(k);
         if (it == row.MemberEnd()) {
@@ -18,6 +24,7 @@ struct Reader {
         }
         return it->value;
     }
+
     std::string str(const char *k, bool empty = false) const {
         auto &v = get(k);
         if (!v.IsString() || (!empty && !v.GetStringLength())) {
@@ -25,6 +32,7 @@ struct Reader {
         }
         return std::string(json::text(v));
     }
+
     Strings strings(const char *k) const {
         auto &a = get(k);
         if (!a.IsArray()) {
@@ -40,6 +48,7 @@ struct Reader {
         }
         return out;
     }
+
     uint64_t count(const char *k) const {
         auto &v = get(k);
         if (!v.IsUint64()) {
@@ -47,6 +56,7 @@ struct Reader {
         }
         return v.GetUint64();
     }
+
     int64_t tick() const {
         auto &v = get("timestamp");
         if (!v.IsInt64()) {
@@ -54,6 +64,7 @@ struct Reader {
         }
         return v.GetInt64();
     }
+
     std::string path() const {
         auto file = str("filename");
         try {
@@ -63,7 +74,9 @@ struct Reader {
         }
         return file;
     }
-    template <size_t N> std::array<double, N> numbers(const J &v, const char *key) const {
+
+    template <size_t N>
+    std::array<double, N> numbers(const J &v, const char *key) const {
         if (!v.IsArray() || v.Size() != N) {
             fail(key);
         }
@@ -76,6 +89,7 @@ struct Reader {
         }
         return out;
     }
+
     Rigid pose() const {
         auto [x, y, z] = numbers<3>(get("translation"), "translation");
         auto [w, a, b, c] = numbers<4>(get("rotation"), "rotation");
@@ -84,7 +98,9 @@ struct Reader {
         }
         return {{x, y, z}, geo::Rotation(w, a, b, c)};
     }
+
     Chain chain() const { return {str("prev", true), str("next", true)}; }
+
     Payload decode() const {
         switch (kind) {
         case Kind::scene:
@@ -171,10 +187,11 @@ struct Reader {
         fail("kind");
     }
 };
+
 /// Parse one object at a time and retain the original slice, preserving
 /// decimal spelling, extension fields and exact 64-bit values on export.
-std::vector<Row> parse(Kind kind, Text data, const Limits &l) {
-    limit(data.size() > l.table || data.size() > l.bytes);
+std::vector<Row> parse(Kind kind, Text data, const Limits &limits) {
+    limit(data.size() > limits.table || data.size() > limits.bytes);
     std::vector<Row> rows;
     auto skip = [&] {
         data.remove_prefix(std::min(data.size(), data.find_first_not_of(" \n\t\r")));
@@ -188,18 +205,18 @@ std::vector<Row> parse(Kind kind, Text data, const Limits &l) {
         skip();
     };
     take('[');
-    size_t values = l.values;
+    size_t values = limits.values;
     if (!data.starts_with(']')) {
         while (true) {
-            poll(l);
-            limit(rows.size() >= l.rows);
+            poll(limits);
+            limit(rows.size() >= limits.rows);
             if (!data.starts_with('{')) {
                 throw Invalid(kind, {}, "row");
             }
             json::Doc doc;
             rapidjson::MemoryStream input(data.data(), data.size());
             auto load = [&](json::Doc &out) {
-                json::Guard guard{out, {l.table, 64, values, l.field, l.stop}};
+                json::Guard guard{out, {limits.table, 64, values, limits.field, limits.stop}};
                 rapidjson::Reader parser;
                 if (!parser.Parse<rapidjson::kParseStopWhenDoneFlag |
                                   rapidjson::kParseValidateEncodingFlag |
@@ -229,22 +246,26 @@ std::vector<Row> parse(Kind kind, Text data, const Limits &l) {
     }
     return rows;
 }
+
 } // namespace
-std::vector<Row> read(Table table, const Limits &l) {
-    poll(l);
+
+std::vector<Row> read(Table table, const Limits &limits) {
+    poll(limits);
     (void)name(table.kind);
     auto &input = table.source;
-    limit(input.remaining() > l.table || input.remaining() > l.bytes);
+    limit(input.remaining() > limits.table || input.remaining() > limits.bytes);
     if (!input.remaining()) {
         throw Invalid(table.kind, {}, "empty file");
     }
     auto view = [&](std::span<const std::byte> bytes) {
-        return parse(table.kind, {reinterpret_cast<const char *>(bytes.data()), bytes.size()}, l);
+        return parse(table.kind, {reinterpret_cast<const char *>(bytes.data()), bytes.size()},
+                     limits);
     };
     if (auto bytes = input.borrowed()) {
         return view(*bytes);
     }
-    auto data = input.take(input.remaining(), l.table, l.stop);
+    auto data = input.take(input.remaining(), limits.table, limits.stop);
     return view(data);
 }
+
 } // namespace didpix::fmt::nus

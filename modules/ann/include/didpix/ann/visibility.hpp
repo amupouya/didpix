@@ -61,7 +61,9 @@ class Views {
 public:
     /// Validate and order observations for exact per-view lookup.
     explicit Views(std::vector<Observation> rows);
+
     [[nodiscard]] std::span<const Observation> rows() const & noexcept { return rows_; }
+
     std::span<const Observation> rows() const && = delete;
 
     /// Return a borrowed observation, or null when no exact key is present.

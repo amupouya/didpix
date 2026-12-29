@@ -8,5 +8,7 @@ AllowShortFunctionsOnASingleLine: Inline
 AllowShortIfStatementsOnASingleLine: Never
 AllowShortLoopsOnASingleLine: false
 InsertBraces: true
-SeparateDefinitionBlocks: Leave
+SeparateDefinitionBlocks: Always
 PointerAlignment: Right
+AllowShortEnumsOnASingleLine: true
+BreakTemplateDeclarations: Yes

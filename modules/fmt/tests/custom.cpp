@@ -1,13 +1,18 @@
 #include <didpix/fmt/custom.hpp>
 #include <gtest/gtest.h>
+
 namespace didpix::fmt::custom {
+
 namespace {
+
 io::Reader source(Text text) {
     return io::Reader(std::as_bytes(std::span(text)));
 }
+
 ExportKey key(const Mapping &m) {
     return {profile(m).key, {1, 2}, {2, 3}, m.spec().revision, {4, 5}, {5, 6}, "mapping v1"};
 }
+
 std::string emit(const Mapping &m, std::vector<Row> rows) {
     auto e = check(std::move(rows), m, key(m), {}, {}, {.chunk = 8});
     std::string text;
@@ -18,7 +23,9 @@ std::string emit(const Mapping &m, std::vector<Row> rows) {
     EXPECT_EQ(n, text.size());
     return text;
 }
+
 } // namespace
+
 TEST(CustomCSV, QuotedHeadersAndDistinctPresence) {
     Spec s{"labels",
            {3, 4},
@@ -49,6 +56,7 @@ TEST(CustomCSV, QuotedHeadersAndDistinctPresence) {
     EXPECT_THROW((void)check(rows, m, key(m)), Invalid);
     EXPECT_THROW((void)read(source("sample,sample\nx,y"), m), Invalid);
 }
+
 TEST(CustomCSV, TabAndExplicitEscapeDialect) {
     Spec s{"tags",
            {2, 3},
@@ -65,6 +73,7 @@ TEST(CustomCSV, TabAndExplicitEscapeDialect) {
     Mapping other(s);
     EXPECT_TRUE(emit(other, rows).starts_with("caption|tags\n"));
 }
+
 TEST(CustomJSON, NestedObjectsArraysAndExtensions) {
     Spec s{"views",
            {3, 9},
@@ -79,8 +88,8 @@ TEST(CustomJSON, NestedObjectsArraysAndExtensions) {
            {},
            {{"vehicle"}, {"car", "vehicle"}, {"bike", "vehicle"}}};
     Mapping m(s);
-    auto data =
-        R"([{"id":9007199254740993,"views":[{"note":"keep"},{"box":[4,8,2,3]}],"tags":["car","bike"],"a/b":0,"null":null,"extra":{"x":7}}])";
+    auto data = R"([{"id":9007199254740993,"views":[{"note":"keep"},{"box":[4,8,2,3]}],)"
+                R"("tags":["car","bike"],"a/b":0,"null":null,"extra":{"x":7}}])";
     auto rows = read(source(data), m);
     EXPECT_EQ(std::get<uint64_t>(rows[0].cells[0]), 9007199254740993ull);
     EXPECT_EQ(box(rows[0], m, "region"), (geo::XYXY{4, 8, 6, 11}));
@@ -97,6 +106,7 @@ TEST(CustomJSON, NestedObjectsArraysAndExtensions) {
     s.vocabulary[0].parent = "bike";
     EXPECT_THROW((void)Mapping(s), Invalid);
 }
+
 TEST(CustomJSON, LineBoundariesLimitsAndCancellation) {
     Mapping m({"events",
                {8, 2},
@@ -132,6 +142,7 @@ TEST(CustomJSON, LineBoundariesLimitsAndCancellation) {
     EXPECT_THROW((void)read(source(R"({"n":"7"})"), m), Invalid);
     EXPECT_THROW((void)read(source(R"({"n":1,"a":{"b":[]}})"), m, {.depth = 2}), std::length_error);
 }
+
 TEST(CustomJSON, WriterConflictsAndApproval) {
     Spec s{"reverse", {3, 8}, Format::jsonl, {{"x", "/a", Type::integer}, {"y", "/b", Type::text}}};
     s.fields[0].output = "/b";
@@ -173,4 +184,5 @@ TEST(CustomJSON, WriterConflictsAndApproval) {
                  std::runtime_error);
     EXPECT_EQ(accepted, 3u);
 }
+
 } // namespace didpix::fmt::custom

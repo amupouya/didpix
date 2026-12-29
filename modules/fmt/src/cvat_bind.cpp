@@ -3,21 +3,24 @@
 #include <numbers>
 
 namespace didpix::fmt::cvat {
+
 namespace {
-bool outside(const Shape &s) {
-    return s.outside.value_or(false) ||
-           (s.kind == Kind::skeleton && !s.elements.empty() &&
-            std::ranges::all_of(s.elements, [](auto &e) { return e.outside.value_or(false); }));
+
+bool outside(const Shape &shape) {
+    return shape.outside.value_or(false) ||
+           (shape.kind == Kind::skeleton && !shape.elements.empty() &&
+            std::ranges::all_of(shape.elements, [](auto &e) { return e.outside.value_or(false); }));
 }
-ann::Geometry project(const Shape &s, mask::Shape extent, std::span<const ann::LandmarkId> labels,
-                      const Limits &l) {
-    const auto angle = s.rotation.value_or(0);
-    if (angle != 0 && s.kind != Kind::box) {
+
+ann::Geometry project(const Shape &shape, mask::Shape extent,
+                      std::span<const ann::LandmarkId> labels, const Limits &limits) {
+    const auto angle = shape.rotation.value_or(0);
+    if (angle != 0 && shape.kind != Kind::box) {
         throw Invalid("unsupported rotated geometry");
     }
-    switch (s.kind) {
+    switch (shape.kind) {
     case Kind::box: {
-        auto box = std::get<geo::XYXY>(s.geometry);
+        auto box = std::get<geo::XYXY>(shape.geometry);
         if (angle == 0) {
             return box;
         }
@@ -26,14 +29,14 @@ ann::Geometry project(const Shape &s, mask::Shape extent, std::span<const ann::L
     }
     case Kind::polygon: {
         geo::Polys p(1);
-        p.front().shell = std::get<Points>(s.geometry);
+        p.front().shell = std::get<Points>(shape.geometry);
         if (geo::validate(p).issue != geo::PolyIssue::none) {
             throw Invalid("polygon topology");
         }
         return p;
     }
     case Kind::polyline:
-        return std::get<Points>(s.geometry);
+        return std::get<Points>(shape.geometry);
     case Kind::skeleton:
     case Kind::points: {
         ann::Joints2 joints;
@@ -49,10 +52,10 @@ ann::Geometry project(const Shape &s, mask::Shape extent, std::span<const ann::L
                 joints.push_back({labels[joints.size()], point});
             }
         };
-        if (s.kind == Kind::points) {
-            add(s);
+        if (shape.kind == Kind::points) {
+            add(shape);
         } else {
-            for (auto &child : s.elements) {
+            for (auto &child : shape.elements) {
                 add(child);
             }
         }
@@ -62,15 +65,17 @@ ann::Geometry project(const Shape &s, mask::Shape extent, std::span<const ann::L
         return joints;
     }
     case Kind::mask: {
-        auto &m = std::get<Mask>(s.geometry);
+        auto &m = std::get<Mask>(shape.geometry);
         return ann::Region{
-            rle::cvat(extent, m.crop, m.counts, {.counts = l.counts, .stop = l.stop})};
+            rle::cvat(extent, m.crop, m.counts, {.counts = limits.counts, .stop = limits.stop})};
     }
     default:
         throw Invalid("no native geometry for tag or ellipse");
     }
 }
+
 } // namespace
+
 Observation lookup(const Track &track, Id frame) {
     auto it = std::ranges::lower_bound(track.keys, frame, {}, &Shape::frame);
     if (it == track.keys.end() || it->frame != frame) {
@@ -78,19 +83,21 @@ Observation lookup(const Track &track, Id frame) {
     }
     return {outside(*it) ? State::barrier : State::observation, size_t(it - track.keys.begin())};
 }
+
 ann::Geometry geometry(const Shape &s, mask::Shape extent, std::span<const ann::LandmarkId> labels,
-                       const Limits &l) {
+                       const Limits &limits) {
     detail::frame(extent);
     Report report{{Mode::image, {}}};
-    detail::Validator validator(report, l);
+    detail::Validator validator(report, limits);
     validator.shape(s, extent, s.frame.has_value());
-    return project(s, extent, labels, l);
+    return project(s, extent, labels, limits);
 }
+
 ann::Track bind(const Track &track, const Ids &identities, const Scope &scope,
                 ann::ObjectKey object, mask::Shape extent, std::span<const Frame> frames,
-                std::span<const ann::LandmarkId> labels, const Limits &l) {
+                std::span<const ann::LandmarkId> labels, const Limits &limits) {
     detail::frame(extent);
-    detail::poll(l);
+    detail::poll(limits);
     if (scope.kind != Entity::track || !scope.sensor || frames.empty() ||
         frames.size() != track.keys.size()) {
         throw Invalid("frame bindings");
@@ -100,12 +107,12 @@ ann::Track bind(const Track &track, const Ids &identities, const Scope &scope,
         throw Invalid("track identity");
     }
     Report report{{Mode::video, {}, {}, extent}};
-    detail::Validator validator(report, l);
+    detail::Validator validator(report, limits);
     validator.track(track);
     std::vector<ann::Keyframe> keys;
     keys.reserve(frames.size());
     for (size_t i = 0; i < frames.size(); ++i) {
-        detail::poll(l);
+        detail::poll(limits);
         auto &f = frames[i];
         auto &s = track.keys[i];
         if (f.ordinal != s.frame || f.source.sensor != *scope.sensor ||
@@ -121,8 +128,8 @@ ann::Track bind(const Track &track, const Ids &identities, const Scope &scope,
         }
         auto space = f.space;
         space.view = f.source;
-        auto attachment = std::make_shared<const ann::Attachment>(
-            ann::Attachment{f.shape, object, f.revision, space, project(s, extent, labels, l)});
+        auto attachment = std::make_shared<const ann::Attachment>(ann::Attachment{
+            f.shape, object, f.revision, space, project(s, extent, labels, limits)});
         auto visibility = outside(s)                   ? ann::Visibility::outside
                           : s.occluded.value_or(false) ? ann::Visibility::occluded
                                                        : ann::Visibility::visible;
@@ -131,4 +138,5 @@ ann::Track bind(const Track &track, const Ids &identities, const Scope &scope,
     }
     return ann::Track(id->local, object.id, std::move(keys));
 }
+
 } // namespace didpix::fmt::cvat

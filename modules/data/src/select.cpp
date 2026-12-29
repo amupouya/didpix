@@ -12,10 +12,10 @@ void require(bool ok) {
     }
 }
 
-std::size_t storage(std::size_t n, std::size_t width, Limits l) {
-    l.check(n);
+std::size_t storage(std::size_t n, std::size_t width, Limits limits) {
+    limits.check(n);
     std::size_t bytes = 0;
-    l.charge(bytes, n, width);
+    limits.charge(bytes, n, width);
     return bytes;
 }
 
@@ -357,25 +357,26 @@ Truth compare(Value x, const Term &t) {
     return truth(std::ranges::any_of(t.args, [&](auto &arg) { return x == literal(arg); }));
 }
 
-Truth test_labels(const Sample &r, const Term &t, std::optional<Focus> focus) {
-    auto labels = r.labels;
+Truth test_labels(const Sample &sample, const Term &t, std::optional<Focus> focus) {
+    auto labels = sample.labels;
     if (focus) {
         labels =
             std::span<const Label>(std::ranges::equal_range(labels, *focus, {}, &Label::focus));
     }
     for (auto &a : labels) {
-        auto value = t.field == Field::label ? a.label : Id(r.document(a.focus.document)->layer);
+        auto value =
+            t.field == Field::label ? a.label : Id(sample.document(a.focus.document)->layer);
         if (compare(value, t) == Truth::yes) {
             return Truth::yes;
         }
     }
-    return r.labels_complete ? Truth::no : Truth::unknown;
+    return sample.labels_complete ? Truth::no : Truth::unknown;
 }
 
 // Absence of examination data cannot prove that the requested state is false.
-Truth test_coverage(const Sample &r, const Term &t, std::optional<Focus> focus) {
+Truth test_coverage(const Sample &sample, const Term &t, std::optional<Focus> focus) {
     bool seen = false;
-    for (auto &a : r.coverage) {
+    for (auto &a : sample.coverage) {
         if (focus && a.document != focus->document) {
             continue;
         }
@@ -387,22 +388,22 @@ Truth test_coverage(const Sample &r, const Term &t, std::optional<Focus> focus) 
     return seen ? Truth::no : Truth::unknown;
 }
 
-Truth test(const Sample &r, const Term &t, std::optional<Focus> focus,
+Truth test(const Sample &sample, const Term &t, std::optional<Focus> focus,
            std::span<const Column> columns, std::size_t count) {
-    auto slot = r.role(t.role);
+    auto slot = sample.role(t.role);
     Value v;
     switch (t.field) {
     case Field::id:
-        v = r.ref.key.id;
+        v = sample.ref.key.id;
         break;
     case Field::locator:
-        v = r.locator;
+        v = sample.locator;
         break;
     case Field::synthetic:
-        v = r.synthetic;
+        v = sample.synthetic;
         break;
     case Field::quarantined:
-        v = r.quarantined;
+        v = sample.quarantined;
         break;
     case Field::width:
         if (slot && slot->extent) {
@@ -435,20 +436,20 @@ Truth test(const Sample &r, const Term &t, std::optional<Focus> focus,
         }
         break;
     case Field::count:
-        if (r.labels_complete) {
+        if (sample.labels_complete) {
             v = Id(count);
         }
         break;
     case Field::label:
     case Field::layer:
-        return test_labels(r, t, focus);
+        return test_labels(sample, t, focus);
     case Field::file:
     case Field::examination:
-        return test_coverage(r, t, focus);
+        return test_coverage(sample, t, focus);
     case Field::projected: {
         auto it = std::ranges::find(columns, t.column, &Column::field);
         require(it != columns.end());
-        v = it->lookup({r.ref, focus});
+        v = it->lookup({sample.ref, focus});
         break;
     }
     }

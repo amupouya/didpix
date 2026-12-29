@@ -21,6 +21,7 @@ public:
 
     /// Construct from nine row-major coefficients.
     explicit Map2(Matrix matrix);
+
     [[nodiscard]] const Matrix &matrix() const noexcept { return m_; }
 
 private:
@@ -32,7 +33,11 @@ private:
 
 /// Map destination coordinates back to their source.
 [[nodiscard]] Map2 inverse(const Map2 &map);
+
+/// Shift points in the current coordinate system.
 [[nodiscard]] Map2 translate(Vec2 offset);
+
+/// Scale each axis independently about the origin.
 [[nodiscard]] Map2 scale(double x, double y);
 
 /// Move the origin to the supplied source corner. Does not clip.

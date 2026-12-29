@@ -3,57 +3,66 @@
 #include <cmath>
 
 namespace didpix::fmt::cvat {
+
 Invalid::Invalid(std::string key, uint64_t row, uint64_t index)
     : std::invalid_argument("Invalid CVAT " + key + " near line " + std::to_string(row)),
       field(std::move(key)), line(row), record(index) {}
+
 Profile profile(Mode mode) {
     if (mode != Mode::image && mode != Mode::video) {
         throw std::invalid_argument("Unsupported CVAT mode");
     }
-    Profile p{{"cvat", "1.1", "xml", mode == Mode::image ? "image" : "video",
-               mode == Mode::image ? "annotation" : "interpolation"},
-              "pixels",
-              "continuous edges, clockwise degrees"};
-    for (auto &o : p.operations) {
-        o = {Status::partial,
-             "Explicit frame bindings. Ellipse and tag records have no direct ann geometry.",
-             "CVAT native XML 1.1, tests/cvat.cpp",
-             {"label", "group_id", "attributes", "source", "occluded", "outside", "rotation",
-              "keyframe", "z_order"},
-             {"meta"}};
+    Profile result{{"cvat", "1.1", "xml", mode == Mode::image ? "image" : "video",
+                    mode == Mode::image ? "annotation" : "interpolation"},
+                   "pixels",
+                   "continuous edges, clockwise degrees"};
+    for (auto &operation : result.operations) {
+        operation = {
+            Status::partial,
+            "Explicit frame bindings. Ellipse and tag records have no direct ann geometry.",
+            "CVAT native XML 1.1, tests/cvat.cpp",
+            {"label", "group_id", "attributes", "source", "occluded", "outside", "rotation",
+             "keyframe", "z_order"},
+            {"meta"}};
     }
-    return p;
+    return result;
 }
+
 namespace detail {
 namespace {
+
 void require(bool valid, View key) {
     if (!valid) {
         throw Invalid(std::string(key));
     }
 }
+
 } // namespace
-Validator::Validator(Report &out, const Limits &limits) : report(out), l(limits) {
-    poll(l);
+
+Validator::Validator(Report &out, const Limits &bounds) : report(out), limits(bounds) {
+    poll(limits);
     for (auto &r : out.header.rules) {
         if (!r.mutable_value) {
             fixed.emplace(r.label, r.name);
         }
     }
 }
+
 void Validator::fields(const Fields &values, std::initializer_list<View> reserved) {
-    limit(values.size() > l.attributes - attributes);
+    limit(values.size() > limits.attributes - attributes);
     attributes += values.size();
     std::set<View> seen;
     for (auto &[key, v] : values) {
-        limit(key.size() > l.text || v.size() > l.text);
+        limit(key.size() > limits.text || v.size() > limits.text);
         require(!key.empty() && seen.insert(key).second &&
                     std::ranges::find(reserved, key) == reserved.end(),
                 "duplicate or reserved field");
     }
 }
+
 void Validator::shape(const Shape &s, mask::Shape extent, bool track, bool element) {
-    poll(l);
-    limit(report.shapes >= l.shapes || s.label.size() > l.text);
+    poll(limits);
+    limit(report.shapes >= limits.shapes || s.label.size() > limits.text);
     ++report.shapes;
     require(s.kind >= Kind::box && s.kind <= Kind::ellipse, "shape type");
     require(!s.label.empty() || (track && !element), "label");
@@ -94,11 +103,11 @@ void Validator::shape(const Shape &s, mask::Shape extent, bool track, bool eleme
         auto p = std::get_if<Points>(&s.geometry);
         size_t minimum = s.kind == Kind::polygon ? 3 : s.kind == Kind::polyline ? 2 : 1;
         require(p && p->size() >= minimum, "points");
-        limit(p->size() > l.points - report.points);
+        limit(p->size() > limits.points - report.points);
         report.points += p->size();
         for (size_t i = 0; i < p->size(); ++i) {
             if (!(i % 2048)) {
-                poll(l);
+                poll(limits);
             }
             require(geo::finite((*p)[i]), "point");
         }
@@ -108,11 +117,11 @@ void Validator::shape(const Shape &s, mask::Shape extent, bool track, bool eleme
         auto m = std::get_if<Mask>(&s.geometry);
         require(m != nullptr, "mask");
         frame(extent);
-        limit(m->counts.size() > l.counts - report.counts);
+        limit(m->counts.size() > limits.counts - report.counts);
         report.counts += m->counts.size();
         auto crop = mask::extent(extent, m->crop);
         require(crop.depth == 1 && crop.width && crop.height, "mask crop");
-        (void)rle::inspect(m->counts, crop, {.counts = l.counts, .stop = l.stop});
+        (void)rle::inspect(m->counts, crop, {.counts = limits.counts, .stop = limits.stop});
         break;
     }
     case Kind::ellipse: {
@@ -122,9 +131,10 @@ void Validator::shape(const Shape &s, mask::Shape extent, bool track, bool eleme
     }
     }
 }
+
 void Validator::record(const Record &item) {
-    poll(l);
-    limit(report.records >= l.records);
+    poll(limits);
+    limit(report.records >= limits.records);
     bool video = report.header.mode == Mode::video;
     require(video == std::holds_alternative<Track>(item), "mode");
     auto id = std::visit([](auto &r) { return r.id; }, item);
@@ -141,6 +151,7 @@ void Validator::record(const Record &item) {
     }
     ++report.records;
 }
+
 void Validator::track(const Track &t) {
     require(!t.keys.empty() && !t.label.empty(), "empty track");
     fields(t.extra, {"id", "label", "source", "group_id"});
@@ -170,27 +181,33 @@ void Validator::track(const Track &t) {
         }
     }
 }
+
 } // namespace detail
-Export check(Document d, ExportKey key, std::span<const Finding> findings,
-             std::span<const Finding> decisions, const Limits &l) {
-    if (key.target != profile(d.header.mode).key) {
+
+Export check(Document document, ExportKey key, std::span<const Finding> findings,
+             std::span<const Finding> decisions, const Limits &limits) {
+    if (key.target != profile(document.header.mode).key) {
         throw std::invalid_argument("CVAT export profile mismatch");
     }
-    auto parsed = header(d.header.metadata, d.header.mode, l);
-    if (parsed.mode != d.header.mode || parsed.original != d.header.original ||
-        parsed.task != d.header.task || parsed.rules != d.header.rules) {
+
+    // Reparse the retained XML before export. Editing the typed header alone would otherwise
+    // leave contradictory metadata in the emitted file.
+    auto parsed = header(document.header.metadata, document.header.mode, limits);
+    if (parsed.mode != document.header.mode || parsed.original != document.header.original ||
+        parsed.task != document.header.task || parsed.rules != document.header.rules) {
         throw Invalid("metadata mismatch");
     }
-    d.header = std::move(parsed);
-    Report r{d.header};
-    detail::Validator validator(r, l);
-    for (auto &item : d.records) {
+    document.header = std::move(parsed);
+    Report r{document.header};
+    detail::Validator validator(r, limits);
+    for (auto &item : document.records) {
         validator.record(item);
     }
-    (void)detail::emit(d, l, {}, nullptr);
-    auto plan = fmt::check(std::move(key), findings, decisions, true, 32, {.stop = l.stop});
-    return Export(std::move(d), std::move(plan), l);
+    (void)detail::emit(document, limits, {}, nullptr);
+    auto plan = fmt::check(std::move(key), findings, decisions, true, 32, {.stop = limits.stop});
+    return Export(std::move(document), std::move(plan), limits);
 }
+
 uint64_t Export::write(const ExportKey &current, const io::Sink &sink, uint64_t *accepted) const {
     if (accepted) {
         *accepted = 0;
@@ -201,4 +218,5 @@ uint64_t Export::write(const ExportKey &current, const io::Sink &sink, uint64_t 
     plan_.require(current);
     return detail::emit(data_, limits_, sink, accepted);
 }
+
 } // namespace didpix::fmt::cvat

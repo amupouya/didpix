@@ -71,6 +71,7 @@ struct AttrIssue {
 struct AttrReport {
     std::vector<AttrIssue> issues;
     bool complete = true;
+
     [[nodiscard]] bool valid() const noexcept { return complete && issues.empty(); }
 };
 
@@ -87,7 +88,9 @@ class Attributes {
 public:
     /// Own and validate field definitions before checking any rows.
     explicit Attributes(std::vector<Field> fields);
+
     [[nodiscard]] std::span<const Field> fields() const & noexcept { return fields_; }
+
     std::span<const Field> fields() const && = delete;
 
     /// Return a borrowed definition or null for an unknown field ID.

@@ -2,9 +2,13 @@
 #include <algorithm>
 
 namespace didpix::fmt::record {
+
 namespace {
+
 using namespace detail;
-template <class T> std::array<std::byte, sizeof(T)> little(T value) {
+
+template <class T>
+std::array<std::byte, sizeof(T)> little(T value) {
     std::array<std::byte, sizeof(T)> out;
     for (auto &c : out) {
         c = std::byte(value & 255);
@@ -12,7 +16,9 @@ template <class T> std::array<std::byte, sizeof(T)> little(T value) {
     }
     return out;
 }
+
 } // namespace
+
 struct Writer::State {
     io::Sink sink;
     Compression codec;
@@ -21,7 +27,9 @@ struct Writer::State {
     bool open = true;
     z_stream z{};
     Block buffer;
-    State(io::Sink output, Compression c, Limits l) : sink(std::move(output)), codec(c), limits(l) {
+
+    State(io::Sink output, Compression c, Limits bounds)
+        : sink(std::move(output)), codec(c), limits(bounds) {
         if (!sink) {
             throw std::invalid_argument("Missing TFRecord output");
         }
@@ -31,11 +39,13 @@ struct Writer::State {
             throw std::runtime_error("Cannot initialize compression");
         }
     }
+
     ~State() {
         if (codec != Compression::none) {
             deflateEnd(&z);
         }
     }
+
     void send(Bytes chunk) {
         poll(limits);
         if (chunk.empty()) {
@@ -45,6 +55,7 @@ struct Writer::State {
         sink(chunk);
         summary.encoded += chunk.size();
     }
+
     void put(Bytes data, bool last = false) {
         if (codec == Compression::none) {
             send(data);
@@ -66,6 +77,7 @@ struct Writer::State {
             }
         } while (z.avail_in || last);
     }
+
     void begin() {
         if (!open) {
             throw std::logic_error("Closed or failed TFRecord writer");
@@ -74,9 +86,12 @@ struct Writer::State {
         poll(limits);
     }
 };
-Writer::Writer(io::Sink output, Compression c, Limits l)
-    : state_(std::make_unique<State>(std::move(output), c, l)) {}
+
+Writer::Writer(io::Sink output, Compression c, Limits limits)
+    : state_(std::make_unique<State>(std::move(output), c, limits)) {}
+
 Writer::~Writer() = default;
+
 void Writer::add(Bytes data) {
     auto &s = *state_;
     s.begin();
@@ -102,10 +117,12 @@ void Writer::add(Bytes data) {
     ++s.summary.records;
     s.open = true;
 }
+
 Summary Writer::finish() {
     auto &s = *state_;
     s.begin();
     s.put({}, true);
     return s.summary;
 }
+
 } // namespace didpix::fmt::record

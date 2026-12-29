@@ -5,6 +5,8 @@ namespace didpix::geo {
 
 namespace {
 
+// Use one handedness for the rotation math. Apply the source and destination conventions at the
+// frame boundaries.
 Vec3 orient(Vec3 v, Hand hand) {
     if (hand == Hand::left) {
         v.z = -v.z;

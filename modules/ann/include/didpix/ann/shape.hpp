@@ -35,7 +35,8 @@ struct Space {
 };
 
 /// Associate a landmark ID with a position in the declared space.
-template <class P> struct Joint {
+template <class P>
+struct Joint {
     LandmarkId id;
     P point;
 };
@@ -143,6 +144,7 @@ private:
         std::size_t row;
         double right;
     };
+
     std::span<const Attachment> items_;
     std::vector<Entry> index_;
 };

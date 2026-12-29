@@ -20,8 +20,8 @@ void metric(geo::Frame frame) {
     }
 }
 
-auto start(const Calibration &v) {
-    return std::pair(v.segment, v.begin);
+auto start(const Calibration &calibration) {
+    return std::pair(calibration.segment, calibration.begin);
 }
 
 auto instant(const Key &k) {
@@ -108,24 +108,24 @@ std::optional<geo::Pose> Trajectory::at(Id segment, Time t, std::uint64_t limit)
                             static_cast<double>(gap(a.time, t)));
 }
 
-std::optional<Alignment> align(const History &from, Sample a, const History &to, Sample b,
+std::optional<Alignment> align(const History &from, Sample sample, const History &to, Sample b,
                                const Trajectory *motion, std::uint64_t limit) {
     if (from.sensor().scene != to.sensor().scene ||
         (motion && motion->scene() != from.sensor().scene)) {
         throw std::invalid_argument("Scene mismatch");
     }
-    if (a.segment != b.segment || !a.available || !b.available) {
+    if (sample.segment != b.segment || !sample.available || !b.available) {
         return {};
     }
-    const auto t = from.sensor().clock.stamp(a.tick), u = to.sensor().clock.stamp(b.tick);
-    const auto *first = from.at(a.segment, t, a.calibration);
+    const auto t = from.sensor().clock.stamp(sample.tick), u = to.sensor().clock.stamp(b.tick);
+    const auto *first = from.at(sample.segment, t, sample.calibration);
     const auto *second = to.at(b.segment, u, b.calibration);
     if (!first || !second) {
         return {};
     }
     auto x = first->to_rig, y = second->to_rig;
     if (motion) {
-        auto p = motion->at(a.segment, t, limit), q = motion->at(b.segment, u, limit);
+        auto p = motion->at(sample.segment, t, limit), q = motion->at(b.segment, u, limit);
         if (!p || !q) {
             return {};
         }

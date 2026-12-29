@@ -26,6 +26,9 @@ template <class Byte>
 BasicView<Byte>::BasicView(const tensor::BasicView<Byte> &data, Format f)
     : format_(f), type_(data.dtype()) {
     const auto &layout = data.layout();
+
+    // A padded row is valid, but adjacent channels and pixels must still be packed for the
+    // image backend.
     const auto &shape = layout.shape();
     const auto &stride = layout.strides();
     const auto n = channels(f);
@@ -49,14 +52,16 @@ BasicView<Byte>::BasicView(const tensor::BasicView<Byte> &data, Format f)
     }
 }
 
-template <class Byte> std::span<Byte> BasicView<Byte>::row(int y) const {
+template <class Byte>
+std::span<Byte> BasicView<Byte>::row(int y) const {
     if (y < 0 || y >= rows_) {
         throw std::out_of_range("Image row outside view");
     }
     return data_.subspan(y * step_, cols_ * channels(format_) * tensor::width(type_));
 }
 
-template <class Byte> BasicView<Byte> BasicView<Byte>::roi(int x, int y, int w, int h) const {
+template <class Byte>
+BasicView<Byte> BasicView<Byte>::roi(int x, int y, int w, int h) const {
     if (x < 0 || y < 0 || w <= 0 || h <= 0 || x > cols_ - w || y > rows_ - h) {
         throw std::out_of_range("Crop outside image");
     }
@@ -69,7 +74,8 @@ template <class Byte> BasicView<Byte> BasicView<Byte>::roi(int x, int y, int w, 
             type_};
 }
 
-template <class Byte> BasicView<const std::byte> BasicView<Byte>::read() const noexcept {
+template <class Byte>
+BasicView<const std::byte> BasicView<Byte>::read() const noexcept {
     return {data_, rows_, cols_, step_, format_, type_};
 }
 

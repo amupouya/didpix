@@ -1,11 +1,16 @@
 #include <didpix/fmt/voc.hpp>
 #include <gtest/gtest.h>
+
 namespace didpix::fmt::voc {
+
 namespace {
+
 io::Reader source(std::string_view s) {
     return io::Reader(std::as_bytes(std::span(s)));
 }
+
 } // namespace
+
 TEST(VocLists, ClassificationAndSplitEvidence) {
     auto rows = members(source("000001 +1\r\nb\t 0\nc -1"), true, {.chunk = 1});
     ASSERT_EQ(rows.size(), 3u);
@@ -35,6 +40,7 @@ TEST(VocLists, ClassificationAndSplitEvidence) {
     EXPECT_EQ(batch.back().stem, "train/4096");
     EXPECT_THROW((void)members(source(text), false, {.rows = 4096}), std::length_error);
 }
+
 TEST(VocLists, ResolveSidecarRootsAndAmbiguities) {
     Layout layout({{{1, 1}, "JPEGImages/a.jpg", 5},
                    {{2, 1}, "Annotations/a.xml", 4},
@@ -56,4 +62,5 @@ TEST(VocLists, ResolveSidecarRootsAndAmbiguities) {
             .image,
         0u);
 }
+
 } // namespace didpix::fmt::voc

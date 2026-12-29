@@ -78,7 +78,8 @@ void test_face(const Mesh &mesh, std::size_t face, Point3 o, Vec3 d,
 
 } // namespace
 
-template <bool cast> std::optional<SurfaceHit> Mesh::query(Point3 o, Vec3 d) const {
+template <bool cast>
+std::optional<SurfaceHit> Mesh::query(Point3 o, Vec3 d) const {
     require_finite(o);
     if (nodes_.empty()) {
         return {};

@@ -30,11 +30,14 @@ class Selection {
 public:
     /// Remove duplicate exact references while keeping their first positions.
     Selection(Version snapshot, Level level, std::span<const Subject> items, Limits limits = {});
+
     Version version() const { return version_; }
+
     Level level() const { return level_; }
 
     /// Borrow the stable queue order without copying its members.
     std::span<const Subject> items() const & { return items_; }
+
     std::span<const Subject> items() const && = delete;
 
     /// Combine selections at the same snapshot and granularity.

@@ -20,10 +20,12 @@ public:
 
     /// Borrow the byte span. Its storage must outlive all derived readers.
     explicit Reader(std::span<const std::byte> bytes);
+
     [[nodiscard]] std::uint64_t size() const noexcept { return range_.size(); }
 
     /// Report the byte position relative to this window's beginning.
     [[nodiscard]] std::uint64_t tell() const noexcept { return cursor_; }
+
     [[nodiscard]] std::uint64_t remaining() const noexcept { return size() - cursor_; }
 
     /// Relative to the start of this window. The child starts at zero.

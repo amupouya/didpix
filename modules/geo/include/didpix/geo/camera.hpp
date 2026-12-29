@@ -29,6 +29,7 @@ public:
 
     /// Update the pixel transform without modifying the physical lens model.
     [[nodiscard]] Camera transformed(const Map2 &pixels) const;
+
     [[nodiscard]] const Map2 &intrinsics() const noexcept { return k_; }
 
     /// Apply the lens model before the intrinsic pixel transform.
@@ -98,7 +99,10 @@ struct Stereo {
     double baseline_m;
 };
 
+/// Derive rectifying rotations and the metric baseline from a relative camera pose.
 [[nodiscard]] Stereo rectify(const Pose &left_to_right);
+
+/// Reproject a source pixel through the rectified camera when a valid ray exists.
 [[nodiscard]] std::optional<Point2> rectify_pixel(const Camera &source, Point2 pixel,
                                                   Rotation rotation, const Camera &output);
 

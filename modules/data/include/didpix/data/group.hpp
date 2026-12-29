@@ -59,7 +59,9 @@ public:
     /// Join confirmed links of the selected kinds, retaining isolated keys as singleton units.
     Components(std::span<const Ref> keys, std::span<const Membership> facts,
                std::span<const Relation> hard, Limits = {});
+
     std::span<const Unit> units() const & { return units_; }
+
     std::span<const Unit> units() const && = delete;
 
     /// Resolve an exact member revision to its deterministic component representative.
@@ -97,7 +99,9 @@ public:
 
     /// Build a fresh constraint graph for the requested relation kinds.
     Components components(std::span<const Relation> hard, Limits = {}) const;
+
     std::span<const Membership> facts() const & { return forward_; }
+
     std::span<const Membership> facts() const && = delete;
 
 private:

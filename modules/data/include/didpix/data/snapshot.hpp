@@ -64,13 +64,21 @@ public:
     /// Own the input records, sorting unsorted keys once. Block size must be nonzero.
     explicit Snapshot(Manifest manifest, std::span<const Sample> rows,
                       std::size_t block_size = 1024, Limits limits = {});
+
+    /// Borrow the immutable manifest, including its parents and evidence revisions.
     [[nodiscard]] const Manifest &manifest() const &;
     const Manifest &manifest() const && = delete;
+
+    /// Identify the exact dataset revision against which cursors are checked.
     [[nodiscard]] Version version() const;
+
+    /// Count the rows in this snapshot, including quarantined samples.
     [[nodiscard]] std::size_t size() const;
 
     /// Logical size of all referenced blocks, including those shared with older snapshots.
     [[nodiscard]] std::size_t bytes() const;
+
+    /// Count the storage blocks available for direct iteration.
     [[nodiscard]] std::size_t blocks() const;
 
     /// Borrow an indexed block. Out-of-range positions throw std::out_of_range.

@@ -17,6 +17,8 @@ Series::Series(Sensor sensor, std::span<const Sample> samples) : sensor_(sensor)
     validate(sensor);
     records_.reserve(samples.size());
     for (std::size_t i = 0; i < samples.size(); ++i) {
+        // Keep the original row index alongside the converted timestamp so equal ticks remain
+        // distinguishable after sorting.
         records_.push_back({samples[i], sensor.clock.stamp(samples[i].tick), i});
     }
     std::ranges::sort(records_, {}, [](const Record &r) {

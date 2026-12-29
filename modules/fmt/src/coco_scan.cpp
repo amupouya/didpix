@@ -91,11 +91,12 @@ void batches(Window &window, size_t count, RowAt at, size_t capacity, const Rece
     }
     emit();
 }
+
 } // namespace
 
-Record read(const Index &index, io::Reader r, ResourceKey revision, size_t row,
+Record read(const Index &index, io::Reader reader, ResourceKey revision, size_t row,
             const Limits &limits) {
-    return Window(index, r, revision, limits).get(row);
+    return Window(index, reader, revision, limits).get(row);
 }
 
 void scan(const Index &index, io::Reader input, ResourceKey revision, size_t capacity,
@@ -118,4 +119,5 @@ void scan(const Index &index, io::Reader input, ResourceKey revision, std::span<
 mask::Runs unpack(const Rle &r, const rle::Limits &limits) {
     return std::visit([&](auto &counts) { return rle::coco(r.shape, counts, limits); }, r.counts);
 }
+
 } // namespace didpix::fmt::coco

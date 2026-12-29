@@ -39,7 +39,8 @@ struct Boolean {
 
 /// Select once per operation. The visitor has a templated operator()<T>()
 /// where T is the native storage encoding, including the three types above.
-template <class Visitor> void visit(DType type, Visitor &&f) {
+template <class Visitor>
+void visit(DType type, Visitor &&f) {
     using enum DType;
     switch (type) {
     case boolean:
@@ -74,7 +75,8 @@ template <class Visitor> void visit(DType type, Visitor &&f) {
 
 /// Decode one complete, possibly unaligned value. Pass a validated storage
 /// address for the type selected by visit. Integer precision is retained.
-template <class T> [[nodiscard]] auto load(const std::byte *address) {
+template <class T>
+[[nodiscard]] auto load(const std::byte *address) {
     T value;
     std::memcpy(&value, address, sizeof(T));
     if constexpr (std::is_same_v<T, F16> || std::is_same_v<T, BF16>) {

@@ -27,6 +27,7 @@
 namespace didpix::fmt::coco {
 
 using Id = std::uint64_t;
+
 /// The first three tasks describe datasets. Prediction arrays use an external catalog.
 enum class Task { instances, keypoints, panoptic, boxes, masks, poses };
 enum class Table { images, categories, licenses, annotations, metadata };
@@ -110,12 +111,15 @@ struct Panoptic {
 /// Rows are in stored order, with no EXIF orientation or palette conversion.
 using ReadRGB = std::function<void(std::uint32_t, std::span<std::uint8_t>)>;
 using WriteRGB = std::function<void(std::uint32_t, std::span<const std::uint8_t>)>;
+
 /// Return one mask per descriptor, in the original order. Zero means void.
 [[nodiscard]] std::vector<mask::Runs> decode(mask::Shape shape, std::span<const Segment> segments,
                                              const ReadRGB &read, const Limits &limits = {});
+
 /// Verify IDs, shape, occupied bounds, area and disjointness before delivery.
 void verify(mask::Shape shape, std::span<const Segment> segments, std::span<const mask::Runs> masks,
             const Limits &limits = {});
+
 /// Write RGB scanlines in order after validating every segment and overlap.
 void encode(mask::Shape shape, std::span<const Segment> segments, std::span<const mask::Runs> masks,
             const WriteRGB &write, const Limits &limits = {});
@@ -165,11 +169,16 @@ public:
     [[nodiscard]] std::span<const Row> rows() const & noexcept { return rows_; }
 
     std::span<const Row> rows() const && = delete;
+
     /// Return annotation row indices in physical order for one image.
     [[nodiscard]] std::span<const std::size_t> select(Id image) const &;
     std::span<const std::size_t> select(Id) const && = delete;
+
+    /// Resolve an image ID in the indexed catalog. Unknown IDs throw out_of_range.
     [[nodiscard]] const ImageRef &image(Id id) const &;
     const ImageRef &image(Id) const && = delete;
+
+    /// Resolve a category ID in the indexed catalog. Unknown IDs throw out_of_range.
     [[nodiscard]] const CategoryRef &category(Id id) const &;
     const CategoryRef &category(Id) const && = delete;
 
@@ -199,6 +208,7 @@ struct Category {
     Id id;
     std::string name;
     std::vector<std::string> landmarks = {};
+
     /// COCO skeleton indices start at one.
     std::vector<std::array<std::size_t, 2>> skeleton = {};
     Fields extra = {};
@@ -251,11 +261,17 @@ struct Item {
 [[nodiscard]] Record read(const Index &index, io::Reader input, ResourceKey revision,
                           std::size_t row, const Limits &limits = {});
 using Receive = std::function<void(std::span<const Item>)>;
+
+/// Deliver all rows in physical order, limiting both item count and batch bytes.
 void scan(const Index &index, io::Reader input, ResourceKey revision, std::size_t capacity,
           const Receive &receive, const Limits &limits = {});
+
+/// Validate the selection before delivering rows in the caller's requested order.
 void scan(const Index &index, io::Reader input, ResourceKey revision,
           std::span<const std::size_t> rows, std::size_t capacity, const Receive &receive,
           const Limits &limits = {});
+
+/// Expand either representation of column-major COCO counts into native runs.
 [[nodiscard]] mask::Runs unpack(const Rle &rle, const rle::Limits &limits = {});
 
 /// The caller owns cross-format identity policy. Supply one ID per authored
@@ -278,10 +294,14 @@ struct Imported {
     std::vector<ann::Attachment> shapes;
 };
 
+/// Bind one annotation to the supplied object and independent shape identities.
 [[nodiscard]] Imported attach(const Annotation &source, Task task, const Destination &destination,
                               const Limits &limits = {});
+
+/// Verify the segment mask before binding its region and box to the destination.
 [[nodiscard]] Imported attach(Id image, const Segment &segment, mask::Runs cells,
                               const Destination &destination, const Limits &limits = {});
+
 /// Produce either packed or plain column-major RLE from the native mask.
 [[nodiscard]] Rle pack(const mask::Runs &mask, bool compressed = true,
                        const rle::Limits &limits = {});
@@ -319,6 +339,7 @@ public:
     [[nodiscard]] const Plan &plan() const & noexcept { return plan_; }
 
     const Plan &plan() const && = delete;
+
     /// Sink errors propagate with the accepted prefix in the optional counter.
     [[nodiscard]] std::uint64_t write(const ExportKey &current, const io::Sink &sink,
                                       std::uint64_t *accepted = nullptr) const;
@@ -340,4 +361,5 @@ private:
 [[nodiscard]] Export check(Dataset dataset, const Resources &resources, ExportKey key,
                            std::span<const Finding> findings = {},
                            std::span<const Finding> decisions = {}, const Limits &limits = {});
+
 } // namespace didpix::fmt::coco

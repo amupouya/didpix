@@ -2,13 +2,16 @@
 #include <libxml/xmlwriter.h>
 
 namespace didpix::fmt::voc::detail {
+
 namespace {
+
 struct Writer {
-    const Limits &l;
+    const Limits &limits;
     size_t remaining;
     std::unique_ptr<xmlBuffer, decltype(&xmlBufferFree)> buffer{xmlBufferCreate(), xmlBufferFree};
     std::unique_ptr<xmlTextWriter, decltype(&xmlFreeTextWriter)> w{nullptr, xmlFreeTextWriter};
-    explicit Writer(const Limits &limits) : l(limits), remaining(l.extensions) {
+
+    explicit Writer(const Limits &bounds) : limits(bounds), remaining(limits.extensions) {
         if (!buffer) {
             throw std::bad_alloc();
         }
@@ -17,17 +20,21 @@ struct Writer {
             throw std::bad_alloc();
         }
     }
+
     void check(int status) const {
         if (status < 0) {
             throw Invalid("XML writer");
         }
         const auto size = xmlBufferLength(buffer.get());
-        limit(size < 0 || size_t(size) > l.bytes);
+        limit(size < 0 || size_t(size) > limits.bytes);
     }
+
     void open(const char *tag) { check(xmlTextWriterStartElement(w.get(), BAD_CAST tag)); }
+
     void close() { check(xmlTextWriterEndElement(w.get())); }
+
     void value(const char *tag, const std::string &s) {
-        limit(s.size() > l.text || s.size() > l.bytes);
+        limit(s.size() > limits.text || s.size() > limits.bytes);
         if (s.find('\0') != s.npos || trim(s) != s || !xmlCheckUTF8(BAD_CAST s.c_str()) ||
             std::ranges::any_of(
                 s, [](unsigned char c) { return c < 32 && c != '\n' && c != '\t' && c != '\r'; })) {
@@ -35,17 +42,19 @@ struct Writer {
         }
         check(xmlTextWriterWriteElement(w.get(), BAD_CAST tag, BAD_CAST s.c_str()));
     }
+
     void flag(const char *tag, std::optional<bool> value) {
         if (value) {
             this->value(tag, *value ? "1" : "0");
         }
     }
+
     void extra(const Extra &fields, std::initializer_list<View> reserved) {
         for (auto &text : fields) {
-            poll(l);
+            poll(limits);
             limit(text.size() > remaining);
             remaining -= text.size();
-            Reader r(text, l);
+            Reader r(text, limits);
             r.root();
             if (std::ranges::find(reserved, r.name()) != reserved.end()) {
                 throw Invalid("extension shadows field");
@@ -60,6 +69,7 @@ struct Writer {
             check(xmlTextWriterWriteRawLen(w.get(), BAD_CAST s.data(), int(s.size())));
         }
     }
+
     void object(const Object &o, Box b) {
         if (o.name.empty()) {
             throw Invalid("name");
@@ -83,28 +93,31 @@ struct Writer {
         close();
     }
 };
+
 } // namespace
-std::string xml(const Document &d, std::span<const Box> boxes, const Limits &l) {
-    Writer w(l);
+
+std::string xml(const Document &document, std::span<const Box> boxes, const Limits &limits) {
+    Writer w(limits);
     w.open("annotation");
-    w.value("filename", d.file);
+    w.value("filename", document.file);
     w.open("size");
-    w.value("width", std::to_string(d.shape.width));
-    w.value("height", std::to_string(d.shape.height));
-    if (d.channels) {
-        w.value("depth", std::to_string(*d.channels));
+    w.value("width", std::to_string(document.shape.width));
+    w.value("height", std::to_string(document.shape.height));
+    if (document.channels) {
+        w.value("depth", std::to_string(*document.channels));
     }
-    w.extra(d.size_extra, {"width", "height", "depth"});
+    w.extra(document.size_extra, {"width", "height", "depth"});
     w.close();
-    w.flag("segmented", d.segmented);
-    w.extra(d.extra, {"filename", "size", "segmented", "object"});
-    for (size_t i = 0; i < d.objects.size(); ++i) {
-        poll(l);
-        w.object(d.objects[i], boxes[i]);
+    w.flag("segmented", document.segmented);
+    w.extra(document.extra, {"filename", "size", "segmented", "object"});
+    for (size_t i = 0; i < document.objects.size(); ++i) {
+        poll(limits);
+        w.object(document.objects[i], boxes[i]);
     }
     w.close();
     w.check(xmlTextWriterFlush(w.w.get()));
     return {reinterpret_cast<const char *>(xmlBufferContent(w.buffer.get())),
             size_t(xmlBufferLength(w.buffer.get()))};
 }
+
 } // namespace didpix::fmt::voc::detail

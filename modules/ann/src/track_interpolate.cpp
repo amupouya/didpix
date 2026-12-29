@@ -11,7 +11,10 @@ namespace didpix::ann {
 
 namespace {
 
-template <class Joints> TrackSample blend(const Joints &a, const Joints &b, double t) {
+template <class Joints>
+TrackSample blend(const Joints &a, const Joints &b, double t) {
+    // Interpolation pairs joints by position in the sequence. Both length and landmark identity
+    // must agree.
     if (a.size() != b.size()) {
         return {SampleKind::incompatible};
     }
@@ -33,32 +36,32 @@ template <class Joints> TrackSample blend(const Joints &a, const Joints &b, doub
 
 } // namespace
 
-TrackSample interpolate(const Keyframe &a, const Keyframe &b, Instant at,
+TrackSample interpolate(const Keyframe &keyframe, const Keyframe &b, Instant at,
                         std::uint64_t max_gap_ns) {
-    if (a.at.segment != at.segment || b.at.segment != at.segment || !(a.at < at && at < b.at) ||
-        scene::gap(a.at.time, b.at.time) > max_gap_ns) {
+    if (keyframe.at.segment != at.segment || b.at.segment != at.segment ||
+        !(keyframe.at < at && at < b.at) || scene::gap(keyframe.at.time, b.at.time) > max_gap_ns) {
         return {SampleKind::gap};
     }
-    for (auto k : {&a, &b}) {
+    for (auto k : {&keyframe, &b}) {
         if (k->visibility == Visibility::outside || k->visibility == Visibility::lost) {
             return {SampleKind::barrier};
         }
     }
-    if (!a.shape || !b.shape || a.shape->object.id != b.shape->object.id) {
+    if (!keyframe.shape || !b.shape || keyframe.shape->object.id != b.shape->object.id) {
         return {SampleKind::incompatible};
     }
-    const auto &u = a.shape->space, &v = b.shape->space;
+    const auto &u = keyframe.shape->space, &v = b.shape->space;
     if (u.kind != v.kind || u.frame != v.frame || u.calibration != v.calibration ||
         u.view.has_value() != v.view.has_value() ||
         (u.view && (u.view->sensor != v.view->sensor || u.view->scene != v.view->scene))) {
         return {SampleKind::incompatible};
     }
-    const auto &x = a.shape->geometry, &y = b.shape->geometry;
+    const auto &x = keyframe.shape->geometry, &y = b.shape->geometry;
     if (x.index() != y.index()) {
         return {SampleKind::incompatible};
     }
-    const double t =
-        double(scene::gap(at.time, a.at.time)) / double(scene::gap(b.at.time, a.at.time));
+    const double t = double(scene::gap(at.time, keyframe.at.time)) /
+                     double(scene::gap(b.at.time, keyframe.at.time));
     auto l = [&](double p, double q) { return std::lerp(p, q, t); };
     auto result = [](auto value) {
         return TrackSample{SampleKind::interpolated, std::make_shared<const Geometry>(value)};

@@ -1,6 +1,8 @@
 #include <didpix/media/seq.hpp>
 #include <gtest/gtest.h>
+
 namespace didpix::media {
+
 TEST(Sequence, LazyReverseRequestsPreserveGapsAndRepeats) {
     Stamp frames[]{{0}, {3}, {7}, {11}};
     Timeline t({}, frames);
@@ -31,4 +33,5 @@ TEST(Sequence, LazyReverseRequestsPreserveGapsAndRepeats) {
     EXPECT_EQ(actual, (std::vector{FrameState::ready, FrameState::corrupt, FrameState::missing,
                                    FrameState::ready}));
 }
+
 } // namespace didpix::media

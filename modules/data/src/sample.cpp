@@ -59,6 +59,7 @@ void validate_offsets(std::span<const std::size_t> offsets, std::size_t count) {
 
 namespace {
 
+// Sort scratch IDs so validation leaves the caller's row order untouched.
 template <class T, class F>
 bool repeated(std::span<const T> rows, F key, std::vector<Id> &scratch) {
     if (rows.size() < 2) {
@@ -72,14 +73,14 @@ bool repeated(std::span<const T> rows, F key, std::vector<Id> &scratch) {
     return std::ranges::adjacent_find(scratch) != scratch.end();
 }
 
-std::optional<Fault> problem(const Sample &r, std::vector<Id> &scratch, Limits limits) {
-    if (r.alias && (r.alias->space.empty() || r.alias->text.empty())) {
+std::optional<Fault> problem(const Sample &sample, std::vector<Id> &scratch, Limits limits) {
+    if (sample.alias && (sample.alias->space.empty() || sample.alias->text.empty())) {
         return Fault::alias;
     }
-    if (repeated(r.slots, [](const Slot &s) { return s.role; }, scratch)) {
+    if (repeated(sample.slots, [](const Slot &s) { return s.role; }, scratch)) {
         return Fault::slot;
     }
-    for (const auto &s : r.slots) {
+    for (const auto &s : sample.slots) {
         if (s.modality > Modality::other || s.state > Availability::unknown ||
             (s.state == Availability::available && !s.asset && !s.source) ||
             (s.time && !s.timebase)) {
@@ -92,25 +93,25 @@ std::optional<Fault> problem(const Sample &r, std::vector<Id> &scratch, Limits l
             return Fault::interval;
         }
     }
-    if (repeated(r.documents, [](const Document &d) { return d.head.id; }, scratch)) {
+    if (repeated(sample.documents, [](const Document &d) { return d.head.id; }, scratch)) {
         return Fault::document;
     }
-    for (auto &d : r.documents) {
+    for (auto &d : sample.documents) {
         if (d.layer > ann::Layer::reference) {
             return Fault::document;
         }
     }
     auto known = [&](Id id) {
-        return r.documents.size() < 2 ? r.document(id) != nullptr
-                                      : std::ranges::binary_search(scratch, id);
+        return sample.documents.size() < 2 ? sample.document(id) != nullptr
+                                           : std::ranges::binary_search(scratch, id);
     };
-    for (auto &c : r.coverage) {
+    for (auto &c : sample.coverage) {
         if (!known(c.document) || c.file > ann::LabelFile::present ||
             c.state > ann::Examination::negative) {
             return Fault::coverage;
         }
     }
-    for (auto &l : r.labels) {
+    for (auto &l : sample.labels) {
         limits.check();
         if (!known(l.focus.document)) {
             return Fault::label;
@@ -123,13 +124,13 @@ struct Counts {
     std::size_t slots = 0, documents = 0, labels = 0, coverage = 0, text = 0, peak = 0;
 };
 
-Counts measure(std::span<const Sample> rows, Limits l, std::size_t &used) {
+Counts measure(std::span<const Sample> rows, Limits limits, std::size_t &used) {
     Counts c;
     for (const auto &r : rows) {
-        l.check();
+        limits.check();
         c.peak = std::max({c.peak, r.documents.size(), r.slots.size()});
         auto add = [&](std::size_t &total, std::size_t n, std::size_t w) {
-            l.charge(used, n, w);
+            limits.charge(used, n, w);
             total += n;
         };
         add(c.slots, r.slots.size(), sizeof(Slot));
@@ -145,7 +146,8 @@ Counts measure(std::span<const Sample> rows, Limits l, std::size_t &used) {
     return c;
 }
 
-template <class T> std::span<const T> append(std::vector<T> &dst, std::span<const T> src) {
+template <class T>
+std::span<const T> append(std::vector<T> &dst, std::span<const T> src) {
     auto start = dst.size();
     if (!src.empty()) {
         dst.insert(dst.end(), src.begin(), src.end());

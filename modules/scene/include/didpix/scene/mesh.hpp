@@ -43,12 +43,19 @@ struct Coverage {
 class Surface {
 public:
     Surface(geo::Mesh geometry, Attributes vertices, Attributes faces, Shading shading = {});
+
     [[nodiscard]] const geo::Mesh &geometry() const & noexcept { return geometry_; }
+
     const geo::Mesh &geometry() const && = delete;
+
     [[nodiscard]] const Attributes &vertices() const & noexcept { return vertices_; }
+
     const Attributes &vertices() const && = delete;
+
     [[nodiscard]] const Attributes &faces() const & noexcept { return faces_; }
+
     const Attributes &faces() const && = delete;
+
     [[nodiscard]] Shading shading() const noexcept { return shading_; }
 
     /// Weights follow the source triangle's winding.

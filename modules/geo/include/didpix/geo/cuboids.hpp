@@ -28,6 +28,8 @@ using Vertices3 = std::array<Point3, 8>;
 
 /// Measure in cubic units of the shared coordinate frame.
 [[nodiscard]] double volume(const Cuboid &box);
+
+/// Return the combined area of all six faces in squared frame units.
 [[nodiscard]] double surface_area(const Cuboid &box);
 
 /// Classify against local half-extents in computed coordinates.

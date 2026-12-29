@@ -181,4 +181,5 @@ void parse(io::Reader input, ResourceKey source, const Limits &limits, Visitor &
     }
     poll(limits);
 }
+
 } // namespace didpix::fmt::coco::detail

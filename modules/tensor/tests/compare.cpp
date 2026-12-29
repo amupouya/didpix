@@ -6,7 +6,8 @@ namespace {
 
 using namespace didpix::tensor;
 
-template <class T> View input(T &v, DType type) {
+template <class T>
+View input(T &v, DType type) {
     return View(std::as_bytes(std::span{v}), type, Layout({std::size(v)}));
 }
 

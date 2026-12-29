@@ -3,23 +3,30 @@
 #include <cmath>
 
 namespace didpix::fmt::voc {
+
 namespace {
+
 using namespace detail;
 constexpr int64_t bound = 9007199254740991LL;
+
 void convention(Convention c) {
     if (c < Convention::one_inclusive || c > Convention::zero_half_open) {
         throw std::invalid_argument("Unknown VOC coordinate convention");
     }
 }
+
 void valid(geo::XYXY box) {
     if (geo::validate(box).issue != geo::BoxIssue::none) {
         throw Invalid("bndbox");
     }
 }
+
 } // namespace
+
 Invalid::Invalid(std::string path, uint64_t row, uint64_t pos)
     : std::invalid_argument("Invalid VOC " + path + " at line " + std::to_string(row)),
       field(std::move(path)), line(row), offset(pos) {}
+
 Profile profile(Dialect d) {
     convention(d.coordinates);
     if ((d.year != Year::voc2007 && d.year != Year::voc2012) || d.task < Task::detection ||
@@ -28,11 +35,11 @@ Profile profile(Dialect d) {
     }
     constexpr std::array tasks = {"detection", "classification", "segmentation"};
     constexpr std::array dialects = {"one-inclusive", "zero-inclusive", "zero-half-open"};
-    Profile p{{"pascal.voc", d.year == Year::voc2007 ? "2007" : "2012",
-               dialects[size_t(d.coordinates)], "image", tasks[size_t(d.task)]},
-              d.task == Task::classification ? "membership" : "pixels",
-              dialects[size_t(d.coordinates)]};
-    for (auto &op : p.operations) {
+    Profile result{{"pascal.voc", d.year == Year::voc2007 ? "2007" : "2012",
+                    dialects[size_t(d.coordinates)], "image", tasks[size_t(d.task)]},
+                   d.task == Task::classification ? "membership" : "pixels",
+                   dialects[size_t(d.coordinates)]};
+    for (auto &op : result.operations) {
         op = {Status::partial,
               "Explicit integer convention. The caller supplies image and palette evidence.",
               "VOC native fixtures in tests/voc.cpp",
@@ -46,8 +53,9 @@ Profile profile(Dialect d) {
             op.fields = {"stem", "membership"};
         }
     }
-    return p;
+    return result;
 }
+
 geo::XYXY pixels(Box b, Convention c) {
     convention(c);
     for (auto v : b) {
@@ -61,6 +69,9 @@ geo::XYXY pixels(Box b, Convention c) {
     valid(box);
     return box;
 }
+
+// Measure rounding loss in the source pixel space after translating the chosen endpoint
+// convention.
 Quantized project(geo::XYXY box, Convention c, Rounding rounding) {
     convention(c);
     valid(box);
@@ -88,16 +99,19 @@ Quantized project(geo::XYXY box, Convention c, Rounding rounding) {
     (void)pixels(q.wire, c);
     return q;
 }
-void verify(const Document &d, const Image &img) {
-    frame(d.shape);
-    if (relative_path(d.file) != relative_path(img.file)) {
+
+void verify(const Document &document, const Image &img) {
+    frame(document.shape);
+    if (relative_path(document.file) != relative_path(img.file)) {
         throw Invalid("filename");
     }
-    if (d.shape != img.shape || (d.channels && img.channels && d.channels != img.channels) ||
-        d.channels == 0 || img.channels == 0) {
+    if (document.shape != img.shape ||
+        (document.channels && img.channels && document.channels != img.channels) ||
+        document.channels == 0 || img.channels == 0) {
         throw Invalid("size");
     }
 }
+
 Binding attach(const Object &row, const Ids &classes, const Scope &scope, ann::ObjectKey object,
                ann::SampleId sample, ann::SchemaVersion schema, ann::ShapeId shape,
                uint64_t revision, ann::Space space) {
@@ -113,23 +127,24 @@ Binding attach(const Object &row, const Ids &classes, const Scope &scope, ann::O
         {object, sample, schema, {{match->local}}, ann::Subject::instance, ann::Origin::imported},
         {shape, object, revision, space, row.box}};
 }
+
 Export prepare(const Document &doc, const Image &img, Dialect d, ExportKey key,
                std::span<const Subject> subjects, Rounding rounding,
-               std::span<const Finding> losses, const Limits &l) {
-    poll(l);
+               std::span<const Finding> losses, const Limits &limits) {
+    poll(limits);
     verify(doc, img);
     if (d.task != Task::detection || profile(d).key != key.target ||
-        (!subjects.empty() && subjects.size() != doc.objects.size()) || !l.chunk) {
+        (!subjects.empty() && subjects.size() != doc.objects.size()) || !limits.chunk) {
         throw std::invalid_argument("Inconsistent VOC export context");
     }
-    limit(doc.objects.size() > l.rows || losses.size() > l.rows);
-    Export e(std::move(key), l);
+    limit(doc.objects.size() > limits.rows || losses.size() > limits.rows);
+    Export e(std::move(key), limits);
     e.findings_.assign(losses.begin(), losses.end());
     std::vector<Box> boxes;
     boxes.reserve(doc.objects.size());
     constexpr std::array paths = {"bbox.x1", "bbox.y1", "bbox.x2", "bbox.y2"};
     for (size_t i = 0; i < doc.objects.size(); ++i) {
-        poll(l);
+        poll(limits);
         auto b = doc.objects[i].box;
         auto q = project(b, d.coordinates, rounding);
         boxes.push_back(q.wire);
@@ -149,12 +164,14 @@ Export prepare(const Document &doc, const Image &img, Dialect d, ExportKey key,
                                    "px"});
         }
     }
-    e.xml_ = detail::xml(doc, boxes, l);
+    e.xml_ = detail::xml(doc, boxes, limits);
     return e;
 }
+
 Plan Export::check(std::span<const Finding> decisions) const {
     return fmt::check(key_, findings_, decisions, true, 32, {.stop = limits_.stop});
 }
+
 uint64_t Export::write(const ExportKey &current, const io::Sink &sink,
                        std::span<const Finding> decisions, uint64_t *accepted) const {
     if (accepted) {
@@ -179,4 +196,5 @@ uint64_t Export::write(const ExportKey &current, const io::Sink &sink,
     poll(limits_);
     return sent;
 }
+
 } // namespace didpix::fmt::voc

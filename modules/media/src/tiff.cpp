@@ -5,7 +5,9 @@
 #include <limits>
 
 namespace didpix::media {
+
 namespace {
+
 using Type = tensor::DType;
 using Color = img::Format;
 
@@ -19,7 +21,8 @@ struct Stream {
     bool writing = false;
     std::exception_ptr error = {};
 
-    template <class T, class F> static T guard(thandle_t handle, T fail, F op) noexcept {
+    template <class T, class F>
+    static T guard(thandle_t handle, T fail, F op) noexcept {
         auto &s = *static_cast<Stream *>(handle);
         if (s.error) {
             return fail;
@@ -32,6 +35,7 @@ struct Stream {
             return fail;
         }
     }
+
     void check(bool ok) const {
         if (error) {
             std::rethrow_exception(error);
@@ -40,6 +44,7 @@ struct Stream {
             throw Corrupt("Invalid TIFF stream");
         }
     }
+
     static tmsize_t read(thandle_t h, void *dst, tmsize_t n) {
         return guard<tmsize_t>(h, -1, [&](Stream &s) {
             if (n < 0) {
@@ -58,6 +63,7 @@ struct Stream {
             return size_t(size);
         });
     }
+
     static tmsize_t write(thandle_t h, void *src, tmsize_t n) {
         return guard<tmsize_t>(h, -1, [&](Stream &s) {
             if (!s.writing || n < 0) {
@@ -75,10 +81,12 @@ struct Stream {
             return n;
         });
     }
+
     static toff_t size(thandle_t h) {
         auto &s = *static_cast<Stream *>(h);
         return s.writing ? s.output.size() : s.input.size();
     }
+
     static toff_t seek(thandle_t h, toff_t offset, int origin) {
         return guard<toff_t>(h, toff_t(-1), [&](Stream &s) {
             auto base = origin == SEEK_SET   ? 0
@@ -96,7 +104,9 @@ struct Stream {
         });
     }
 };
+
 using Handle = std::unique_ptr<TIFF, decltype(&TIFFClose)>;
+
 Handle open(Stream &s, const char *mode) {
     std::unique_ptr<TIFFOpenOptions, decltype(&TIFFOpenOptionsFree)> opts(TIFFOpenOptionsAlloc(),
                                                                           TIFFOpenOptionsFree);
@@ -112,6 +122,7 @@ Handle open(Stream &s, const char *mode) {
     s.check(bool(tif));
     return tif;
 }
+
 Page describe(TIFF *t) {
     Page p{};
     std::uint16_t bits, kind, layout, photo, n, o;
@@ -206,26 +217,32 @@ void write_page(TIFF *t, Stream &s, img::View v, uint32_t tile) {
     }
     s.check(TIFFWriteDirectory(t));
 }
+
 } // namespace
 
 struct Tiff::State {
     Stream stream;
     Handle file;
     size_t count = 1;
-    State(io::Reader r, Limits l)
-        : stream{r.window({r.tell(), r.remaining()}), l, {}}, file(open(stream, "rm")) {
-        l.check(1, 1, l.records);
+
+    State(io::Reader r, Limits limits)
+        : stream{r.window({r.tell(), r.remaining()}), limits, {}}, file(open(stream, "rm")) {
+        limits.check(1, 1, limits.records);
         while (!TIFFLastDirectory(file.get())) {
-            l.check(++count, 1, l.records);
+            limits.check(++count, 1, limits.records);
             stream.check(TIFFReadDirectory(file.get()));
         }
     }
 };
+
 Tiff::Tiff(io::Reader source, Limits limits) : state_(std::make_unique<State>(source, limits)) {}
+
 Tiff::~Tiff() = default;
+
 size_t Tiff::pages() const {
     return state_->count;
 }
+
 Page Tiff::page(size_t index) {
     if (index >= pages()) {
         throw std::out_of_range("TIFF page");
@@ -281,12 +298,12 @@ Region Tiff::read(size_t index, Rect w, size_t scratch) {
     return out;
 }
 
-Bytes encode_tiff(std::span<const img::View> pages, uint32_t tile, const Limits &l, bool big) {
+Bytes encode_tiff(std::span<const img::View> pages, uint32_t tile, const Limits &limits, bool big) {
     if (pages.empty() || tile % 16) {
         throw std::invalid_argument("Invalid TIFF stack");
     }
-    l.check(pages.size(), 1, l.records);
-    Stream s{io::Reader(std::span<const std::byte>{}), l, {}, 0, true};
+    limits.check(pages.size(), 1, limits.records);
+    Stream s{io::Reader(std::span<const std::byte>{}), limits, {}, 0, true};
     auto t = open(s, big ? "w8" : "w");
     for (auto v : pages) {
         write_page(t.get(), s, v, tile);
@@ -295,4 +312,5 @@ Bytes encode_tiff(std::span<const img::View> pages, uint32_t tile, const Limits 
     s.check(true);
     return std::move(s.output);
 }
+
 } // namespace didpix::media

@@ -67,6 +67,7 @@ enum class Exclusion : std::uint8_t {
 struct Eligibility {
     Exclusion reason;
     std::optional<ObjectId> witness = {};
+
     [[nodiscard]] bool eligible() const noexcept { return reason == Exclusion::none; }
 };
 

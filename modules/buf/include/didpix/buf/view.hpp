@@ -42,7 +42,8 @@ Layout inspect(std::span<const std::size_t> shape, std::span<const std::ptrdiff_
 /// A writable layout must separate the envelopes of faster axes at every step.
 /// @throws std::invalid_argument for unsupported writable aliasing.
 /// @throws std::length_error for insufficient storage, std::overflow_error for size overflow.
-template <class T, std::size_t Rank> class View {
+template <class T, std::size_t Rank>
+class View {
 public:
     /// Logical extent of each axis in elements.
     using Shape = std::array<std::size_t, Rank>;
@@ -82,8 +83,11 @@ public:
           layout_(detail::inspect(shape_, strides_, origin, storage.size(), !std::is_const_v<T>)) {}
 
     [[nodiscard]] Shape shape() const noexcept { return shape_; }
+
     [[nodiscard]] Strides strides() const noexcept { return strides_; }
+
     [[nodiscard]] std::size_t size() const noexcept { return layout_.count; }
+
     [[nodiscard]] bool contiguous() const noexcept { return layout_.contiguous; }
 
     /// The smallest enclosing storage interval, including padding. For conservative

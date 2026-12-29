@@ -5,12 +5,16 @@
 #include <map>
 
 namespace didpix::fmt {
+
 namespace {
-std::vector<size_t> index(std::span<const Fact> values, const data::Limits &l) {
+
+// Order positions by qualified field identity. Input order can change across formats without
+// implying a change in value.
+std::vector<size_t> index(std::span<const Fact> values, const data::Limits &limits) {
     std::vector<size_t> out(values.size());
     std::iota(out.begin(), out.end(), size_t{0});
     for (auto &f : values) {
-        l.check();
+        limits.check();
         auto p = std::get_if<double>(&f.value);
         if (f.field.path.empty() || f.field.subject.kind > Entity::other ||
             (p && !std::isfinite(*p)) || (f.continuous && (!p || f.units.empty()))) {
@@ -24,16 +28,17 @@ std::vector<size_t> index(std::span<const Fact> values, const data::Limits &l) {
     }
     return out;
 }
+
 } // namespace
 
 Comparison compare(std::span<const Fact> before, std::span<const Fact> after,
-                   std::span<const Tolerance> tolerances, size_t examples, data::Limits l) {
-    l.check(before.size());
-    l.check(after.size());
-    l.check(tolerances.size());
+                   std::span<const Tolerance> tolerances, size_t examples, data::Limits limits) {
+    limits.check(before.size());
+    limits.check(after.size());
+    limits.check(tolerances.size());
     size_t used = 0;
-    l.charge(used, before.size(), sizeof(size_t));
-    l.charge(used, after.size(), sizeof(size_t));
+    limits.charge(used, before.size(), sizeof(size_t));
+    limits.charge(used, after.size(), sizeof(size_t));
     std::map<std::string_view, double> thresholds;
     for (auto t : tolerances) {
         if (t.units.empty() || !std::isfinite(t.absolute) || t.absolute < 0 ||
@@ -41,20 +46,20 @@ Comparison compare(std::span<const Fact> before, std::span<const Fact> after,
             throw std::invalid_argument("Invalid tolerance");
         }
     }
-    auto left = index(before, l), right = index(after, l);
+    auto left = index(before, limits), right = index(after, limits);
     Comparison out;
     std::map<std::string_view, size_t> maxima;
     auto witness = [&](const FieldKey &key) {
-        if (out.examples.size() >= std::min(examples, l.output)) {
+        if (out.examples.size() >= std::min(examples, limits.output)) {
             return;
         }
-        l.charge(used, 1, sizeof(FieldKey));
-        l.charge(used, key.path.size(), 1);
+        limits.charge(used, 1, sizeof(FieldKey));
+        limits.charge(used, key.path.size(), 1);
         out.examples.push_back(key);
     };
     size_t i = 0, j = 0;
     while (i < left.size() || j < right.size()) {
-        l.check();
+        limits.check();
         if (j == right.size() ||
             (i < left.size() && before[left[i]].field < after[right[j]].field)) {
             ++out.missing;
@@ -94,8 +99,8 @@ Comparison compare(std::span<const Fact> before, std::span<const Fact> after,
         }
         auto [it, inserted] = maxima.emplace(a.units, out.drift.size());
         if (inserted) {
-            l.charge(used, 1, sizeof(Comparison::Drift));
-            l.charge(used, a.units.size(), 1);
+            limits.charge(used, 1, sizeof(Comparison::Drift));
+            limits.charge(used, a.units.size(), 1);
             out.drift.push_back({a.units, delta, row});
         } else if (auto &max = out.drift[it->second]; delta > max.maximum) {
             max.maximum = delta;
@@ -104,4 +109,5 @@ Comparison compare(std::span<const Fact> before, std::span<const Fact> after,
     }
     return out;
 }
+
 } // namespace didpix::fmt

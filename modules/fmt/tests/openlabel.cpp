@@ -1,24 +1,49 @@
 #include <didpix/fmt/openlabel.hpp>
 #include <gtest/gtest.h>
+
 namespace didpix::fmt::openlabel {
+
 namespace {
+
 io::Reader source(Text text) {
     return io::Reader(std::as_bytes(std::span(text)));
 }
+
 const ExportKey key{profile().key, {1, 2}, {2, 3}, {3, 4}, {4, 5}, {5, 6}, "OpenLABEL exact JSON"};
-constexpr Text sample = R"({"openlabel":{"metadata":{"schema_version":"1.0.0","annotator":"A"},
-"ontologies":{"1":"local.owl"},"resources":{"2":"external.json"},"streams":{"camera":{"type":"camera","uri":"a.mp4"}},
-"objects":{"1":{"name":"first","type":"car","ontology_uid":"1","resource_uid":{"2":"source-id"},
-"object_data":{"bbox":[{"name":"rect","val":[10,8,4,6]}]}},"2":{"name":"second","type":"car"}},
-"actions":{"1":{"name":"move","type":"moving"}},"events":{"1":{"name":"arrival","type":"arrived"}},
-"contexts":{"1":{"name":"day","type":"clear"}},"tags":{"1":{"type":"free"}},
-"relations":{"1":{"name":"r1","type":"near","rdf_subjects":[{"uid":"1","type":"object"}],"rdf_objects":[{"uid":"2","type":"object"}]},
-"2":{"name":"r2","type":"near","rdf_subjects":[{"uid":"2","type":"object"}],"rdf_objects":[{"uid":"1","type":"object"}]}}}})";
+constexpr Text sample = R"({"openlabel":{"metadata":{"schema_version":"1.0.0","annotator":"A"},)"
+                        "\n"
+                        R"("ontologies":{"1":"local.owl"},"resources":{"2":"external.json"},)"
+                        R"("streams":{"camera":{"type":"camera","uri":"a.mp4"}},)"
+                        "\n"
+                        R"("objects":{"1":{"name":"first","type":"car","ontology_uid":"1",)"
+                        R"("resource_uid":{"2":"source-id"},)"
+                        "\n"
+                        R"("object_data":{"bbox":[{"name":"rect","val":[10,8,4,6]}]}},)"
+                        R"("2":{"name":"second","type":"car"}},)"
+                        "\n"
+                        R"("actions":{"1":{"name":"move","type":"moving"}},)"
+                        R"("events":{"1":{"name":"arrival","type":"arrived"}},)"
+                        "\n"
+                        R"("contexts":{"1":{"name":"day","type":"clear"}},)"
+                        R"("tags":{"1":{"type":"free"}},)"
+                        "\n"
+                        R"("relations":{"1":{"name":"r1","type":"near","rdf_subjects":[{"uid":"1",)"
+                        R"("type":"object"}],"rdf_objects":[{"uid":"2","type":"object"}]},)"
+                        "\n"
+                        R"("2":{"name":"r2","type":"near","rdf_subjects":[{"uid":"2",)"
+                        R"("type":"object"}],"rdf_objects":[{"uid":"1","type":"object"}]}}}})";
 constexpr Text timed =
-    R"({"openlabel":{"metadata":{"schema_version":"1.0.0"},"frame_intervals":[{"frame_start":2,"frame_end":4}],
-"objects":{"0":{"name":"person","type":"pedestrian","frame_intervals":[{"frame_start":3,"frame_end":4}]}},
-"frames":{"4":{"objects":{"0":{"object_data":{"point2d":[{"name":"joint","val":[1,0]}]}}}}}}})";
+    R"({"openlabel":{"metadata":{"schema_version":"1.0.0"},)"
+    R"("frame_intervals":[{"frame_start":2,"frame_end":4}],)"
+    "\n"
+    R"("objects":{"0":{"name":"person","type":"pedestrian",)"
+    R"("frame_intervals":[{"frame_start":3,"frame_end":4}]}},)"
+    "\n"
+    R"("frames":{"4":{"objects":{"0":{"object_data":{"point2d":[{"name":"joint",)"
+    R"("val":[1,0]}]}}}}}}})";
+
 } // namespace
+
 TEST(OpenLabel, StaticElementsAndDirectedRelationCycle) {
     auto doc = read(source(sample));
     auto &e = doc.evidence();
@@ -39,6 +64,7 @@ TEST(OpenLabel, StaticElementsAndDirectedRelationCycle) {
         (void)edit(doc, std::array{Edit{"/openlabel/relations/1/rdf_objects/0/uid", R"("77")"}}),
         Invalid);
 }
+
 TEST(OpenLabel, ClosedIntervalsAndFrameMembership) {
     auto doc = read(source(timed));
     auto &e = doc.evidence();
@@ -55,13 +81,13 @@ TEST(OpenLabel, ClosedIntervalsAndFrameMembership) {
              R"("object_data":{"point2d":[{"name":"joint","val":[7,8]}]},)");
     EXPECT_THROW((void)read(source(v)), Invalid);
 }
+
 TEST(OpenLabel, SchemaAndResourceLimits) {
     EXPECT_THROW((void)read(source(R"({"openlabel":{"metadata":{"schema_version":"2.0.0"}}})")),
                  Invalid);
-    EXPECT_THROW(
-        (void)read(source(
-            R"({"openlabel":{"metadata":{"schema_version":"1.0.0"},"objects":{"0":{"name":"missing_type"}}}})")),
-        Invalid);
+    EXPECT_THROW((void)read(source(R"({"openlabel":{"metadata":{"schema_version":"1.0.0"},)"
+                                   R"("objects":{"0":{"name":"missing_type"}}}})")),
+                 Invalid);
     EXPECT_THROW(
         (void)read(source(
             R"({"openlabel":{"metadata":{"schema_version":"1.0.0","schema_version":"1.0.0"}}})")),
@@ -73,6 +99,7 @@ TEST(OpenLabel, SchemaAndResourceLimits) {
     stop.request_stop();
     EXPECT_THROW((void)read(source(sample), {.stop = stop.get_token()}), std::system_error);
 }
+
 TEST(OpenLabel, ValidatedEditsAndCheckedChunks) {
     auto doc = read(source(sample));
     auto updated =
@@ -106,6 +133,7 @@ TEST(OpenLabel, ValidatedEditsAndCheckedChunks) {
                  std::runtime_error);
     EXPECT_EQ(accepted, 13u);
 }
+
 TEST(OpenLabel, RepresentativeFrameBatch) {
     std::string s = R"({"openlabel":{"metadata":{"schema_version":"1.0.0"},"frames":{)";
     for (int i = 1023; i >= 0; --i) {
@@ -119,4 +147,5 @@ TEST(OpenLabel, RepresentativeFrameBatch) {
     ASSERT_EQ(d.evidence().frames.size(), 1024u);
     EXPECT_EQ(d.evidence().frames[25].index, 25u);
 }
+
 } // namespace didpix::fmt::openlabel

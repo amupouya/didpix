@@ -17,6 +17,8 @@ inline void limit(bool exceeded) {
     }
 }
 
+// Prediction files are top-level arrays. Their image and category references resolve against a
+// separate catalog.
 inline bool results(Task task) {
     return task == Task::boxes || task == Task::masks || task == Task::poses;
 }
@@ -32,4 +34,5 @@ inline void frame(mask::Shape shape, const Limits &limits) {
 Record parse_row(const Index &index, const Row &row, std::string_view bytes, const Limits &limits);
 uint64_t emit(const Dataset &dataset, const Limits &limits, const io::Sink &sink,
               uint64_t *accepted);
+
 } // namespace didpix::fmt::coco::detail

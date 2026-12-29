@@ -1,7 +1,9 @@
 #include <didpix/media/tiff.hpp>
 #include <gtest/gtest.h>
 #include <array>
+
 namespace didpix::media {
+
 TEST(Tiff, WindowAcrossFourTilesAndTwoPages) {
     std::array<uint16_t, 33 * 35> samples{};
     for (size_t i = 0; i < samples.size(); ++i) {
@@ -23,6 +25,7 @@ TEST(Tiff, WindowAcrossFourTilesAndTwoPages) {
     EXPECT_THROW((void)t.read(0, {32, 34, 2, 1}, 512), std::out_of_range);
     EXPECT_THROW((void)t.read(0, {0, 0, 1, 1}, 511), std::length_error);
 }
+
 TEST(Tiff, StripAndWriteCeiling) {
     std::array<uint8_t, 4> a{1, 2, 3, 4};
     img::View v({std::as_bytes(std::span(a)), tensor::DType::u8, tensor::Layout({2, 2})},
@@ -34,4 +37,5 @@ TEST(Tiff, StripAndWriteCeiling) {
     EXPECT_EQ(result.pixels.read().flat()[1], std::byte{4});
     EXPECT_THROW((void)encode_tiff({&v, 1}, 0, {.encoded = 10}), std::length_error);
 }
+
 } // namespace didpix::media

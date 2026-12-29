@@ -30,8 +30,11 @@ class Grid3 {
 public:
     /// The origin locates the outer corner of cell (0, 0, 0).
     Grid3(Cell shape, Point3 origin, Vec3 spacing, Rotation orientation = {});
+
     [[nodiscard]] Cell shape() const noexcept { return shape_; }
+
     [[nodiscard]] Vec3 spacing() const noexcept { return spacing_; }
+
     [[nodiscard]] std::uint64_t size() const noexcept { return count_; }
 
     /// Continuous coordinates in either direction, including outside the volume.

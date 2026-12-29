@@ -4,49 +4,61 @@
 #include <set>
 #include <map>
 #include <algorithm>
+
 namespace didpix::fmt::yolo {
+
 Invalid::Invalid(std::string s, size_t row, size_t col)
     : std::invalid_argument(std::move(s)), line(row), column(col) {}
+
 namespace {
+
 using namespace detail;
-void scalar(std::string_view s, const Limits &l) {
-    limit(s.size() > l.scalar);
+
+void scalar(std::string_view s, const Limits &limits) {
+    limit(s.size() > limits.scalar);
     if (s.empty() || std::ranges::any_of(s, [](unsigned char c) { return c < 32 || c == 127; })) {
         throw std::invalid_argument("Invalid empty or control scalar");
     }
 }
-void vocabulary(std::span<const std::string> names, const Limits &l) {
-    limit(names.size() > l.entries);
+
+void vocabulary(std::span<const std::string> names, const Limits &limits) {
+    limit(names.size() > limits.entries);
     std::set<std::string_view> unique;
     for (auto &name : names) {
-        poll(l.stop);
-        scalar(name, l);
+        poll(limits.stop);
+        scalar(name, limits);
         if (!unique.insert(name).second) {
             throw std::invalid_argument("Duplicate class name");
         }
     }
 }
+
 /// A manifest is a small, separately capped resource. Refuse expansion
 /// before constructing a tree and accept only the fixed event grammar.
 struct Parser {
-    const Limits &l;
+    const Limits &limits;
     yaml_parser_t parser{};
     yaml_event_t event{};
-    explicit Parser(const Limits &limits) : l(limits) {
+
+    explicit Parser(const Limits &bounds) : limits(bounds) {
         if (!yaml_parser_initialize(&parser)) {
             throw std::bad_alloc();
         }
     }
+
     Parser(const Parser &) = delete;
+
     ~Parser() {
         yaml_event_delete(&event);
         yaml_parser_delete(&parser);
     }
+
     [[noreturn]] void fail(const char *message) const {
         throw Invalid(message, event.start_mark.line + 1, event.start_mark.column + 1);
     }
+
     void next() {
-        poll(l.stop);
+        poll(limits.stop);
         yaml_event_delete(&event);
         if (!yaml_parser_parse(&parser, &event)) {
             throw Invalid("Invalid YAML", parser.problem_mark.line + 1,
@@ -62,12 +74,14 @@ struct Parser {
             fail("Aliases, anchors and tags are not supported");
         }
     }
+
     void take(yaml_event_type_t t) {
         if (event.type != t) {
             fail("Unexpected YAML structure");
         }
         next();
     }
+
     std::string_view value() {
         if (event.type != YAML_SCALAR_EVENT) {
             fail("Expected YAML scalar");
@@ -75,17 +89,19 @@ struct Parser {
         auto &s = event.data.scalar;
         std::string_view v(reinterpret_cast<const char *>(s.value), s.length);
         try {
-            scalar(v, l);
+            scalar(v, limits);
         } catch (const std::invalid_argument &) {
             fail("Invalid scalar");
         }
         return v;
     }
+
     std::string text() {
         std::string out(value());
         next();
         return out;
     }
+
     size_t number() {
         auto s = value();
         size_t n;
@@ -96,10 +112,12 @@ struct Parser {
         next();
         return n;
     }
-    template <class T, class F> void list(std::vector<T> &out, F read) {
+
+    template <class T, class F>
+    void list(std::vector<T> &out, F read) {
         take(YAML_SEQUENCE_START_EVENT);
         while (event.type != YAML_SEQUENCE_END_EVENT) {
-            limit(out.size() >= l.entries);
+            limit(out.size() >= limits.entries);
             out.push_back((this->*read)());
         }
         next();
@@ -107,6 +125,7 @@ struct Parser {
             fail("Empty YAML sequence");
         }
     }
+
     void names(Manifest &m) {
         if (event.type == YAML_SEQUENCE_START_EVENT) {
             return list(m.names, &Parser::text);
@@ -114,7 +133,7 @@ struct Parser {
         take(YAML_MAPPING_START_EVENT);
         std::map<size_t, std::string> ordered;
         while (event.type != YAML_MAPPING_END_EVENT) {
-            limit(ordered.size() >= l.entries);
+            limit(ordered.size() >= limits.entries);
             auto i = number();
             if (!ordered.emplace(i, text()).second) {
                 fail("Duplicate class index");
@@ -131,6 +150,7 @@ struct Parser {
         }
         next();
     }
+
     Manifest parse(std::span<const std::byte> bytes) {
         yaml_parser_set_input_string(&parser, reinterpret_cast<const unsigned char *>(bytes.data()),
                                      bytes.size());
@@ -191,16 +211,17 @@ struct Parser {
             fail("Missing kpt_shape");
         }
         try {
-            validate(m, l);
+            validate(m, limits);
         } catch (const std::invalid_argument &e) {
             fail(e.what());
         }
         return m;
     }
 };
-std::vector<std::string> lines(io::Reader input, bool files, const Limits &l) {
-    poll(l.stop);
-    auto bytes = input.take(input.remaining(), l.bytes, l.stop);
+
+std::vector<std::string> lines(io::Reader input, bool files, const Limits &limits) {
+    poll(limits.stop);
+    auto bytes = input.take(input.remaining(), limits.bytes, limits.stop);
     std::vector<std::string> result;
     if (bytes.empty()) {
         return result;
@@ -210,14 +231,14 @@ std::vector<std::string> lines(io::Reader input, bool files, const Limits &l) {
         v.remove_prefix(3);
     }
     while (!v.empty()) {
-        poll(l.stop);
+        poll(limits.stop);
         auto n = v.find('\n');
         auto part = v.substr(0, n);
         if (part.ends_with('\r')) {
             part.remove_suffix(1);
         }
-        limit(result.size() >= l.entries);
-        scalar(part, l);
+        limit(result.size() >= limits.entries);
+        scalar(part, limits);
         if (files) {
             (void)path(part);
         }
@@ -228,17 +249,20 @@ std::vector<std::string> lines(io::Reader input, bool files, const Limits &l) {
         v.remove_prefix(n + 1);
     }
     if (!files) {
-        vocabulary(result, l);
+        vocabulary(result, limits);
     }
     return result;
 }
+
 struct Writer {
-    const Limits &l;
+    const Limits &limits;
     std::string out = {};
+
     void add(std::string_view s) {
-        limit(s.size() > l.bytes - out.size());
+        limit(s.size() > limits.bytes - out.size());
         out += s;
     }
+
     void quote(std::string_view s) {
         add("'");
         while (true) {
@@ -252,29 +276,31 @@ struct Writer {
         }
         add("'");
     }
+
     void strings(std::string_view key, std::span<const std::string> values) {
         if (values.empty()) {
             return;
         }
         add(key);
         for (auto &v : values) {
-            poll(l.stop);
+            poll(limits.stop);
             add("\n  - ");
             quote(v);
         }
         add("\n");
     }
 };
-std::string emit(std::span<const std::string> values, bool files, const Limits &l) {
-    poll(l.stop);
-    limit(values.size() > l.entries);
+
+std::string emit(std::span<const std::string> values, bool files, const Limits &limits) {
+    poll(limits.stop);
+    limit(values.size() > limits.entries);
     if (!files) {
-        vocabulary(values, l);
+        vocabulary(values, limits);
     }
-    Writer w{l};
+    Writer w{limits};
     for (auto &s : values) {
-        poll(l.stop);
-        scalar(s, l);
+        poll(limits.stop);
+        scalar(s, limits);
         if (files) {
             (void)path(s);
         }
@@ -283,7 +309,9 @@ std::string emit(std::span<const std::string> values, bool files, const Limits &
     }
     return std::move(w.out);
 }
+
 } // namespace
+
 namespace detail {
 std::string path(std::string_view name) {
     if (name.starts_with("./")) {
@@ -294,30 +322,31 @@ std::string path(std::string_view name) {
     }
     return relative_path(name);
 }
-void validate(const Manifest &m, const Limits &l) {
-    poll(l.stop);
-    limit(m.count > l.entries);
-    if (!m.count || (!m.names.empty() && m.names.size() != m.count)) {
+
+void validate(const Manifest &manifest, const Limits &limits) {
+    poll(limits.stop);
+    limit(manifest.count > limits.entries);
+    if (!manifest.count || (!manifest.names.empty() && manifest.names.size() != manifest.count)) {
         throw std::invalid_argument("Incorrect vocabulary size");
     }
-    vocabulary(m.names, l);
-    if (!m.root.empty()) {
-        scalar(m.root, l);
-        if (m.root != "." && m.root != "./") {
-            (void)path(m.root);
+    vocabulary(manifest.names, limits);
+    if (!manifest.root.empty()) {
+        scalar(manifest.root, limits);
+        if (manifest.root != "." && manifest.root != "./") {
+            (void)path(manifest.root);
         }
     }
-    for (auto v : {&m.train, &m.val, &m.test}) {
-        limit(v->size() > l.entries);
+    for (auto v : {&manifest.train, &manifest.val, &manifest.test}) {
+        limit(v->size() > limits.entries);
         for (auto &s : *v) {
-            poll(l.stop);
-            scalar(s, l);
+            poll(limits.stop);
+            scalar(s, limits);
             (void)path(s);
         }
     }
-    if (m.pose) {
-        auto &p = *m.pose;
-        limit(p.joints > l.entries);
+    if (manifest.pose) {
+        auto &p = *manifest.pose;
+        limit(p.joints > limits.entries);
         if (!p.joints || (p.dimensions != 2 && p.dimensions != 3) ||
             (!p.flip.empty() && p.flip.size() != p.joints)) {
             throw std::invalid_argument("Invalid pose shape");
@@ -329,32 +358,35 @@ void validate(const Manifest &m, const Limits &l) {
         }
     }
 }
+
 } // namespace detail
-Manifest read(io::Reader input, const Limits &l) {
-    detail::poll(l.stop);
+
+Manifest read(io::Reader input, const Limits &limits) {
+    detail::poll(limits.stop);
     if (!input.remaining()) {
         throw Invalid("Empty manifest", 1, 1);
     }
-    auto bytes = input.take(input.remaining(), l.bytes, l.stop);
-    return Parser(l).parse(bytes);
+    auto bytes = input.take(input.remaining(), limits.bytes, limits.stop);
+    return Parser(limits).parse(bytes);
 }
-std::string write(const Manifest &m, const Limits &l) {
-    detail::validate(m, l);
-    Writer w{l};
-    if (!m.root.empty()) {
+
+std::string write(const Manifest &manifest, const Limits &limits) {
+    detail::validate(manifest, limits);
+    Writer w{limits};
+    if (!manifest.root.empty()) {
         w.add("path: ");
-        w.quote(m.root);
+        w.quote(manifest.root);
         w.add("\n");
     }
-    w.strings("train:", m.train);
-    w.strings("val:", m.val);
-    w.strings("test:", m.test);
+    w.strings("train:", manifest.train);
+    w.strings("val:", manifest.val);
+    w.strings("test:", manifest.test);
     w.add("nc: ");
-    w.add(std::to_string(m.count));
+    w.add(std::to_string(manifest.count));
     w.add("\n");
-    w.strings("names:", m.names);
-    if (m.pose) {
-        auto &p = *m.pose;
+    w.strings("names:", manifest.names);
+    if (manifest.pose) {
+        auto &p = *manifest.pose;
         w.add("kpt_shape: [");
         w.add(std::to_string(p.joints));
         w.add(", ");
@@ -373,16 +405,21 @@ std::string write(const Manifest &m, const Limits &l) {
     }
     return std::move(w.out);
 }
-std::vector<std::string> classes(io::Reader r, const Limits &l) {
-    return lines(r, false, l);
+
+std::vector<std::string> classes(io::Reader reader, const Limits &limits) {
+    return lines(reader, false, limits);
 }
-std::vector<std::string> paths(io::Reader r, const Limits &l) {
-    return lines(r, true, l);
+
+std::vector<std::string> paths(io::Reader reader, const Limits &limits) {
+    return lines(reader, true, limits);
 }
-std::string classes(std::span<const std::string> v, const Limits &l) {
-    return emit(v, false, l);
+
+std::string classes(std::span<const std::string> v, const Limits &limits) {
+    return emit(v, false, limits);
 }
-std::string paths(std::span<const std::string> v, const Limits &l) {
-    return emit(v, true, l);
+
+std::string paths(std::span<const std::string> v, const Limits &limits) {
+    return emit(v, true, limits);
 }
+
 } // namespace didpix::fmt::yolo

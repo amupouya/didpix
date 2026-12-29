@@ -35,14 +35,20 @@ class Volume {
 public:
     Volume(Source source, geo::Frame frame, geo::Grid3 grid, std::optional<tensor::View> values,
            std::optional<Occupancy> occupancy = {});
+
     [[nodiscard]] Source source() const noexcept { return source_; }
+
     [[nodiscard]] geo::Frame frame() const noexcept { return frame_; }
+
     [[nodiscard]] const geo::Grid3 &grid() const & noexcept { return grid_; }
+
     const geo::Grid3 &grid() const && = delete;
 
+    /// Borrow the optional occupancy map. An absent map leaves occupancy unknown.
     [[nodiscard]] const std::optional<Occupancy> &occupancy() const & noexcept {
         return occupancy_;
     }
+
     const std::optional<Occupancy> &occupancy() const && = delete;
 
     /// Resolve occupancy independently of any numeric channel value.

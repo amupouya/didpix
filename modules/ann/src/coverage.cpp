@@ -63,6 +63,8 @@ Eligibility assess(const Coverage &c, const Schema &schema, std::span<const Fact
     return {Exclusion::none};
 }
 
+// An empty label list can also mean the sample was never examined. Require explicit evidence
+// for the requested scope before recording a negative.
 Coverage confirm_negative(const Coverage &coverage, const Schema &schema,
                           std::span<const Fact> facts, bool exhaustive,
                           const std::stop_token &stop) {

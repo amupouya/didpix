@@ -42,14 +42,18 @@ class Review {
 public:
     /// Start a draft for the supplied object revision.
     explicit Review(ObjectKey target) : target_(target) {}
+
     [[nodiscard]] ObjectKey target() const noexcept { return target_; }
+
     [[nodiscard]] Stage stage() const noexcept { return stage_; }
 
     /// Approval of an earlier revision cannot authorize the supplied key.
     [[nodiscard]] bool approved(ObjectKey key) const noexcept {
         return target_ == key && stage_ == Stage::approved;
     }
+
     [[nodiscard]] std::span<const ReviewEvent> events() const & noexcept { return events_; }
+
     std::span<const ReviewEvent> events() const && = delete;
 
     /// Validate the event against the current target and append it to the audit trail.

@@ -10,7 +10,9 @@ extern "C" {
 #include <system_error>
 
 namespace didpix::media {
+
 namespace {
+
 std::string driver(Feed &source) {
     if (!source.capacity || source.capacity == SIZE_MAX || source.timeout.count() <= 0 ||
         source.timeout > std::chrono::hours(24) || source.overflow > Overflow::drop_newest ||
@@ -42,6 +44,7 @@ std::string driver(Feed &source) {
     return "v4l2";
 #endif
 }
+
 } // namespace
 
 struct Live::State {
@@ -71,13 +74,17 @@ struct Live::State {
         description = source->info();
         worker = std::jthread([this] { produce(); });
     }
+
     ~State() { stop(); }
+
     void stop() noexcept {
         cancel.request_stop();
         std::lock_guard lock(mutex);
         changed.notify_all();
     }
+
     bool stopped() const { return cancel.stop_requested(); }
+
     void push(Frame frame) {
         std::unique_lock lock(mutex);
         if (feed.overflow == Overflow::wait) {
@@ -97,6 +104,7 @@ struct Live::State {
         queue.push_back(std::move(frame));
         changed.notify_one();
     }
+
     void produce() noexcept {
         try {
             while (!stopped()) {
@@ -118,19 +126,24 @@ struct Live::State {
 
 Live::Live(Feed config, Limits limits)
     : state_(std::make_unique<State>(std::move(config), limits)) {}
+
 Live::~Live() = default;
+
 VideoInfo Live::info() const {
     return state_->description;
 }
+
 void Live::stop() noexcept {
     state_->stop();
 }
+
 Backlog Live::backlog() const {
     std::lock_guard lock(state_->mutex);
     auto result = state_->counts;
     result.pending = state_->queue.size();
     return result;
 }
+
 std::optional<Frame> Live::next() {
     auto &s = *state_;
     std::unique_lock lock(s.mutex);
@@ -150,4 +163,5 @@ std::optional<Frame> Live::next() {
     s.changed.notify_one();
     return frame;
 }
+
 } // namespace didpix::media

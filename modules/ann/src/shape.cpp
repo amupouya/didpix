@@ -16,11 +16,13 @@ void require(bool ok) {
     }
 }
 
-template <class Range> bool ordered(const Range &v) {
-    return std::ranges::is_sorted(v) && std::ranges::adjacent_find(v) == v.end();
+template <class Range>
+bool ordered(const Range &range) {
+    return std::ranges::is_sorted(range) && std::ranges::adjacent_find(range) == range.end();
 }
 
-template <class P> void joints(const std::vector<Joint<P>> &points, const Skeleton *skeleton) {
+template <class P>
+void joints(const std::vector<Joint<P>> &points, const Skeleton *skeleton) {
     require(!points.empty());
     std::vector<LandmarkId> keys;
     keys.reserve(points.size());
@@ -34,6 +36,9 @@ template <class P> void joints(const std::vector<Joint<P>> &points, const Skelet
         }
         keys.push_back(id);
     }
+
+    // Duplicate joint IDs would make a later skeleton lookup ambiguous, even if the positions
+    // coincide.
     std::ranges::sort(keys);
     require(std::ranges::adjacent_find(keys) == keys.end());
     if (skeleton) {
@@ -45,9 +50,10 @@ template <class P> void joints(const std::vector<Joint<P>> &points, const Skelet
     }
 }
 
-void region_contract(const Region &r) {
-    require(r.kind <= MaskKind::volume && (r.kind == MaskKind::panoptic) == r.segment.has_value());
-    require(r.kind == MaskKind::volume || r.cells.shape().depth == 1);
+void region_contract(const Region &region) {
+    require(region.kind <= MaskKind::volume &&
+            (region.kind == MaskKind::panoptic) == region.segment.has_value());
+    require(region.kind == MaskKind::volume || region.cells.shape().depth == 1);
 }
 
 } // namespace

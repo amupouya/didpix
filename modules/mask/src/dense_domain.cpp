@@ -7,6 +7,9 @@ std::uint64_t cells(Shape s) {
     if (!s.depth) {
         return 0;
     }
+
+    // Two 32-bit dimensions fit in a 64-bit plane. Check the depth separately before
+    // multiplying.
     const auto plane = std::uint64_t{s.width} * s.height;
     if (plane > std::numeric_limits<std::uint64_t>::max() / s.depth) {
         throw std::overflow_error("Mask volume exceeds uint64");

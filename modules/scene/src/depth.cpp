@@ -18,6 +18,9 @@ mask::Shape dimensions(const Depth &d) {
     if (shape.size() != 2 || !shape[0] || !shape[1] || shape[0] > max || shape[1] > max) {
         throw std::invalid_argument("Invalid depth dimensions");
     }
+
+    // Tensor axes are height then width. The validity mask uses x before y and must describe
+    // the same samples.
     const mask::Shape size{static_cast<std::uint32_t>(shape[1]),
                            static_cast<std::uint32_t>(shape[0])};
     if (d.valid && mask::shape(*d.valid) != size) {
@@ -57,7 +60,8 @@ void calibrated(const Depth &d, mask::Shape size, const Optics &optics) {
     }
 }
 
-template <class T> void check(const Depth &d, std::span<T> out, std::uint64_t n) {
+template <class T>
+void check(const Depth &d, std::span<T> out, std::uint64_t n) {
     if (out.size() != n) {
         throw std::invalid_argument("Depth output size mismatch");
     }

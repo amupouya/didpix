@@ -59,14 +59,20 @@ public:
 
     /// Locate the all-zero coordinate at the supplied element offset.
     Layout(Shape shape, Strides strides, std::size_t origin = 0);
+
     [[nodiscard]] const Shape &shape() const & noexcept { return shape_; }
+
     const Shape &shape() const && = delete;
+
     [[nodiscard]] const Strides &strides() const & noexcept { return strides_; }
+
     const Strides &strides() const && = delete;
+
     [[nodiscard]] std::size_t rank() const noexcept { return shape_.size(); }
 
     /// Count logical elements, including repetitions from broadcasting.
     [[nodiscard]] std::size_t size() const noexcept { return size_; }
+
     [[nodiscard]] std::size_t origin() const noexcept { return origin_; }
 
     /// Return the logical payload size in bytes, excluding padding.

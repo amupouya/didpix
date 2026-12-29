@@ -20,6 +20,9 @@ Match match(const Series &series, Query q) {
     if (q.pick > Pick::next) {
         throw std::invalid_argument("Invalid sampling direction");
     }
+
+    // Narrow the search to one segment before comparing timestamps. A nearby sample across a
+    // clock discontinuity is ineligible.
     auto ids = series.eligible(q.segment);
     auto it = lower(series, ids, q.time);
     const auto rows = series.records();

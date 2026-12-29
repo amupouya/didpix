@@ -66,7 +66,11 @@ using Writable = buf::View<std::uint8_t, 3>;
 
 /// Bind a contiguous destination in Z, Y, X order.
 [[nodiscard]] Writable writable(std::span<std::uint8_t> bytes, Shape shape);
+
+/// Return the logical cell extent independently of the source strides.
 [[nodiscard]] Shape shape(const Dense &input);
+
+/// Return the logical cell extent of a writable destination.
 [[nodiscard]] Shape shape(const Writable &output);
 
 /// Test a single binary cell at logical coordinates.

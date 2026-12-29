@@ -28,6 +28,7 @@ TEST(Overlap, MatchesCellCountsForEveryRectangleOnThreeByThreeGrid) {
         XYXY box;
         unsigned cells;
     };
+
     std::vector<Sample> samples;
     for (int top = 0; top < 3; ++top) {
         for (int left = 0; left < 3; ++left) {

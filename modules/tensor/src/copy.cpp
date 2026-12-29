@@ -6,7 +6,8 @@ namespace didpix::tensor {
 
 namespace {
 
-template <std::size_t N> void scatter(const std::byte *src, std::byte *dst, Block row) {
+template <std::size_t N>
+void scatter(const std::byte *src, std::byte *dst, Block row) {
     for (std::size_t i = 0; i < row.count; ++i) {
         std::memcpy(dst + (row.b + i * row.db) * N, src + (row.a + i * row.da) * N, N);
     }
@@ -25,6 +26,8 @@ void copy(const View &source, const Writable &dest, const std::stop_token &stop)
         source, dest,
         [&](Block row) {
             if (row.da == 1 && row.db == 1) {
+                // A contiguous pair of spans can be copied byte for byte without interpreting
+                // floating-point payloads.
                 std::memcpy(dst + item * row.b, src + item * row.a, item * row.count);
                 return;
             }

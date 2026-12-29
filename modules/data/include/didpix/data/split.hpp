@@ -122,11 +122,14 @@ public:
     /// Check supplied assignments without moving members or choosing an allocation strategy.
     Split(std::span<const Assignment>, std::span<const Membership>, const Lineage *, Rules,
           Limits = {});
+
     const SplitReport &report() const & { return report_; }
+
     const SplitReport &report() const && = delete;
 
     /// Inspect the group or ancestry links responsible for an indivisible unit.
     const Components &components() const & { return units_; }
+
     const Components &components() const && = delete;
 
     /// Check local destination constraints. Global quotas and chronology require a full report.

@@ -1,11 +1,16 @@
 #include <didpix/fmt/yolo_txt.hpp>
 #include <gtest/gtest.h>
+
 namespace didpix::fmt::yolo_txt {
+
 namespace {
+
 io::Reader source(std::string_view s) {
     return io::Reader(std::as_bytes(std::span(s)));
 }
+
 } // namespace
+
 TEST(YoloText, NonSquarePixelsAndIndependentBounds) {
     auto b = read(source("0 0.5 0.5 2e-1 .5\r\n0 .95 .5 .4 .2"));
     auto result = pixels(b, {100, 80});
@@ -19,6 +24,7 @@ TEST(YoloText, NonSquarePixelsAndIndependentBounds) {
     EXPECT_THROW((void)write(b, [&](auto) { ++writes; }), Invalid);
     EXPECT_EQ(writes, 0u);
 }
+
 TEST(YoloText, DiagnosticRecoveryAndBytePositions) {
     std::string text = "0 .5 .5 .1 .1\nbad 2\n1 .3 .4 .2 .2\n";
     auto off = text.find("bad");
@@ -37,6 +43,7 @@ TEST(YoloText, DiagnosticRecoveryAndBytePositions) {
     EXPECT_EQ(report.examples.front().position.offset, off);
     EXPECT_TRUE(read(source(" \n\t \r\n")).rows.empty());
 }
+
 TEST(YoloText, ExplicitQuadAndPoseGrammars) {
     auto s = source("3 0 0 1 0 1 1 0 1");
     EXPECT_EQ(read(s, {Task::obb}).points.size(), 4u);
@@ -51,6 +58,7 @@ TEST(YoloText, ExplicitQuadAndPoseGrammars) {
     EXPECT_EQ(scored.scores.at(0), .75);
     EXPECT_EQ(inspect(scored).invalid, 0u);
 }
+
 TEST(YoloText, ChunkBoundariesShortestDecimalsAndLimits) {
     std::string s = "\xef\xbb\xbf";
     s.append(32760, ' ');
@@ -70,6 +78,7 @@ TEST(YoloText, ChunkBoundariesShortestDecimalsAndLimits) {
         EXPECT_THROW((void)read(source(bad)), Invalid);
     }
 }
+
 TEST(YoloText, FirstIssueIsIndependentOfBatchSizeAndStopIsObserved) {
     for (size_t batch : {1, 100}) {
         auto stats = scan(source("0 1 1 .8 .6\n-1 0 0 0 0\n"), {}, batch, {}, {.examples = 1});
@@ -89,4 +98,5 @@ TEST(YoloText, FirstIssueIsIndependentOfBatchSizeAndStopIsObserved) {
                  std::system_error);
     EXPECT_EQ(calls, 1u);
 }
+
 } // namespace didpix::fmt::yolo_txt

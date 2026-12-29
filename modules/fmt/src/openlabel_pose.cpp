@@ -1,10 +1,15 @@
 #include "openlabel.hpp"
 #include <algorithm>
 #include <cmath>
+
 namespace didpix::fmt::openlabel {
+
 using namespace detail;
+
 namespace {
-template <size_t N> std::array<double, N> numbers(const J &v) {
+
+template <size_t N>
+std::array<double, N> numbers(const J &v) {
     if (!v.IsArray() || v.Size() != N) {
         throw Invalid("transform dimensions");
     }
@@ -17,6 +22,7 @@ template <size_t N> std::array<double, N> numbers(const J &v) {
     }
     return out;
 }
+
 geo::Frame frame(const Index &ix, Text id) {
     auto it = ix.spaces.find(id);
     if (it == ix.spaces.end()) {
@@ -24,6 +30,7 @@ geo::Frame frame(const Index &ix, Text id) {
     }
     return {it->second};
 }
+
 std::optional<geo::Pose> rigid(const J &data, geo::Frame src, geo::Frame dst) {
     if (auto m = member(data, "matrix4x4")) {
         auto a = numbers<16>(*m);
@@ -49,6 +56,7 @@ std::optional<geo::Pose> rigid(const J &data, geo::Frame src, geo::Frame dst) {
     }
     return geo::Pose(src, dst, r, {x, y, z});
 }
+
 void add(Index &ix, std::string id, std::string source, std::string target, std::optional<Id> time,
          const J &data) {
     auto from = frame(ix, source), to = frame(ix, target);
@@ -60,13 +68,16 @@ void add(Index &ix, std::string id, std::string source, std::string target, std:
     ix.evidence.transforms.push_back(
         {std::move(id), std::move(source), std::move(target), time, pose});
 }
+
 } // namespace
+
 geo::Rotation detail::quaternion(double x, double y, double z, double w) {
     if (std::abs(x * x + y * y + z * z + w * w - 1) > 1e-5) {
         throw Invalid("quaternion norm");
     }
     return {w, x, y, z};
 }
+
 geo::Rotation detail::euler(geo::Vec3 angles, Text order) {
     if (order.size() != 3 || order[0] == order[1] || order[1] == order[2]) {
         throw Invalid("Euler order");
@@ -87,11 +98,12 @@ geo::Rotation detail::euler(geo::Vec3 angles, Text order) {
     return geo::then(geo::then(rotate(order[2], angles.z), rotate(order[1], angles.y)),
                      rotate(order[0], angles.x));
 }
-void detail::coordinates(const J &root, Index &ix, const Limits &l) {
+
+void detail::coordinates(const J &root, Index &ix, const Limits &limits) {
     auto &systems = ix.evidence.coordinates;
     auto map = member(root, "coordinate_systems");
     fields(map, [&](std::string name, const J &v) {
-        ix.item(l);
+        ix.item(limits);
         if (name.empty()) {
             throw Invalid("coordinate system name");
         }
@@ -137,10 +149,11 @@ void detail::coordinates(const J &root, Index &ix, const Limits &l) {
         }
     });
 }
-void detail::transforms(const J &props, Id time, Index &ix, const Limits &l) {
+
+void detail::transforms(const J &props, Id time, Index &ix, const Limits &limits) {
     std::set<std::pair<std::string, std::string>> edges;
     fields(member(props, "transforms"), [&](std::string name, const J &v) {
-        ix.item(l);
+        ix.item(limits);
         auto src = text(v, "src", true), dst = text(v, "dst", true);
         if (!edges.insert(std::minmax(src, dst)).second) {
             throw Invalid("duplicate transform");
@@ -148,6 +161,7 @@ void detail::transforms(const J &props, Id time, Index &ix, const Limits &l) {
         add(ix, std::move(name), src, dst, time, get(v, "transform_src_to_dst"));
     });
 }
+
 std::optional<geo::Pose> Document::pose(Text source, Text target, std::optional<Id> time) const {
     auto &ix = *index_;
     auto from = frame(ix, source), to = frame(ix, target);
@@ -191,4 +205,5 @@ std::optional<geo::Pose> Document::pose(Text source, Text target, std::optional<
     }
     return {};
 }
+
 } // namespace didpix::fmt::openlabel

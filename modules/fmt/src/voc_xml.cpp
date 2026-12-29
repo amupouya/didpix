@@ -1,16 +1,23 @@
 #include "voc_reader.hpp"
 
 namespace didpix::fmt::voc {
+
 namespace {
+
 using namespace detail;
+
+// Track singleton children within the current XML element. Repetition is valid only for
+// explicitly repeatable fields.
 struct Seen {
     Reader &reader;
     std::set<std::string, std::less<>> names = {};
+
     void once(const std::string &k) {
         if (!names.insert(k).second) {
             reader.fail(k);
         }
     }
+
     void require(std::initializer_list<View> keys) const {
         for (auto k : keys) {
             if (!names.contains(k)) {
@@ -19,99 +26,106 @@ struct Seen {
         }
     }
 };
-void size(Reader &r, Document &d) {
-    Seen fields{r};
-    r.children([&](const std::string &key) {
+
+void size(Reader &reader, Document &document) {
+    Seen fields{reader};
+    reader.children([&](const std::string &key) {
         if (key == "width" || key == "height" || key == "depth") {
             fields.once(key);
-            auto n = r.integer<uint32_t>(key);
+            auto n = reader.integer<uint32_t>(key);
             if (!n) {
-                r.fail(key);
+                reader.fail(key);
             }
             if (key == "width") {
-                d.shape.width = n;
+                document.shape.width = n;
             }
             if (key == "height") {
-                d.shape.height = n;
+                document.shape.height = n;
             }
             if (key == "depth") {
-                d.channels = n;
+                document.channels = n;
             }
         } else {
-            r.extra(d.size_extra);
+            reader.extra(document.size_extra);
         }
     });
     fields.require({"width", "height"});
 }
-void box(Reader &r, Object &o, Convention c) {
-    Seen fields{r};
+
+void box(Reader &reader, Object &object, Convention c) {
+    Seen fields{reader};
     constexpr std::array<View, 4> names = {"xmin", "ymin", "xmax", "ymax"};
     Box b{};
-    r.children([&](const std::string &key) {
+    reader.children([&](const std::string &key) {
         auto i = std::ranges::find(names, key);
         if (i == names.end()) {
-            r.extra(o.box_extra);
+            reader.extra(object.box_extra);
             return;
         }
         fields.once(key);
-        b[size_t(i - names.begin())] = r.integer<int64_t>(key);
+        b[size_t(i - names.begin())] = reader.integer<int64_t>(key);
     });
     fields.require({"xmin", "xmax", "ymin", "ymax"});
     try {
-        o.box = pixels(b, c);
+        object.box = pixels(b, c);
     } catch (const Invalid &) {
-        r.fail("bndbox");
+        reader.fail("bndbox");
     }
 }
-Object object(Reader &r, Convention c) {
+
+Object object(Reader &reader, Convention c) {
     Object o{};
-    Seen fields{r};
-    r.children([&](const std::string &key) {
+    Seen fields{reader};
+    reader.children([&](const std::string &key) {
         if (key == "name" || key == "pose" || key == "bndbox" || key == "difficult" ||
             key == "truncated" || key == "occluded") {
             fields.once(key);
         } else {
-            r.extra(o.extra);
+            reader.extra(o.extra);
             return;
         }
         if (key == "name") {
-            o.name = r.text();
+            o.name = reader.text();
         } else if (key == "pose") {
-            o.pose = r.text();
+            o.pose = reader.text();
         } else if (key == "bndbox") {
-            box(r, o, c);
+            box(reader, o, c);
         } else if (key == "difficult") {
-            o.difficult = r.flag(key);
+            o.difficult = reader.flag(key);
         } else if (key == "truncated") {
-            o.truncated = r.flag(key);
+            o.truncated = reader.flag(key);
         } else {
-            o.occluded = r.flag(key);
+            o.occluded = reader.flag(key);
         }
     });
     fields.require({"name", "bndbox"});
     if (o.name.empty()) {
-        r.fail("name");
+        reader.fail("name");
     }
     return o;
 }
-std::vector<std::byte> bytes(io::Reader input, const Limits &l) {
-    limit(input.remaining() > l.bytes || input.remaining() > INT_MAX);
-    return input.take(input.remaining(), l.bytes, l.stop);
+
+std::vector<std::byte> bytes(io::Reader input, const Limits &limits) {
+    limit(input.remaining() > limits.bytes || input.remaining() > INT_MAX);
+    return input.take(input.remaining(), limits.bytes, limits.stop);
 }
+
 View view(std::span<const std::byte> v) {
     if (v.empty()) {
         throw Invalid("empty XML");
     }
     return {reinterpret_cast<const char *>(v.data()), v.size()};
 }
+
 } // namespace
-Document read(io::Reader input, Dialect d, const Limits &l) {
+
+Document read(io::Reader input, Dialect d, const Limits &limits) {
     (void)profile(d);
     if (d.task != Task::detection) {
         throw std::invalid_argument("VOC XML requires a detection profile");
     }
-    auto data = bytes(input, l);
-    Reader r(view(data), l);
+    auto data = bytes(input, limits);
+    Reader r(view(data), limits);
     r.root();
     if (r.name() != "annotation") {
         r.fail("annotation");
@@ -120,7 +134,7 @@ Document read(io::Reader input, Dialect d, const Limits &l) {
     Document doc{};
     r.children([&](const std::string &key) {
         if (key == "object") {
-            limit(doc.objects.size() >= l.rows);
+            limit(doc.objects.size() >= limits.rows);
             doc.objects.push_back(object(r, d.coordinates));
         } else if (key == "filename" || key == "size" || key == "segmented") {
             fields.once(key);
@@ -144,12 +158,13 @@ Document read(io::Reader input, Dialect d, const Limits &l) {
     r.finish();
     return doc;
 }
-std::vector<Evidence> probe(io::Reader input, ResourceKey source, const Limits &l) {
+
+std::vector<Evidence> probe(io::Reader input, ResourceKey source, const Limits &limits) {
     Signal signal = Signal::missing;
-    if (input.remaining() && input.remaining() <= l.bytes) {
+    if (input.remaining() && input.remaining() <= limits.bytes) {
         try {
-            auto data = bytes(input, l);
-            Reader r(view(data), l);
+            auto data = bytes(input, limits);
+            Reader r(view(data), limits);
             r.root();
             if (r.name() != "annotation") {
                 signal = Signal::contradicts;
@@ -179,4 +194,5 @@ std::vector<Evidence> probe(io::Reader input, ResourceKey source, const Limits &
     }
     return out;
 }
+
 } // namespace didpix::fmt::voc

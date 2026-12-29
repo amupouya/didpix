@@ -53,7 +53,8 @@ Stats stats(const View &source, const std::stop_token &stop) {
 
 namespace {
 
-template <class T> std::uint64_t magnitude(T value) {
+template <class T>
+std::uint64_t magnitude(T value) {
     const auto bits = static_cast<std::uint64_t>(value);
     if constexpr (std::is_signed_v<T>) {
         if (value < 0) {
@@ -63,7 +64,8 @@ template <class T> std::uint64_t magnitude(T value) {
     return bits;
 }
 
-template <class A, class B> long double distance(A a, B b) {
+template <class A, class B>
+long double distance(A a, B b) {
     // Subtract integral magnitudes before any precision-losing conversion.
     if constexpr (std::is_integral_v<A> && std::is_integral_v<B>) {
         const auto x = magnitude(a), y = magnitude(b);

@@ -5,6 +5,9 @@
 namespace didpix::fmt::coco::detail {
 
 namespace {
+
+// Preflight uses the same encoder with an empty sink. It counts bytes without retaining the
+// encoded document.
 struct Output {
     using Ch = char;
     const Limits &limits;
@@ -220,7 +223,8 @@ struct Encoder {
         }
     }
 
-    template <class T> void table(const char *name, const std::vector<T> &rows) {
+    template <class T>
+    void table(const char *name, const std::vector<T> &rows) {
         if (name) {
             key(name);
         }
@@ -257,6 +261,7 @@ struct Encoder {
         writer.EndObject();
     }
 };
+
 } // namespace
 
 uint64_t emit(const Dataset &dataset, const Limits &limits, const io::Sink &sink,
@@ -274,4 +279,5 @@ uint64_t emit(const Dataset &dataset, const Limits &limits, const io::Sink &sink
     poll(limits);
     return out.total;
 }
+
 } // namespace didpix::fmt::coco::detail

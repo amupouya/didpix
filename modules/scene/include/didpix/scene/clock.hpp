@@ -21,8 +21,11 @@ class Clock {
 public:
     /// Specify seconds per tick as a rational number and the clock offset in nanoseconds.
     Clock(std::uint32_t numerator = 1, std::uint32_t denominator = 1000000000, Time offset_ns = 0);
+
     [[nodiscard]] std::uint32_t numerator() const noexcept { return num_; }
+
     [[nodiscard]] std::uint32_t denominator() const noexcept { return den_; }
+
     [[nodiscard]] Time offset() const noexcept { return offset_; }
 
     /// Map one raw sensor tick into the shared scene time base.

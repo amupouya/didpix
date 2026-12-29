@@ -4,12 +4,17 @@
 #include <system_error>
 
 namespace didpix::fmt {
+
 namespace {
+
 Profile example(std::string task) {
     return {{"example.lab", "1", "rows", "image", std::move(task)}, "normalized", "edges"};
 }
+
 const auto polygon = example("polygon"), box = example("obb");
+
 } // namespace
+
 TEST(Profile, IndependentDirectionsAndUnavailableCodec) {
     auto p = example("new-task");
     p.available = false;
@@ -27,6 +32,7 @@ TEST(Profile, IndependentDirectionsAndUnavailableCodec) {
     EXPECT_FALSE(result.candidates.at(0).available);
     EXPECT_EQ(result.witnesses.at(0), 0u);
 }
+
 TEST(Profile, AmbiguousQuadNeedsContext) {
     Profiles index({polygon, box});
     Evidence facts[]{{box.key, Signal::structure, 1, 0, "four corners"},
@@ -43,6 +49,7 @@ TEST(Profile, AmbiguousQuadNeedsContext) {
     EXPECT_EQ(only.candidates.at(0).key, box.key);
     EXPECT_EQ(index.match(facts, true, polygon.key).state, Resolution::conflicting);
 }
+
 TEST(Profile, WeakMissingAndConflictingVersions) {
     auto newer = box;
     newer.key.version = "2";
@@ -58,6 +65,7 @@ TEST(Profile, WeakMissingAndConflictingVersions) {
     facts[1].signal = Signal::contradicts;
     EXPECT_EQ(index.match(facts, true).state, Resolution::conflicting);
 }
+
 TEST(Profile, InvalidDescriptorsAndProbeLimits) {
     EXPECT_THROW((void)Profiles({box, box}), std::invalid_argument);
     auto bad = box;
@@ -74,4 +82,5 @@ TEST(Profile, InvalidDescriptorsAndProbeLimits) {
     stop.request_stop();
     EXPECT_THROW((void)index.match(facts, true, {}, {.stop = stop.get_token()}), std::system_error);
 }
+
 } // namespace didpix::fmt

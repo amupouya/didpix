@@ -26,6 +26,7 @@ struct OBB {
     /// Require an explicit angle to distinguish an OBB from four box coordinates.
     constexpr OBB(double cx, double cy, double w, double h, double angle)
         : cx(cx), cy(cy), w(w), h(h), angle(angle) {}
+
     constexpr OBB() = default;
     bool operator==(const OBB &) const = default;
 };

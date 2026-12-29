@@ -22,6 +22,7 @@ struct Subject {
     std::optional<std::uint64_t> element = {};
     auto operator<=>(const Subject &) const = default;
 };
+
 struct FieldKey {
     Subject subject;
     std::string path;
@@ -43,6 +44,7 @@ enum class Change : std::uint8_t {
     invalid
 };
 enum class Severity { info, decision, blocker };
+
 /// The adapter reports the native file's behavior even when an external
 /// sidecar can recover the field. Recovery requires an independently checked join.
 struct Finding {
@@ -52,6 +54,8 @@ struct Finding {
     Value before = Presence::unknown, after = Presence::unknown;
     std::string units = {};
     std::optional<data::Version> recovery = {};
+
+    /// Derive the severity from the recorded conversion outcome.
     [[nodiscard]] Severity severity() const noexcept;
     bool operator==(const Finding &) const = default;
 };
@@ -60,10 +64,12 @@ struct Totals {
     std::size_t fields = 0, samples = 0, objects = 0, blockers = 0, decisions = 0, recovered = 0;
     std::array<std::size_t, 8> by_change{};
 };
+
 struct Report {
     ProfileKey target;
     Totals totals;
     std::vector<Finding> examples;
+
     /// False means the reported counts describe only a prefix.
     bool complete;
 };
@@ -73,7 +79,11 @@ struct Report {
 class Audit {
 public:
     explicit Audit(ProfileKey target, std::size_t examples = 32, data::Limits limits = {});
+
+    /// Accumulate a bounded batch of findings under the audit's reporting limits.
     void add(std::span<const Finding> batch);
+
+    /// Finalize the totals and retain whether the caller examined all inputs.
     [[nodiscard]] Report finish(bool complete) &&;
 
 private:
@@ -99,8 +109,11 @@ struct ExportKey {
 class Plan {
 public:
     [[nodiscard]] const Report &report() const & noexcept { return report_; }
+
     const Report &report() const && = delete;
+
     [[nodiscard]] bool ready() const noexcept { return ready_; }
+
     /// Call immediately before opening a destination or invoking a byte sink.
     void require(const ExportKey &current) const;
 
@@ -122,21 +135,26 @@ private:
 struct Fact {
     FieldKey field;
     Value value;
+
     /// Only explicitly continuous binary64 values allow absolute tolerance.
     std::string units = {};
     bool continuous = false;
 };
+
 struct Comparison {
     std::size_t matched = 0, missing = 0, extra = 0, changed = 0, incomparable = 0, within = 0;
+
     /// Max absolute drift by unit. Each index refers to the source fact.
     struct Drift {
         std::string units;
         double maximum;
         std::size_t index;
     };
+
     std::vector<Drift> drift;
     std::vector<FieldKey> examples;
 };
+
 struct Tolerance {
     std::string_view units;
     double absolute;

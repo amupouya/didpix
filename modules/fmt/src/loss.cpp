@@ -5,12 +5,15 @@
 #include <stdexcept>
 
 namespace didpix::fmt {
+
 namespace {
+
 void validate(const FieldKey &key) {
     if (key.path.empty() || key.subject.kind > Entity::other) {
         throw std::invalid_argument("Invalid field identity");
     }
 }
+
 void validate(const Value &value) {
     if (auto p = std::get_if<double>(&value); p && !std::isfinite(*p)) {
         throw std::invalid_argument("Nonfinite field value");
@@ -19,13 +22,16 @@ void validate(const Value &value) {
         throw std::invalid_argument("Invalid field presence");
     }
 }
+
 size_t text(const Value &value) {
     if (auto p = std::get_if<std::string>(&value)) {
         return p->size();
     }
     return 0;
 }
+
 } // namespace
+
 Severity Finding::severity() const noexcept {
     if (change >= Change::unsupported) {
         return Severity::blocker;
@@ -41,6 +47,7 @@ Audit::Audit(ProfileKey target, size_t examples, data::Limits limits)
       limits_(limits) {
     limits_.check();
 }
+
 void Audit::add(std::span<const Finding> batch) {
     auto &t = report_.totals;
     limits_.check();
@@ -88,6 +95,7 @@ void Audit::add(std::span<const Finding> batch) {
         }
     }
 }
+
 Report Audit::finish(bool complete) && {
     limits_.check();
     report_.totals.samples = samples_.size();
@@ -98,6 +106,7 @@ Report Audit::finish(bool complete) && {
 
 Plan::Plan(ExportKey key, Report report, bool ready)
     : key_(std::move(key)), report_(std::move(report)), ready_(ready) {}
+
 void Plan::require(const ExportKey &current) const {
     if (current != key_) {
         throw std::invalid_argument("Stale export plan");
@@ -106,6 +115,7 @@ void Plan::require(const ExportKey &current) const {
         throw std::logic_error("Incomplete or blocked export");
     }
 }
+
 Plan check(ExportKey key, std::span<const Finding> findings, std::span<const Finding> decisions,
            bool complete, size_t examples, data::Limits limits) {
     limits.check(findings.size());
@@ -169,4 +179,5 @@ Plan check(ExportKey key, std::span<const Finding> findings, std::span<const Fin
     limits.check();
     return Plan(std::move(key), std::move(report), ready);
 }
+
 } // namespace didpix::fmt

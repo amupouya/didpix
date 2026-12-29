@@ -12,6 +12,8 @@ void fill(const Writable &out, Run r, std::uint8_t value, const std::stop_token 
     auto remaining = r.x1 - r.x0;
     while (remaining) {
         checkpoint(stop);
+
+        // Bound each write so cancellation stays observable even inside a single very long run.
         const auto n = std::min(remaining, 65536u);
         if (stride == 1) {
             std::fill_n(p, n, value);

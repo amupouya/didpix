@@ -213,6 +213,7 @@ struct Issue {
 struct Inspection {
     std::size_t examined = 0, invalid = 0;
     std::vector<Issue> issues;
+
     [[nodiscard]] bool valid() const noexcept { return !invalid; }
 };
 

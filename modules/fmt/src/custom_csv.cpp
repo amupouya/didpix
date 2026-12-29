@@ -2,9 +2,13 @@
 #include "delimited.hpp"
 #include <charconv>
 #include <algorithm>
+
 namespace didpix::fmt::custom::detail {
+
 namespace {
-template <class T> T number(Text text, const Field &f, size_t row) {
+
+template <class T>
+T number(Text text, const Field &f, size_t row) {
     T v;
     auto end = text.data() + text.size();
     auto r = std::from_chars(text.data(), end, v);
@@ -13,6 +17,9 @@ template <class T> T number(Text text, const Field &f, size_t row) {
     }
     return v;
 }
+
+// Interpret the configured presence markers before converting the cell to its declared type. An
+// empty string may itself be data.
 Cell decode(const std::string &value, const Field &f, const Scan &scan) {
     auto &spec = scan.p.spec;
     if (value == spec.null) {
@@ -42,10 +49,12 @@ Cell decode(const std::string &value, const Field &f, const Scan &scan) {
         }
         throw Invalid(f.name, scan.count);
     default:
-        return parse_array(value, f.type, scan.l);
+        return parse_array(value, f.type, scan.limits);
     }
 }
-template <class T> std::string decimal(T v) {
+
+template <class T>
+std::string decimal(T v) {
     char data[64];
     auto end = std::to_chars(data, data + sizeof(data), v);
     if (end.ec != std::errc{}) {
@@ -53,6 +62,7 @@ template <class T> std::string decimal(T v) {
     }
     return {data, end.ptr};
 }
+
 std::string encode(const Cell &c, const Spec &spec) {
     if (auto p = std::get_if<Presence>(&c)) {
         return *p == Presence::absent    ? spec.missing
@@ -78,13 +88,15 @@ std::string encode(const Cell &c, const Spec &spec) {
     }
     return text;
 }
+
 } // namespace
+
 void csv(io::Reader input, Scan &scan) {
     auto &spec = scan.p.spec;
     std::vector<size_t> columns;
     std::vector<std::pair<size_t, std::string>> extra;
     size_t width = 0;
-    delimited::scan(input, scan.l, {spec.delimiter, spec.quote}, [&](delimited::Row cells) {
+    delimited::scan(input, scan.limits, {spec.delimiter, spec.quote}, [&](delimited::Row cells) {
         if (!width) {
             std::map<Text, size_t> index;
             width = cells.size();
@@ -115,7 +127,7 @@ void csv(io::Reader input, Scan &scan) {
             }
             return;
         }
-        limit(scan.count >= scan.l.rows);
+        limit(scan.count >= scan.limits.rows);
         if (cells.size() != width) {
             throw Invalid("column count", scan.count);
         }
@@ -135,9 +147,10 @@ void csv(io::Reader input, Scan &scan) {
         throw Invalid("missing header");
     }
 }
+
 uint64_t csv(std::span<const Row> rows, Destination dest) {
     auto &spec = dest.p.spec;
-    delimited::Output out(dest.l, {spec.delimiter, spec.quote}, dest.sink, dest.accepted);
+    delimited::Output out(dest.limits, {spec.delimiter, spec.quote}, dest.sink, dest.accepted);
     Strings header;
     for (auto &f : spec.fields) {
         header.push_back(target(f));
@@ -171,4 +184,5 @@ uint64_t csv(std::span<const Row> rows, Destination dest) {
     }
     return out.finish();
 }
+
 } // namespace didpix::fmt::custom::detail

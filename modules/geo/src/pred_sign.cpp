@@ -7,6 +7,9 @@ long double turn(Point2 a, Point2 b, Point2 c) {
     require_finite(a);
     require_finite(b);
     require_finite(c);
+
+    // Coincident vertices have exactly zero orientation regardless of the scale of the other
+    // coordinates.
     if (a == b || b == c || c == a) {
         return 0;
     }

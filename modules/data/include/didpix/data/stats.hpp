@@ -22,6 +22,7 @@ struct Distribution {
     struct Class {
         Id label, samples, objects, occurrences;
     };
+
     std::vector<Class> classes;
     decltype(Slot::time) first, last;
     std::optional<Id> timebase;
@@ -62,14 +63,19 @@ public:
 
     /// Combine disjoint inputs using their actual counts. Scales must match exactly.
     void merge(const Histogram &disjoint, Limits = {});
+
     const Scale &scale() const & { return scale_; }
+
     const Scale &scale() const && = delete;
 
     /// Valid values outside the declared range are counted separately.
     std::span<const Id> bins() const & { return bins_; }
+
     std::span<const Id> bins() const && = delete;
     Id count(Status category = Status::valid) const;
+
     Id below() const { return below_; }
+
     Id above() const { return above_; }
 
     /// No mean is defined when the valid count is zero.
@@ -77,7 +83,9 @@ public:
 
     /// Sample variance needs two valid values. Population variance needs one.
     std::optional<double> variance(bool sample = false) const;
+
     std::optional<double> min() const { return low_; }
+
     std::optional<double> max() const { return high_; }
 
 private:

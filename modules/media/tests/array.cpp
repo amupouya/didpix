@@ -1,7 +1,9 @@
 #include <didpix/media/array.hpp>
 #include <gtest/gtest.h>
 #include <cstring>
+
 namespace didpix::media {
+
 TEST(Array, ExplicitBigEndianAndFortranOrder) {
     std::array<uint8_t, 8> b{0, 1, 0, 2, 0, 3, 0, 4};
     auto t = raw(io::Reader(std::as_bytes(std::span(b))),
@@ -17,6 +19,7 @@ TEST(Array, ExplicitBigEndianAndFortranOrder) {
     file.pop_back();
     EXPECT_THROW((void)npy(io::Reader(file)), Corrupt);
 }
+
 TEST(Array, LiteralScalarAndForbiddenObjects) {
     std::string s = "{'descr': '|u1', 'shape': (), 'fortran_order': False, }";
     s.resize(117, ' ');
@@ -30,6 +33,7 @@ TEST(Array, LiteralScalarAndForbiddenObjects) {
     file[22] = 'O';
     EXPECT_THROW((void)npy(input), Unsupported);
 }
+
 TEST(Array, SelectOneMemberAndCheckBudget) {
     tensor::Tensor t(tensor::DType::u8, {3}, 3);
     t.write().flat()[2] = std::byte{42};
@@ -44,6 +48,7 @@ TEST(Array, SelectOneMemberAndCheckBudget) {
     EXPECT_THROW((void)npz(io::Reader(file), "x"), std::out_of_range);
     EXPECT_THROW((void)npz(io::Reader(file), "red", {.decoded = 2}), std::length_error);
 }
+
 TEST(Array, MetadataKeepsExactIds) {
     std::array<uint64_t, 2> ids{UINT64_MAX, 1};
     std::array values{field("ids", ids)};
@@ -52,4 +57,5 @@ TEST(Array, MetadataKeepsExactIds) {
     EXPECT_EQ((field<uint64_t, 2>(loaded, "ids")), ids);
     EXPECT_THROW((void)(field<double, 2>(loaded, "ids")), Corrupt);
 }
+
 } // namespace didpix::media

@@ -27,7 +27,9 @@ class BoundShape {
 public:
     /// Pin validated source geometry. Allowing an extent outside the frame does not clip it.
     BoundShape(Attachment value, const ShapeSource &source, bool allow_outside = false);
+
     [[nodiscard]] const Attachment &get() const & noexcept { return *value_; }
+
     const Attachment &get() const && = delete;
 
     /// Read the old and new extents from a Difference to invalidate a viewport.
@@ -115,17 +117,23 @@ class Edit {
 public:
     /// The document head against which the edit was prepared.
     [[nodiscard]] std::uint64_t base() const noexcept { return head_; }
+
     [[nodiscard]] std::string_view reason() const & noexcept { return reason_; }
+
     std::string_view reason() const && = delete;
 
     /// Borrow the ordered record changes while the edit remains alive.
     [[nodiscard]] std::span<const Difference> changes() const & noexcept { return changes_; }
+
     std::span<const Difference> changes() const && = delete;
+
     [[nodiscard]] std::span<const ProposalChange> answers() const & noexcept { return answers_; }
+
     std::span<const ProposalChange> answers() const && = delete;
 
     /// Return null when this gesture did not modify a mask.
     [[nodiscard]] const Stroke *stroke() const & noexcept { return stroke_ ? &*stroke_ : nullptr; }
+
     const Stroke *stroke() const && = delete;
 
     /// Conservative logical byte charge, including indirectly retained payloads.
@@ -159,6 +167,7 @@ public:
     Document(const Document &) = delete;
     Document &operator=(const Document &) = delete;
     Document(Document &&) = default;
+
     [[nodiscard]] std::uint64_t head() const noexcept { return head_; }
 
     /// Return null for an unknown or removed object.

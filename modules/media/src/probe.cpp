@@ -4,11 +4,13 @@
 #include <system_error>
 
 namespace didpix::media {
+
 void Limits::checkpoint() const {
     if (stop.stop_requested()) {
         throw std::system_error(std::make_error_code(std::errc::operation_canceled));
     }
 }
+
 std::size_t Limits::check(std::uint64_t n, std::size_t width, std::size_t ceiling) const {
     checkpoint();
     if (!width || n > ceiling / width) {
@@ -17,20 +19,23 @@ std::size_t Limits::check(std::uint64_t n, std::size_t width, std::size_t ceilin
     return static_cast<std::size_t>(n) * width;
 }
 
-Input::Input(io::Reader source, const Limits &l) {
-    l.check(source.remaining(), 1, l.encoded);
+// A memory reader can lend its bytes. Other sources need an owned buffer for the lifetime of
+// the codec call.
+Input::Input(io::Reader source, const Limits &limits) {
+    limits.check(source.remaining(), 1, limits.encoded);
     if (auto mem = source.borrowed()) {
         borrowed_ = *mem;
     } else {
-        owned_ = source.take(source.remaining(), l.encoded, l.stop);
+        owned_ = source.take(source.remaining(), limits.encoded, limits.stop);
     }
 }
+
 std::span<const std::byte> Input::bytes() const & {
     return owned_.empty() ? borrowed_ : std::span<const std::byte>(owned_);
 }
 
-Capabilities capabilities(Format f) noexcept {
-    switch (f) {
+Capabilities capabilities(Format format) noexcept {
+    switch (format) {
     case Format::tiff:
         return {true, true, true, false};
     case Format::iso:
@@ -57,11 +62,12 @@ Capabilities capabilities(Format f) noexcept {
     }
 }
 
-Format probe(io::Reader input, const Limits &l) {
+Format probe(io::Reader input, const Limits &limits) {
     using namespace std::literals;
     std::array<std::byte, 512> scratch;
-    l.checkpoint();
-    auto n = input.read(std::span(scratch).first(std::min(l.header, scratch.size())), l.stop);
+    limits.checkpoint();
+    auto n =
+        input.read(std::span(scratch).first(std::min(limits.header, scratch.size())), limits.stop);
     std::string_view s(reinterpret_cast<const char *>(scratch.data()), n);
     if (s.starts_with("\x89PNG\r\n\x1a\n"sv)) {
         return Format::png;
@@ -134,4 +140,5 @@ Format hint(std::string_view path) {
     }
     return Format::unknown;
 }
+
 } // namespace didpix::media

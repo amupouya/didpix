@@ -7,8 +7,10 @@
 #include <string>
 
 namespace didpix::media {
+
 enum class SourceKind { camera, rtsp, pattern };
 enum class Overflow { wait, drop_oldest, drop_newest };
+
 struct Feed {
     SourceKind kind;
     std::string address;
@@ -16,6 +18,7 @@ struct Feed {
     Overflow overflow = Overflow::wait;
     std::chrono::milliseconds timeout{5000};
 };
+
 struct Backlog {
     std::size_t received, delivered, dropped, pending;
 };
@@ -27,15 +30,23 @@ class Live {
 public:
     explicit Live(Feed source, Limits limits = {});
     ~Live();
+
+    /// Return the stream description for the current capture.
     [[nodiscard]] VideoInfo info() const;
+
     /// A clean EOF drains retained frames. A failure is rethrown after the
     /// retained prefix. Explicit cancellation interrupts a waiting consumer.
     [[nodiscard]] std::optional<Frame> next();
+
+    /// Snapshot the delivery counters, including pending and discarded frames.
     [[nodiscard]] Backlog backlog() const;
+
+    /// Request shutdown and wake a waiting consumer.
     void stop() noexcept;
 
 private:
     struct State;
     std::unique_ptr<State> state_;
 };
+
 } // namespace didpix::media

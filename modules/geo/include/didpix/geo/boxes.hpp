@@ -180,6 +180,7 @@ void overlap_block(std::span<const XYXY> a, std::span<const XYXY> b, std::span<B
 /// contains(box,x,y) retains the half-open pixel convention.
 enum class BoxLocation : std::uint8_t { outside, boundary, inside };
 
+/// Classify contact with an edge separately from strict interior membership.
 [[nodiscard]] BoxLocation locate(XYXY box, double x, double y);
 
 /// Restrict scalar overloads to box formats, leaving other geometric types independent.
@@ -195,30 +196,38 @@ template <BoxFormat To, BoxFormat From>
     return out;
 }
 
-template <BoxFormat Box> [[nodiscard]] BoxMetrics measure(Box input) {
+/// Return dimensions, center, area and width-to-height ratio for one continuous box.
+template <BoxFormat Box>
+[[nodiscard]] BoxMetrics measure(Box input) {
     BoxMetrics out;
     measure(std::span<const Box>{&input, 1}, std::span<BoxMetrics>{&out, 1});
     return out;
 }
 
+/// Clip one box with the same visibility and degeneracy rules as the batch overload.
 [[nodiscard]] inline ClippedBox clip(XYXY input, XYXY window) {
     ClippedBox out;
     clip({&input, 1}, window, {&out, 1});
     return out;
 }
 
-template <BoxFormat Box> [[nodiscard]] Box normalize(Box input, Size2 size) {
+/// Divide by the frame dimensions without clipping or changing the box format.
+template <BoxFormat Box>
+[[nodiscard]] Box normalize(Box input, Size2 size) {
     Box out;
     normalize(std::span<const Box>{&input, 1}, size, std::span<Box>{&out, 1});
     return out;
 }
 
-template <BoxFormat Box> [[nodiscard]] Box denormalize(Box input, Size2 size) {
+/// Scale a relative box into frame units without rounding its coordinates.
+template <BoxFormat Box>
+[[nodiscard]] Box denormalize(Box input, Size2 size) {
     Box out;
     denormalize(std::span<const Box>{&input, 1}, size, std::span<Box>{&out, 1});
     return out;
 }
 
+/// Report malformed geometry and, for a valid box, optional containment in bounds.
 template <BoxFormat Box>
 [[nodiscard]] BoxCheck validate(Box input, std::optional<XYXY> bounds = {}) {
     BoxCheck out;

@@ -10,6 +10,9 @@ Display resolve(const Observation &v, std::optional<scene::Id> calibration) {
         (v.projection && (!v.sample || v.projection->sight > scene::Sight::outside))) {
         throw std::invalid_argument("Invalid observation evidence");
     }
+
+    // An outdated projection cannot establish visibility. A human observation remains valid and
+    // still carries the stale-calibration flag.
     const bool stale = v.projection && v.projection->calibration != calibration;
     if (v.authored) {
         return {v.authored->state, VisibilitySource::human, !v.sample, stale};

@@ -1,7 +1,9 @@
 #include <didpix/media/image.hpp>
 #include <gtest/gtest.h>
 #include <array>
+
 namespace didpix::media {
+
 TEST(Image, KnownPngAndHeader) {
     constexpr unsigned char samples[] = {
         137, 80,  78,  71, 13, 10,  26,  10, 0,   0,   0,   13,  73,  72, 68,  82, 0, 0,
@@ -16,6 +18,7 @@ TEST(Image, KnownPngAndHeader) {
     EXPECT_THROW((void)decode_image(src, {.decoded = 2}), std::length_error);
     EXPECT_THROW((void)decode_image(src.window({0, 42})), Corrupt);
 }
+
 TEST(Image, NativeGray16AndLimits) {
     std::array<uint16_t, 3> a{1, 1000, 65535};
     img::View v({std::as_bytes(std::span(a)), tensor::DType::u16, tensor::Layout({1, 3})},
@@ -26,6 +29,7 @@ TEST(Image, NativeGray16AndLimits) {
     EXPECT_TRUE(std::ranges::equal(out.view().bytes(), v.bytes()));
     EXPECT_THROW((void)encode_image(v, {}, {.encoded = 8}), std::length_error);
 }
+
 TEST(Image, ColorProfilesAndPaddedRows) {
     std::array<uint8_t, 16> a{255, 0, 0, 255, 0, 0, 12, 13, 255, 0, 0, 255, 0, 0, 14, 15};
     img::View v(
@@ -41,6 +45,7 @@ TEST(Image, ColorProfilesAndPaddedRows) {
         }
     }
 }
+
 TEST(Image, LosslessWebpKeepsTransparentEvidence) {
     std::array<uint8_t, 8> rgba{17, 98, 63, 0, 66, 33, 1, 255};
     img::View src({std::as_bytes(std::span(rgba)), tensor::DType::u8, tensor::Layout({1, 2, 4})},
@@ -50,4 +55,5 @@ TEST(Image, LosslessWebpKeepsTransparentEvidence) {
     EXPECT_TRUE(std::ranges::equal(out.view().bytes(), src.bytes()));
     EXPECT_THROW((void)encode_image(src, {Format::webp}, {.encoded = 10}), std::length_error);
 }
+
 } // namespace didpix::media

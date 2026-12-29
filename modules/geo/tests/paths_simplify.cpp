@@ -11,10 +11,12 @@ namespace {
 using namespace didpix::geo;
 using Limits = std::numeric_limits<double>;
 
-template <std::size_t N> struct Buffers {
+template <std::size_t N>
+struct Buffers {
     std::array<std::size_t, N> indices{};
     std::array<std::uint8_t, N> keep{};
     std::array<PathRange, N> pending{};
+
     SimplifyScratch scratch() { return {keep, pending}; }
 };
 

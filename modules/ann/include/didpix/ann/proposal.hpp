@@ -46,12 +46,18 @@ class Proposal {
 public:
     /// Validate and retain the original suggestion independently of future decisions.
     explicit Proposal(Candidate candidate);
+
     [[nodiscard]] const Candidate &candidate() const & noexcept { return *candidate_; }
+
     const Candidate &candidate() const && = delete;
+
+    /// Return the latest disposition while retaining the original candidate and decision
+    /// history.
     [[nodiscard]] Disposition state() const noexcept;
 
     /// Borrow the decision history in publication order.
     [[nodiscard]] std::span<const Resolution> history() const & noexcept { return history_; }
+
     std::span<const Resolution> history() const && = delete;
 
     /// Return a new history only if the current context still matches the candidate.

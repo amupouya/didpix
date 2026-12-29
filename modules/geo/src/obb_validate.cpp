@@ -22,6 +22,8 @@ void validate(std::span<const OBB> boxes, std::span<BoxIssue> output) {
 OBB canonical(OBB b) {
     using std::numbers::pi;
     obb_detail::require_valid(b);
+
+    // A square is unchanged by a quarter turn. Other rectangles repeat after a half turn.
     const double period = b.w == b.h ? pi / 2 : pi;
     b.angle = std::remainder(obb_detail::principal(b.angle), period);
     if (b.w < b.h) {

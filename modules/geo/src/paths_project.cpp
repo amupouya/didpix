@@ -9,6 +9,9 @@ template <class Segment, class Point>
 Projection<Point> project_checked(Segment s, Point p, bool line) {
     path_detail::check_segment(s);
     require_finite(p);
+
+    // Keep the projection in the working precision through the distance calculation. Narrow
+    // only the completed result.
     const auto foot = path_detail::project_to(s, p, line);
     return {path_detail::point<Point>(foot.point), path_detail::narrow(foot.t),
             path_detail::narrow(foot.distance)};

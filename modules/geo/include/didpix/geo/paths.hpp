@@ -40,7 +40,8 @@ void on_segment(std::span<const Segment3> segments, std::span<const Point3> poin
                 std::span<std::uint8_t> output);
 
 /// Orthogonal foot, directed parameter and distance from the query.
-template <class Point> struct Projection {
+template <class Point>
+struct Projection {
     Point point;
     double t, distance;
 };
@@ -77,13 +78,15 @@ void project_line(std::span<const Segment3> lines, std::span<const Point3> queri
 enum class HitKind : std::uint8_t { empty, point, interval };
 
 /// A common position with parameters on the first and second segments.
-template <class Point> struct Crossing {
+template <class Point>
+struct Crossing {
     Point point;
     double t, u;
 };
 
 /// The two ends coincide for point contact. Ignore both for empty results.
-template <class Point> struct Intersection {
+template <class Point>
+struct Intersection {
     HitKind kind = HitKind::empty;
     Crossing<Point> first{}, last{};
 };
@@ -103,7 +106,8 @@ void intersect(std::span<const Segment3> a, std::span<const Segment3> b,
                std::span<Intersection<Point3>> output);
 
 /// Closest positions with their respective parameters and Euclidean separation.
-template <class Point> struct SegmentDistance {
+template <class Point>
+struct SegmentDistance {
     Point first, second;
     double t, u, distance;
 };
@@ -140,7 +144,8 @@ struct PathLocation {
 };
 
 /// Closest position on an open path, in the original coordinate frame.
-template <class Point> struct PathHit {
+template <class Point>
+struct PathHit {
     Point point;
     PathLocation source;
     double distance;
@@ -158,7 +163,8 @@ nearest_on_path(Point3 query, std::span<const Point3> path, Presence mask = {});
 
 /// One slot per source vertex. A nonempty edge slot retains [t0,t1] in input
 /// direction. Singleton vertices use t0 = t1 = 0 and set isolated.
-template <class Point> struct PathClip {
+template <class Point>
+struct PathClip {
     HitKind kind = HitKind::empty;
     Point first{}, last{};
     double t0 = 0, t1 = 0;

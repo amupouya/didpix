@@ -8,6 +8,8 @@ template <class Point>
 void inspect(std::span<const Point> input, std::span<PointStatus> output, Presence mask) {
     point_detail::check_rows(input, output, mask);
     for (std::size_t i = 0; i < input.size(); ++i) {
+        // Missing rows may carry arbitrary coordinates. Classify them before examining the
+        // numbers.
         if (!present(mask, i)) {
             output[i] = PointStatus::missing;
         } else {

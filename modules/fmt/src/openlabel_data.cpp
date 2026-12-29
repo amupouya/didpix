@@ -4,8 +4,11 @@
 #include <cmath>
 
 namespace didpix::fmt::openlabel::detail {
+
 namespace {
+
 constexpr std::array<Text, 6> names{"object", "action", "event", "context", "relation", "tag"};
+
 std::vector<Interval> intervals(const J &v) {
     std::vector<Interval> result;
     auto array = member(v, "frame_intervals");
@@ -31,6 +34,7 @@ std::vector<Interval> intervals(const J &v) {
     }
     return result;
 }
+
 bool covers(const std::vector<Interval> &ranges, Id frame) {
     if (ranges.empty()) {
         return true;
@@ -38,6 +42,7 @@ bool covers(const std::vector<Interval> &ranges, Id frame) {
     auto it = std::ranges::upper_bound(ranges, frame, {}, &Interval::first);
     return it != ranges.begin() && std::prev(it)->last >= frame;
 }
+
 std::vector<Ref> agents(const J &v, const char *key) {
     std::vector<Ref> out;
     auto &array = get(v, key);
@@ -54,6 +59,7 @@ std::vector<Ref> agents(const J &v, const char *key) {
     }
     return out;
 }
+
 Geometry geometry(Text type, const J &data) {
     auto value = member(data, "val");
     if (!value || value->IsNull() || !value->IsArray()) {
@@ -133,18 +139,22 @@ Geometry geometry(Text type, const J &data) {
     }
     return {};
 }
+
 struct Parser {
     Index &ix;
-    const Limits &l;
+    const Limits &limits;
     Evidence &out = ix.evidence;
     std::set<std::string, std::less<>> resources = {}, ontologies = {}, streams = {};
     using Field = std::pair<size_t, std::string>;
     std::set<Field> fixed = {};
+
     struct Pointer {
         std::string type;
         std::vector<Interval> ranges;
     };
+
     std::map<Field, Pointer> pointers = {};
+
     void data(size_t i, const J &v, std::optional<Id> frame) {
         auto &owner = out.elements[i];
         auto key = std::string(names[size_t(owner.ref.kind)]) + "_data";
@@ -158,7 +168,7 @@ struct Parser {
                 throw Invalid("data array");
             }
             for (auto &item : items.GetArray()) {
-                ix.item(l);
+                ix.item(limits);
                 auto name = text(item, "name", true);
                 Field id{i, name};
                 if (!seen.insert(name).second || (frame && fixed.contains(id))) {
@@ -193,8 +203,9 @@ struct Parser {
             }
         });
     }
+
     void define(Kind k, std::string id, const J &v) {
-        ix.item(l);
+        ix.item(limits);
         Ref ref{k, std::move(id)};
         size_t i = out.elements.size();
         if (!ix.refs.emplace(ref, i).second) {
@@ -231,8 +242,9 @@ struct Parser {
         });
         data(i, v, {});
     }
+
     void dynamic(std::string name, const J &v) {
-        ix.item(l);
+        ix.item(limits);
         Id id;
         auto r = std::from_chars(name.data(), name.data() + name.size(), id);
         if (r.ec != std::errc{} || r.ptr != name.data() + name.size() ||
@@ -250,12 +262,12 @@ struct Parser {
             if (auto stamp = member(*props, "timestamp")) {
                 frame.timestamp = json::dump(*stamp);
             }
-            transforms(*props, id, ix, l);
+            transforms(*props, id, ix, limits);
         }
         for (size_t i = 0; i < size_t(Kind::tag); ++i) {
             auto group = std::string(names[i]) + "s";
             fields(member(v, group.c_str()), [&](std::string uid, const J &entry) {
-                ix.item(l);
+                ix.item(limits);
                 Ref ref{Kind(i), std::move(uid)};
                 auto it = ix.refs.find(ref);
                 if (it == ix.refs.end() || !covers(out.elements[it->second].intervals, id)) {
@@ -267,6 +279,7 @@ struct Parser {
         }
         out.frames.push_back(std::move(frame));
     }
+
     void parse(const J &root) {
         for (auto &n : out.resources) {
             resources.insert(n.name);
@@ -302,8 +315,11 @@ struct Parser {
         }
     }
 };
+
 } // namespace
-void elements(const J &root, Index &ix, const Limits &l) {
-    Parser{ix, l}.parse(root);
+
+void elements(const J &root, Index &ix, const Limits &limits) {
+    Parser{ix, limits}.parse(root);
 }
+
 } // namespace didpix::fmt::openlabel::detail

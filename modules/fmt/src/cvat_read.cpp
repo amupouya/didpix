@@ -6,16 +6,22 @@
 #include <cmath>
 
 namespace didpix::fmt::cvat {
+
 namespace {
+
 using namespace detail;
+
 View trim(View s) {
     auto start = s.find_first_not_of(" \n\t\r");
     return start == s.npos ? View{} : s.substr(start, s.find_last_not_of(" \n\t\r") - start + 1);
 }
+
 View str(const xmlChar *s) {
     return s ? View(reinterpret_cast<const char *>(s)) : View{};
 }
-template <class T> T number(View s, View key) {
+
+template <class T>
+T number(View s, View key) {
     s = trim(s);
     if (s.empty()) {
         throw Invalid(std::string(key));
@@ -32,8 +38,10 @@ template <class T> T number(View s, View key) {
     }
     return v;
 }
+
 struct FieldsIn {
     Fields values = {};
+
     std::optional<std::string> take(View key) {
         auto it = std::ranges::find(values, key, [](auto &v) { return View(v.first); });
         if (it == values.end()) {
@@ -43,6 +51,7 @@ struct FieldsIn {
         values.erase(it);
         return text;
     }
+
     std::string get(View key) {
         auto text = take(key);
         if (!text || text->empty()) {
@@ -50,14 +59,22 @@ struct FieldsIn {
         }
         return std::move(*text);
     }
-    template <class T> T integer(View key) { return number<T>(get(key), key); }
+
+    template <class T>
+    T integer(View key) {
+        return number<T>(get(key), key);
+    }
+
     double real(View key) { return integer<double>(key); }
-    template <class T> std::optional<T> optional(View key) {
+
+    template <class T>
+    std::optional<T> optional(View key) {
         if (auto v = take(key)) {
             return number<T>(*v, key);
         }
         return {};
     }
+
     std::optional<bool> flag(View key) {
         auto value = optional<unsigned>(key);
         if (!value) {
@@ -69,23 +86,25 @@ struct FieldsIn {
         return *value != 0;
     }
 };
+
 /// An exception cannot cross the C I/O callback. The owning cursor
 /// rethrows the original I/O, cancellation or limit failure synchronously.
 struct Input {
     io::Reader reader;
-    const Limits &l;
+    const Limits &limits;
     std::exception_ptr error = {};
     uint64_t ceiling = UINT64_MAX;
     uint64_t consumed = 0;
+
     static int copy(void *ptr, char *out, int n) noexcept {
         auto &self = *static_cast<Input *>(ptr);
         if (self.error) {
             return -1;
         }
         try {
-            size_t count = std::min(self.l.chunk, size_t(n));
+            size_t count = std::min(self.limits.chunk, size_t(n));
             auto bytes = std::as_writable_bytes(std::span(out, count));
-            auto got = self.reader.read(bytes, self.l.stop);
+            auto got = self.reader.read(bytes, self.limits.stop);
             self.consumed += got;
             limit(self.consumed > self.ceiling);
             return int(got);
@@ -94,22 +113,25 @@ struct Input {
             return -1;
         }
     }
+
     void check() {
         if (error) {
             std::rethrow_exception(error);
         }
     }
 };
+
 struct Reader {
-    const Limits &l;
+    const Limits &limits;
     Input input;
     std::unique_ptr<xmlTextReader, decltype(&xmlFreeTextReader)> cursor{nullptr, xmlFreeTextReader};
     int type = 0;
     size_t records = 0, shapes = 0, points = 0, counts = 0, attributes = 0;
-    Reader(io::Reader r, const Limits &limits) : l(limits), input{r, l} {
-        poll(l);
-        limit(r.remaining() > l.bytes);
-        if (!l.chunk) {
+
+    Reader(io::Reader r, const Limits &bounds) : limits(bounds), input{r, limits} {
+        poll(limits);
+        limit(r.remaining() > limits.bytes);
+        if (!limits.chunk) {
             throw std::invalid_argument("Empty CVAT chunk");
         }
         cursor.reset(xmlReaderForIO(Input::copy, nullptr, &input, nullptr, "UTF-8",
@@ -128,18 +150,23 @@ struct Reader {
             },
             nullptr);
     }
+
     View name() const { return str(xmlTextReaderConstName(cursor.get())); }
+
     View value() const { return str(xmlTextReaderConstValue(cursor.get())); }
+
     uint64_t line() const {
         auto p = xmlTextReaderCurrentNode(cursor.get());
         auto n = p ? xmlGetLineNo(p) : xmlTextReaderGetParserLineNumber(cursor.get());
         return uint64_t(std::max(1L, n));
     }
+
     [[noreturn]] void fail(View key) const {
         throw Invalid(std::string(key), cursor ? line() : 1, records);
     }
+
     bool advance() {
-        poll(l);
+        poll(limits);
         int status = xmlTextReaderRead(cursor.get());
         input.check();
         if (status < 0) {
@@ -149,16 +176,17 @@ struct Reader {
             return false;
         }
         type = xmlTextReaderNodeType(cursor.get());
-        limit(size_t(xmlTextReaderDepth(cursor.get())) >= l.depth);
+        limit(size_t(xmlTextReaderDepth(cursor.get())) >= limits.depth);
         if (type == XML_READER_TYPE_DOCUMENT_TYPE || type == XML_READER_TYPE_ENTITY ||
             type == XML_READER_TYPE_ENTITY_REFERENCE ||
             type == XML_READER_TYPE_PROCESSING_INSTRUCTION ||
             xmlTextReaderConstNamespaceUri(cursor.get())) {
             fail("XML node");
         }
-        limit(name().size() > l.text || value().size() > l.text);
+        limit(name().size() > limits.text || value().size() > limits.text);
         return true;
     }
+
     bool next() {
         while (advance()) {
             if (type == XML_READER_TYPE_ELEMENT) {
@@ -173,7 +201,9 @@ struct Reader {
         }
         return false;
     }
+
     bool empty() const { return xmlTextReaderIsEmptyElement(cursor.get()) == 1; }
+
     std::string text() {
         std::string out;
         if (!empty()) {
@@ -187,18 +217,19 @@ struct Reader {
                 if (type == XML_READER_TYPE_COMMENT) {
                     continue;
                 }
-                limit(value().size() > l.text - out.size());
+                limit(value().size() > limits.text - out.size());
                 out += value();
             }
         }
         return out;
     }
+
     FieldsIn fields() {
         FieldsIn f;
         auto p = cursor.get();
         while (xmlTextReaderMoveToNextAttribute(p) == 1) {
-            limit(name().size() > l.text || value().size() > l.text ||
-                  f.values.size() >= l.attributes);
+            limit(name().size() > limits.text || value().size() > limits.text ||
+                  f.values.size() >= limits.attributes);
             if (xmlTextReaderConstNamespaceUri(p)) {
                 fail("namespaced field");
             }
@@ -209,8 +240,9 @@ struct Reader {
         }
         return f;
     }
+
     void attribute(Fields &attrs) {
-        limit(attributes >= l.attributes);
+        limit(attributes >= limits.attributes);
         ++attributes;
         auto f = fields();
         auto key = f.get("name");
@@ -219,6 +251,7 @@ struct Reader {
         }
         attrs.emplace_back(std::move(key), text());
     }
+
     Header metadata() {
         if (!next() || name() != "annotations" || empty() || !fields().values.empty()) {
             fail("annotations");
@@ -230,14 +263,14 @@ struct Reader {
             fail("meta");
         }
         input.ceiling =
-            input.consumed + std::min<uint64_t>(l.metadata, UINT64_MAX - input.consumed);
+            input.consumed + std::min<uint64_t>(limits.metadata, UINT64_MAX - input.consumed);
         std::unique_ptr<xmlChar, xmlFreeFunc> xml(xmlTextReaderReadOuterXml(cursor.get()), xmlFree);
         input.check();
         input.ceiling = UINT64_MAX;
         if (!xml) {
             fail("meta");
         }
-        auto h = header(str(xml.get()), Mode::image, l);
+        auto h = header(str(xml.get()), Mode::image, limits);
         if (!empty()) {
             int level = 1;
             while (level && advance()) {
@@ -254,6 +287,7 @@ struct Reader {
         }
         return h;
     }
+
     Points coordinates(View s) {
         Points out;
         while (true) {
@@ -263,9 +297,9 @@ struct Reader {
             if (comma == item.npos) {
                 fail("points");
             }
-            limit(points >= l.points);
+            limit(points >= limits.points);
             if (!(points++ % 2048)) {
-                poll(l);
+                poll(limits);
             }
             out.push_back({number<double>(item.substr(0, comma), "x"),
                            number<double>(item.substr(comma + 1), "y")});
@@ -275,6 +309,7 @@ struct Reader {
             s.remove_prefix(end + 1);
         }
     }
+
     Mask mask_data(FieldsIn &f) {
         auto x = f.integer<uint32_t>("left"), y = f.integer<uint32_t>("top");
         auto w = f.integer<uint32_t>("width"), h = f.integer<uint32_t>("height");
@@ -286,9 +321,9 @@ struct Reader {
         View s = raw;
         while (true) {
             auto end = s.find(',');
-            limit(counts >= l.counts);
+            limit(counts >= limits.counts);
             if (!(counts++ % 2048)) {
-                poll(l);
+                poll(limits);
             }
             m.counts.push_back(number<uint64_t>(s.substr(0, end), "rle"));
             if (end == s.npos) {
@@ -297,8 +332,9 @@ struct Reader {
             s.remove_prefix(end + 1);
         }
     }
+
     Shape shape(bool nested = false) {
-        limit(shapes >= l.shapes);
+        limit(shapes >= limits.shapes);
         ++shapes;
         auto i = std::ranges::find(kinds, name());
         if (i == kinds.end() || (nested && name() != "points")) {
@@ -346,8 +382,9 @@ struct Reader {
         }
         return s;
     }
+
     Record item() {
-        limit(records >= l.records);
+        limit(records >= limits.records);
         auto f = fields();
         auto id = f.integer<Id>("id");
         if (name() == "image") {
@@ -380,11 +417,13 @@ struct Reader {
         return t;
     }
 };
+
 } // namespace
-Report scan(io::Reader input, const Receive &receive, const Limits &l) {
-    Reader r(input, l);
+
+Report scan(io::Reader input, const Receive &receive, const Limits &limits) {
+    Reader r(input, limits);
     Report report{r.metadata()};
-    Validator validate(report, l);
+    Validator validate(report, limits);
     while (r.next()) {
         auto line = r.line();
         Record row;
@@ -399,7 +438,7 @@ Report scan(io::Reader input, const Receive &receive, const Limits &l) {
         } catch (const std::invalid_argument &e) {
             throw Invalid(e.what(), line, r.records);
         }
-        poll(l);
+        poll(limits);
         if (receive) {
             receive(report.header, std::move(row));
         }
@@ -408,24 +447,26 @@ Report scan(io::Reader input, const Receive &receive, const Limits &l) {
     if (r.type != XML_READER_TYPE_END_ELEMENT || r.name() != "annotations" || r.next()) {
         r.fail("annotations end");
     }
-    poll(l);
+    poll(limits);
     return report;
 }
-Document read(io::Reader input, const Limits &l) {
+
+Document read(io::Reader input, const Limits &limits) {
     std::vector<Record> rows;
     auto report =
-        scan(input, [&](const Header &, Record &&row) { rows.push_back(std::move(row)); }, l);
+        scan(input, [&](const Header &, Record &&row) { rows.push_back(std::move(row)); }, limits);
     return {std::move(report.header), std::move(rows)};
 }
-std::vector<Evidence> probe(io::Reader input, ResourceKey source, const Limits &l) {
+
+std::vector<Evidence> probe(io::Reader input, ResourceKey source, const Limits &limits) {
     std::optional<Mode> mode;
     bool bad = false;
     try {
-        auto bounded = input.window({input.tell(), std::min(input.remaining(), l.bytes)});
-        Reader r(bounded, l);
+        auto bounded = input.window({input.tell(), std::min(input.remaining(), limits.bytes)});
+        Reader r(bounded, limits);
         mode = r.metadata().mode;
     } catch (const Invalid &) {
-        bad = input.remaining() <= l.bytes;
+        bad = input.remaining() <= limits.bytes;
     }
     std::vector<Evidence> out;
     for (auto candidate : {Mode::image, Mode::video}) {
@@ -436,4 +477,5 @@ std::vector<Evidence> probe(io::Reader input, ResourceKey source, const Limits &
     }
     return out;
 }
+
 } // namespace didpix::fmt::cvat

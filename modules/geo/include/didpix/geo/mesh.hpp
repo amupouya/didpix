@@ -53,7 +53,9 @@ class Mesh {
 public:
     /// Take ownership of the vertex and index arrays and build the spatial index.
     Mesh(std::vector<Point3> vertices, std::vector<Face> faces);
+
     [[nodiscard]] std::span<const Point3> vertices() const noexcept { return vertices_; }
+
     [[nodiscard]] std::span<const Face> faces() const noexcept { return faces_; }
 
     /// Measure the face at its original index.
@@ -65,10 +67,14 @@ public:
     /// Two-sided first hit at nonnegative distance. Parallel rays miss.
     /// Ties in either query resolve to the smallest original face index.
     [[nodiscard]] std::optional<SurfaceHit> hit(Ray ray) const;
+
+    /// Find the closest surface point, retaining the contributing triangle.
     [[nodiscard]] std::optional<SurfaceHit> nearest(Point3 point) const;
 
     /// Aligned disjoint spans. Discard output if any query fails.
     void hit(std::span<const Ray> rays, std::span<std::optional<SurfaceHit>> output) const;
+
+    /// Write one nearest-surface result per query in input order.
     void nearest(std::span<const Point3> points, std::span<std::optional<SurfaceHit>> output) const;
 
     /// Conservative surface occupancy in continuous grid coordinates. Closed
@@ -82,13 +88,15 @@ private:
         Point3 lo, hi;
         std::size_t begin, end, left = 0, right = 0;
     };
+
     std::vector<Point3> vertices_;
     std::vector<Face> faces_;
     std::vector<std::size_t> order_;
     std::vector<Node> nodes_;
     double area_ = 0;
     std::size_t build(std::size_t begin, std::size_t end);
-    template <bool cast> std::optional<SurfaceHit> query(Point3 origin, Vec3 direction) const;
+    template <bool cast>
+    std::optional<SurfaceHit> query(Point3 origin, Vec3 direction) const;
 };
 
 } // namespace didpix::geo

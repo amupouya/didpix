@@ -5,6 +5,7 @@
 #include <type_traits>
 
 namespace didpix::geo::path_detail {
+
 // Widen differences before arithmetic. Planar values have a zero z component.
 struct Vec {
     long double x, y, z;
@@ -49,7 +50,8 @@ inline double narrow(long double value) {
     return result;
 }
 
-template <class Point> Point point(Vec v) {
+template <class Point>
+Point point(Vec v) {
     if constexpr (std::is_same_v<Point, Point2>) {
         return {narrow(v.x), narrow(v.y)};
     } else {
@@ -72,7 +74,8 @@ struct Foot {
     long double t, distance;
 };
 
-template <class Segment, class Point> Foot project_to(Segment s, Point query, bool line = false) {
+template <class Segment, class Point>
+Foot project_to(Segment s, Point query, bool line = false) {
     const auto a = vec(s.a), b = vec(s.b), q = vec(query);
     const auto size = scale(b - a);
     if (size == 0) {

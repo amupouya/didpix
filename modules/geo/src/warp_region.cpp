@@ -42,7 +42,8 @@ VisibleRegion cut(PolyView mapped, XYXY window) {
     return {std::move(pieces), fraction};
 }
 
-template <class T> void batch(const Map2 &map, std::span<const T> boxes, std::span<WarpedBox> out) {
+template <class T>
+void batch(const Map2 &map, std::span<const T> boxes, std::span<WarpedBox> out) {
     buf::check_batch(boxes, out);
     for (std::size_t i = 0; i < boxes.size(); ++i) {
         out[i] = warp(map, boxes[i]);

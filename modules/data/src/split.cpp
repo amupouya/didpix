@@ -12,7 +12,8 @@ void require(bool ok) {
     }
 }
 
-template <class T, class K, class F> auto locate(const T &xs, K key, F field) {
+template <class T, class K, class F>
+auto locate(const T &xs, K key, F field) {
     auto it = std::ranges::lower_bound(xs, key, {}, field);
     require(it != xs.end() && (*it).*field == key);
     return it;

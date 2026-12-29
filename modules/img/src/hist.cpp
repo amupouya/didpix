@@ -24,6 +24,8 @@ double threshold(View a, Writable b, Threshold method, double cutoff, bool inver
     if (!std::isfinite(cutoff) || cutoff < 0 || cutoff > 255) {
         throw std::invalid_argument("Invalid threshold");
     }
+
+    // Threshold selection and output polarity are independent flags in the backend.
     int mode = invert ? cv::THRESH_BINARY_INV : cv::THRESH_BINARY;
     switch (method) {
     case Threshold::fixed:

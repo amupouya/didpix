@@ -38,6 +38,9 @@ void transfer(Reader &input, std::uint64_t count, std::span<std::byte> scratch, 
     if (count > input.remaining()) {
         throw std::out_of_range("Transfer exceeds window");
     }
+
+    // Advance the caller's cursor only after the sink accepts a chunk. A rejected chunk remains
+    // available for retry.
     auto cursor = input;
     while (count) {
         checkpoint(stop);

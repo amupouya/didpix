@@ -9,6 +9,7 @@ namespace {
 class Charge {
 public:
     explicit Charge(std::size_t limit) : remaining(limit) {}
+
     std::size_t remaining;
 
     void add(std::size_t count, std::size_t size = 1) {
@@ -18,11 +19,12 @@ public:
         remaining -= count * size;
     }
 
-    template <class Range> void items(const Range &r) {
-        if constexpr (requires { r.capacity(); }) {
-            add(r.capacity(), sizeof(typename Range::value_type));
+    template <class Range>
+    void items(const Range &range) {
+        if constexpr (requires { range.capacity(); }) {
+            add(range.capacity(), sizeof(typename Range::value_type));
         } else {
-            add(r.size(), sizeof(typename Range::value_type));
+            add(range.size(), sizeof(typename Range::value_type));
         }
     }
 

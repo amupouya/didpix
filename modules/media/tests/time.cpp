@@ -1,6 +1,8 @@
 #include <didpix/media/time.hpp>
 #include <gtest/gtest.h>
+
 namespace didpix::media {
+
 TEST(Time, VariableRateGapAndDuplicateTimestamps) {
     Stamp frames[]{{-1, 2, true}, {1}, {1}, {}, {7, 1, true}};
     Timeline t({1, 1000}, frames);
@@ -12,6 +14,7 @@ TEST(Time, VariableRateGapAndDuplicateTimestamps) {
     EXPECT_EQ(t.frames().size(), 5u);
     EXPECT_FALSE(t.seek(INT64_MIN, Seek::previous));
 }
+
 TEST(Time, RejectUnmarkedDiscontinuity) {
     Stamp frames[]{{5}, {4}};
     EXPECT_THROW((void)Timeline({}, frames), std::invalid_argument);
@@ -19,4 +22,5 @@ TEST(Time, RejectUnmarkedDiscontinuity) {
     Timeline empty({}, {});
     EXPECT_FALSE(empty.seek(1));
 }
+
 } // namespace didpix::media

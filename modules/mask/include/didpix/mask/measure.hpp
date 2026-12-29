@@ -40,16 +40,30 @@ private:
 
 /// Count only occupied cells. The count fits whenever the grid is valid.
 [[nodiscard]] std::uint64_t count(const Dense &input, const std::stop_token &stop = {});
+
+/// Count occupied cells directly from the canonical run lengths.
 [[nodiscard]] std::uint64_t count(const Runs &input, const std::stop_token &stop = {});
+
+/// Count occupied cells across populated tiles without expanding the full grid.
 [[nodiscard]] std::uint64_t count(const Tiles &input, const std::stop_token &stop = {});
 
 /// Combined count, minimal half-open bounds and centroid in a single traversal.
 /// Window results retain absolute coordinates in the original mask.
 [[nodiscard]] Metrics measure(const Dense &input, const std::stop_token &stop = {});
+
+/// Accumulate occupancy, bounds and center from foreground intervals.
 [[nodiscard]] Metrics measure(const Runs &input, const std::stop_token &stop = {});
+
+/// Combine occupied tile contributions in global coordinates.
 [[nodiscard]] Metrics measure(const Tiles &input, const std::stop_token &stop = {});
+
+/// Restrict the dense scan to the requested half-open window.
 [[nodiscard]] Metrics measure(const Dense &input, Window w, const std::stop_token &stop = {});
+
+/// Measure the intersections of the runs with the requested window.
 [[nodiscard]] Metrics measure(const Runs &input, Window w, const std::stop_token &stop = {});
+
+/// Restrict tile contributions to the requested global window.
 [[nodiscard]] Metrics measure(const Tiles &input, Window w, const std::stop_token &stop = {});
 
 } // namespace didpix::mask

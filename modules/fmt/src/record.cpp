@@ -3,11 +3,16 @@
 #include <cstring>
 
 namespace didpix::fmt::record {
+
 Corrupt::Corrupt(Fault f, uint64_t pos)
     : std::runtime_error("Corrupt TFRecord shard"), fault(f), offset(pos) {}
+
 namespace {
+
 using namespace detail;
-template <class T> T load(const std::byte *bytes) {
+
+template <class T>
+T load(const std::byte *bytes) {
     T value = 0;
     for (size_t i = 0; i < sizeof(T); ++i) {
         value |= T(std::to_integer<uint8_t>(bytes[i])) << (8 * i);
@@ -24,6 +29,7 @@ class Source {
     z_stream z{};
     Block block;
     bool ended = false;
+
     size_t pull(std::span<std::byte> out) {
         poll(limits);
         if (codec == Compression::none) {
@@ -58,18 +64,23 @@ class Source {
 
 public:
     uint64_t pos = 0;
-    Source(io::Reader input, Compression c, const Limits &l) : reader(input), codec(c), limits(l) {
-        limit(reader.remaining() > l.encoded);
+
+    Source(io::Reader input, Compression c, const Limits &bounds)
+        : reader(input), codec(c), limits(bounds) {
+        limit(reader.remaining() > bounds.encoded);
         if (codec != Compression::none && inflateInit2(&z, window(codec)) != Z_OK) {
             throw std::runtime_error("Cannot initialize decompression");
         }
     }
+
     ~Source() {
         if (codec != Compression::none) {
             inflateEnd(&z);
         }
     }
+
     Source(const Source &) = delete;
+
     bool exact(std::span<std::byte> out, Fault fault) {
         auto n = pull(out);
         if (!n && fault == Fault::header) {
@@ -82,6 +93,7 @@ public:
         pos += n;
         return true;
     }
+
     std::optional<Bytes> borrow(uint64_t n) {
         if (codec != Compression::none) {
             return {};
@@ -99,21 +111,22 @@ public:
     }
 };
 
-Summary process(io::Reader input, Compression codec, const Receive &receive, const Limits &l,
+Summary process(io::Reader input, Compression codec, const Receive &receive, const Limits &limits,
                 std::vector<io::Range> *index) {
-    Source source(input, codec, l);
+    Source source(input, codec, limits);
     Summary totals{0, input.remaining(), 0};
     Block scratch;
     std::vector<std::byte> payload;
     std::array<std::byte, 12> h;
     while (source.exact(h, Fault::header)) {
         auto start = source.pos - h.size();
-        limit(totals.records >= l.records);
+        limit(totals.records >= limits.records);
         if (masked(extend(0, Bytes(h).first(8))) != load<uint32_t>(h.data() + 8)) {
             throw Corrupt(Fault::length_crc, start);
         }
         auto n = load<uint64_t>(h.data());
-        limit(n > l.payload || n > l.inflated - source.pos || l.inflated - source.pos - n < 4);
+        limit(n > limits.payload || n > limits.inflated - source.pos ||
+              limits.inflated - source.pos - n < 4);
         Frame frame{totals.records, start, n, {}};
         if (codec == Compression::none) {
             frame.payload.emplace(source.pos, n);
@@ -125,7 +138,7 @@ Summary process(io::Reader input, Compression codec, const Receive &receive, con
         }
         uint32_t crc = 0;
         for (uint64_t i = 0; i < n;) {
-            poll(l);
+            poll(limits);
             auto size = static_cast<size_t>(std::min<uint64_t>(scratch.size(), n - i));
             if (borrowed) {
                 crc = extend(crc, borrowed->subspan(static_cast<size_t>(i), size));
@@ -143,7 +156,7 @@ Summary process(io::Reader input, Compression codec, const Receive &receive, con
             throw Corrupt(Fault::payload_crc, source.pos - 4);
         }
         if (index) {
-            limit(index->size() >= l.index_bytes / sizeof(io::Range));
+            limit(index->size() >= limits.index_bytes / sizeof(io::Range));
             index->push_back(*frame.payload);
         }
         if (receive) {
@@ -154,17 +167,23 @@ Summary process(io::Reader input, Compression codec, const Receive &receive, con
     totals.inflated = source.pos;
     return totals;
 }
+
 } // namespace
-Summary scan(io::Reader r, Compression c, const Receive &visitor, const Limits &l) {
-    return process(r, c, visitor, l, nullptr);
+
+Summary scan(io::Reader reader, Compression c, const Receive &visitor, const Limits &limits) {
+    return process(reader, c, visitor, limits, nullptr);
 }
-Index::Index(io::Reader r, const Limits &l) : input_(r.window({r.tell(), r.remaining()})) {
-    process(input_, Compression::none, {}, l, &ranges_);
+
+Index::Index(io::Reader r, const Limits &limits) : input_(r.window({r.tell(), r.remaining()})) {
+    process(input_, Compression::none, {}, limits, &ranges_);
 }
+
 io::Reader Index::read(size_t i) const {
     return input_.window(range(i));
 }
+
 io::Range Index::range(size_t i) const {
     return ranges_.at(i);
 }
+
 } // namespace didpix::fmt::record

@@ -1,6 +1,8 @@
 #include <didpix/fmt/voc.hpp>
 #include <gtest/gtest.h>
+
 namespace didpix::fmt::voc {
+
 TEST(VocMask, KnownPaletteAndNoninvertibleRendering) {
     auto colors = palette();
     EXPECT_EQ(colors[0], (RGB{0, 0, 0}));
@@ -14,6 +16,7 @@ TEST(VocMask, KnownPaletteAndNoninvertibleRendering) {
     EXPECT_THROW((void)indices(rgb, colors), Invalid);
     EXPECT_THROW((void)indices(rgb, std::span(colors).first(2)), Invalid);
 }
+
 TEST(VocMask, IndependentInstanceIndicesAndIgnoreRegions) {
     std::vector<uint8_t> c = {0, 1, 1, 255, 2, 2, 0, 1};
     std::vector<uint8_t> o = {0, 5, 5, 255, 7, 7, 0, 6};
@@ -35,6 +38,7 @@ TEST(VocMask, IndependentInstanceIndicesAndIgnoreRegions) {
     objects.layers[1].cells = objects.layers[0].cells;
     EXPECT_THROW((void)encode(objects), Invalid);
 }
+
 TEST(VocMask, EmptyAndVoidOnlyInstances) {
     uint8_t c[] = {255, 0}, o[] = {1, 0};
     auto classes = decode(Plane::classes, {2, 1}, c);
@@ -44,4 +48,5 @@ TEST(VocMask, EmptyAndVoidOnlyInstances) {
     Indexed background{Plane::classes, {100, 100}, {}};
     EXPECT_EQ(encode(background), std::vector<uint8_t>(10000, 0));
 }
+
 } // namespace didpix::fmt::voc

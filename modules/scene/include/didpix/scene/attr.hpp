@@ -41,12 +41,16 @@ public:
     /// Own metadata and optional original IDs. With no IDs use row numbers.
     Attributes(Source source, std::size_t count, std::vector<Field> fields = {},
                std::vector<Id> ids = {});
+
     [[nodiscard]] Source source() const noexcept { return source_; }
+
     [[nodiscard]] std::size_t size() const noexcept { return count_; }
 
     /// Resolve a local row to its original source identity.
     [[nodiscard]] Ref ref(std::size_t row) const;
+
     [[nodiscard]] std::span<const Field> fields() const & noexcept { return fields_; }
+
     std::span<const Field> fields() const && = delete;
 
     /// Borrow a named field without copying its tensor data.

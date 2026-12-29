@@ -15,6 +15,7 @@ struct Sum {
         error += total >= edge ? (total - next) + edge : (edge - next) + total;
         total = next;
     }
+
     double value() const { return path_detail::narrow(total + error); }
 };
 

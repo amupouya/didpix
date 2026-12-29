@@ -4,6 +4,7 @@
 #include <didpix/buf/access.hpp>
 
 namespace didpix::geo::point_detail {
+
 template <class Point, class Out>
 void check_rows(std::span<const Point> input, std::span<Out> out, Presence mask) {
     buf::check_batch(input, out);

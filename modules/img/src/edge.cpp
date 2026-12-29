@@ -3,6 +3,8 @@
 
 namespace didpix::img {
 
+// Derivatives can be negative even for unsigned input. Keep the signed response in floating
+// point.
 void derivative(View a, Writable b, Derivative op) {
     check(a, b, Change::type);
     if (a.format() != Format::gray || b.dtype() != DType::f32) {

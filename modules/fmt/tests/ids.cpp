@@ -1,9 +1,13 @@
 #include <didpix/fmt/ids.hpp>
 #include <gtest/gtest.h>
+
 namespace didpix::fmt {
+
 namespace {
+
 const Scope source{"example", 0, 1, Entity::object};
 }
+
 TEST(Ids, TypedKeysAndNamespaces) {
     auto other = source;
     other.document = 2;
@@ -24,6 +28,7 @@ TEST(Ids, TypedKeysAndNamespaces) {
     EXPECT_FALSE(ids.find(source, big - 1));
     EXPECT_THROW((void)ids.resolve(source, keys, {.output = 4}), std::length_error);
 }
+
 TEST(Ids, DuplicatesOverflowAndMismatchedEvidence) {
     Identity a{source, uint64_t(2), 7};
     auto b = a;
@@ -37,6 +42,7 @@ TEST(Ids, DuplicatesOverflowAndMismatchedEvidence) {
     a.object = ann::ObjectKey{0, 1};
     EXPECT_THROW((void)Ids({a}), std::invalid_argument);
 }
+
 TEST(Ids, DenseOrderIsExplicitAndInvertible) {
     Classes classes({3, 91});
     EXPECT_EQ(classes.encode(3), 0);
@@ -49,6 +55,7 @@ TEST(Ids, DenseOrderIsExplicitAndInvertible) {
     EXPECT_THROW((void)Classes({1, 2}, UINT64_MAX), std::range_error);
     EXPECT_THROW((void)Classes({3, 3}), std::invalid_argument);
 }
+
 TEST(Ids, MigrationRetainsAmbiguityAndMergeRisk) {
     ann::Schema a(1, {{1, "car"}, {2, "van"}, {3, "truck"}, {4, "old"}, {5, "plane"}});
     ann::Schema b(2, {{1, "vehicle"}, {6, "light"}, {7, "heavy"}, {8, "plane"}});
@@ -67,4 +74,5 @@ TEST(Ids, MigrationRetainsAmbiguityAndMergeRisk) {
     Assignment bad[]{{3, 1}};
     EXPECT_THROW((void)plan.bind(bad), std::invalid_argument);
 }
+
 } // namespace didpix::fmt

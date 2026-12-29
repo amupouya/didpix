@@ -40,9 +40,13 @@ public:
 
     /// Validate unique landmark identities, mirror pairs and bone endpoints.
     explicit Skeleton(std::vector<Landmark> points, std::vector<Bone> edges = {});
+
     [[nodiscard]] std::span<const Landmark> points() const & noexcept { return points_; }
+
     std::span<const Landmark> points() const && = delete;
+
     [[nodiscard]] std::span<const Bone> edges() const & noexcept { return edges_; }
+
     std::span<const Bone> edges() const && = delete;
 
     /// Resolve a landmark ID to its index in the declared point order.
@@ -50,6 +54,7 @@ public:
 
     /// output[i] = input[flip()[i]]. No coordinate transform is implied.
     [[nodiscard]] std::span<const std::size_t> flip() const & noexcept { return flip_; }
+
     std::span<const std::size_t> flip() const && = delete;
     bool operator==(const Skeleton &) const = default;
 
@@ -88,11 +93,14 @@ public:
     /// Validate names, aliases, hierarchy and cardinality before publishing lookup indexes.
     Schema(SchemaVersion version, std::vector<Class> classes, Cardinality count = {},
            const std::stop_token &stop = {});
+
     [[nodiscard]] SchemaVersion version() const noexcept { return version_; }
 
     /// Allowed number of labels for one subject.
     [[nodiscard]] Cardinality count() const noexcept { return count_; }
+
     [[nodiscard]] std::span<const Class> classes() const & noexcept { return classes_; }
+
     std::span<const Class> classes() const && = delete;
 
     /// Find an exact class ID, returning null when it is absent.
@@ -113,9 +121,11 @@ private:
     struct Name {
         std::size_t owner, slot;
     };
+
     struct Interval {
         std::size_t begin, end;
     };
+
     [[nodiscard]] std::string_view text(Name key) const noexcept;
     [[nodiscard]] std::size_t position(ClassId id) const;
     SchemaVersion version_;

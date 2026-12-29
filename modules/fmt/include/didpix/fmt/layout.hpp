@@ -21,6 +21,7 @@ struct ResourceKey {
 };
 enum class PathCase { exact, ascii_fold };
 enum class State { present, empty, missing, unreadable, malformed, unsupported, unlabelled };
+
 struct Entry {
     ResourceKey key;
     std::string path;
@@ -34,6 +35,8 @@ struct Entry {
 struct Embedded {
     ResourceKey parent;
     io::Range range;
+
+    /// Check the parent resource identity before opening the embedded byte window.
     [[nodiscard]] io::Reader open(const Entry &resource, io::Reader reader) const;
 };
 
@@ -51,6 +54,7 @@ struct Membership {
     std::string_view split;
 };
 enum class Conflict { duplicate, alias, duplicate_key, overlap, repeated_member, prefix };
+
 struct Collision {
     Conflict kind;
     std::size_t first, second;
@@ -63,6 +67,7 @@ struct PairRule {
     std::span<const std::string_view> media_suffixes;
     std::string_view label_suffix;
 };
+
 struct Association {
     std::optional<std::size_t> media, label;
     enum class Kind { paired, missing, orphan, ambiguous } kind;
@@ -74,16 +79,22 @@ class Layout {
 public:
     explicit Layout(std::vector<Entry> entries, PathCase policy = PathCase::exact,
                     const LayoutLimits &limits = {});
+
     [[nodiscard]] std::span<const Entry> entries() const & noexcept { return entries_; }
+
     std::span<const Entry> entries() const && = delete;
+
     /// Return every path match, including case collisions, in input order.
     [[nodiscard]] std::span<const std::size_t> find(std::string_view path) const &;
     std::span<const std::size_t> find(std::string_view) const && = delete;
+
     /// One witness per additional conflicting entry, including file/directory conflicts.
     [[nodiscard]] std::vector<Collision> conflicts(const LayoutLimits &limits = {}) const;
+
     /// Endpoints for split conflicts index the input memberships.
     [[nodiscard]] std::vector<Collision> splits(std::span<const Membership> members,
                                                 const LayoutLimits &limits = {}) const;
+
     /// Pair each relative stem once. Ambiguity produces one record per endpoint.
     [[nodiscard]] std::vector<Association> pair(const PairRule &rule,
                                                 const LayoutLimits &limits = {}) const;
@@ -94,4 +105,5 @@ private:
     std::vector<std::string> paths_;
     std::vector<std::size_t> order_, keys_;
 };
+
 } // namespace didpix::fmt

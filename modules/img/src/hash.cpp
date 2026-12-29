@@ -7,20 +7,24 @@ namespace didpix::img {
 
 namespace {
 
-template <int W, int H> auto thumbnail(View a) {
+template <int W, int H>
+auto thumbnail(View a) {
     detail::gray8(a);
     std::array<std::byte, W * H> data;
     resize(a, Writable({data, DType::u8, tensor::Layout({H, W})}, Format::gray), Sample::area);
     return data;
 }
 
-template <class T> Hash above_mean(const std::array<T, 64> &samples) {
+template <class T>
+Hash above_mean(const std::array<T, 64> &samples) {
     double sum = 0;
     for (auto value : samples) {
         sum += static_cast<double>(value);
     }
     Hash result = 0;
     for (int i = 0; i < 64; ++i) {
+        // A tie leaves the bit clear. This gives a constant patch a stable all-zero average
+        // hash.
         if (static_cast<double>(samples[i]) > sum / 64) {
             result |= Hash{1} << i;
         }

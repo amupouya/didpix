@@ -4,6 +4,8 @@
 namespace didpix::geo {
 
 Cuboid warp(const Pose &pose, const Cuboid &box) {
+    // Directions omit translation. Normalize away the frame scale here and apply it once to the
+    // three side lengths below.
     const auto x = unit(pose.displacement(box.rotation.x_axis()));
     const auto y = unit(pose.displacement(box.rotation.y_axis()));
     const auto s = box.size;

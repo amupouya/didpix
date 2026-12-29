@@ -38,6 +38,8 @@ struct Profile {
     std::string units, coordinates;
     std::array<Support, 4> operations = {};
     bool available = true;
+
+    /// Return the support status and limitations for a single operation.
     [[nodiscard]] const Support &describe(Operation operation) const &;
     const Support &describe(Operation) const && = delete;
 };
@@ -65,6 +67,7 @@ struct Candidate {
 struct Match {
     Resolution state;
     std::vector<Candidate> candidates;
+
     /// Indices into the supplied evidence, including contradictions.
     std::vector<std::size_t> witnesses;
 };
@@ -79,8 +82,12 @@ struct ProbeLimits {
 class Profiles {
 public:
     explicit Profiles(std::vector<Profile> profiles);
+
     [[nodiscard]] std::span<const Profile> entries() const & noexcept { return entries_; }
+
     std::span<const Profile> entries() const && = delete;
+
+    /// Find the exact profile key, including version and task, or return null.
     [[nodiscard]] const Profile *find(const ProfileKey &key) const & noexcept;
     const Profile *find(const ProfileKey &) const && = delete;
 
@@ -93,4 +100,5 @@ public:
 private:
     std::vector<Profile> entries_;
 };
+
 } // namespace didpix::fmt

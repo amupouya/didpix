@@ -14,6 +14,8 @@ Counts visit(std::span<const Sweep> sweeps, const geo::Grid3 *region, Emit emit,
     tensor::checkpoint(stop);
     Counts c;
     std::size_t total = 0;
+
+    // Validate every sweep against the common frame and scene before delivering a mixed batch.
     for (const auto &s : sweeps) {
         if (s.pose.target() != sweeps.front().pose.target() ||
             s.attributes.get().source().scene != sweeps.front().attributes.get().source().scene ||

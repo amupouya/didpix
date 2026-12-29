@@ -4,6 +4,7 @@
 #include <type_traits>
 
 namespace didpix::geo::path_detail {
+
 template <class Point>
 using SegmentFor = std::conditional_t<std::is_same_v<Point, Point2>, Segment2, Segment3>;
 

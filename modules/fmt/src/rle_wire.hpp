@@ -1,28 +1,34 @@
 #pragma once
+
 #include <didpix/fmt/rle.hpp>
 #include <stdexcept>
+
 namespace didpix::fmt::rle::detail {
-inline std::uint64_t area(mask::Shape s) {
-    if (!s.width || !s.height || s.depth != 1) {
+
+inline std::uint64_t area(mask::Shape shape) {
+    if (!shape.width || !shape.height || shape.depth != 1) {
         throw std::invalid_argument("Expected nonempty planar RLE");
     }
-    return mask::cells(s);
+    return mask::cells(shape);
 }
+
 inline void limit(bool exceeded) {
     if (exceeded) {
         throw std::length_error("RLE limit exceeded");
     }
 }
+
 /// A single checked pass supports inspection, decoding and serialization.
 template <class Consume>
-Info scan(std::span<const uint64_t> counts, mask::Shape shape, const Limits &l, Consume consume) {
-    mask::checkpoint(l.stop);
-    limit(counts.size() > l.counts);
+Info scan(std::span<const uint64_t> counts, mask::Shape shape, const Limits &limits,
+          Consume consume) {
+    mask::checkpoint(limits.stop);
+    limit(counts.size() > limits.counts);
     Info info{area(shape), 0, counts.size()};
     uint64_t pos = 0;
     for (size_t i = 0; i < counts.size(); ++i) {
         if (!(i % 2048)) {
-            mask::checkpoint(l.stop);
+            mask::checkpoint(limits.stop);
         }
         auto n = counts[i];
         if ((i && !n) || n > info.pixels - pos) {
@@ -39,21 +45,22 @@ Info scan(std::span<const uint64_t> counts, mask::Shape shape, const Limits &l, 
     }
     return info;
 }
+
 // COCO stores signed five-bit groups. Starting at the fourth count each
 // value is a delta from the previous count of the same parity.
 template <class Consume>
-Info scan(std::string_view text, mask::Shape shape, const Limits &l, Consume consume) {
-    mask::checkpoint(l.stop);
-    limit(text.size() > l.bytes);
+Info scan(std::string_view text, mask::Shape shape, const Limits &limits, Consume consume) {
+    mask::checkpoint(limits.stop);
+    limit(text.size() > limits.bytes);
     Info info{detail::area(shape), 0, 0};
     uint64_t remaining = info.pixels;
     int64_t previous[2]{};
     size_t cursor = 0;
     while (cursor < text.size()) {
         if (!(info.counts % 2048)) {
-            mask::checkpoint(l.stop);
+            mask::checkpoint(limits.stop);
         }
-        limit(info.counts >= l.counts);
+        limit(info.counts >= limits.counts);
         uint64_t value = 0;
         unsigned shift = 0, group = 0, prior = 0;
         do {
@@ -97,4 +104,5 @@ Info scan(std::string_view text, mask::Shape shape, const Limits &l, Consume con
     }
     return info;
 }
+
 } // namespace didpix::fmt::rle::detail

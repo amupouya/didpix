@@ -4,7 +4,8 @@ namespace didpix::geo {
 
 namespace {
 
-template <class Point> double checked_norm(Point a, Point b) {
+template <class Point>
+double checked_norm(Point a, Point b) {
     const double result = point_detail::norm(a, b);
     if (!std::isfinite(result)) {
         throw std::range_error("Point distance is not representable");

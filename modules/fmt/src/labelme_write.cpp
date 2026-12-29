@@ -1,54 +1,64 @@
 #include "labelme.hpp"
 #include <rapidjson/writer.h>
 #include <algorithm>
+
 namespace didpix::fmt::labelme::detail {
+
 namespace {
+
 struct Output {
     using Ch = char;
-    const Limits &l;
+    const Limits &limits;
     const io::Sink &sink;
     uint64_t *accepted;
     std::vector<std::byte> chunk = {};
     size_t count = 0;
+
     void Flush() {
         if (chunk.empty()) {
             return;
         }
-        poll(l);
+        poll(limits);
         sink(chunk);
         chunk.clear();
         if (accepted) {
             *accepted = count;
         }
     }
+
     void Put(char c) {
         if (!(count % 16384)) {
-            poll(l);
+            poll(limits);
         }
-        limit(count >= l.bytes);
+        limit(count >= limits.bytes);
         ++count;
         if (!sink) {
             return;
         }
         chunk.push_back(std::byte(c));
-        if (chunk.size() >= std::min<size_t>(l.chunk, 1u << 20)) {
+        if (chunk.size() >= std::min<size_t>(limits.chunk, 1u << 20)) {
             Flush();
         }
     }
 };
+
 using Encoding = rapidjson::UTF8<>;
 using Writer = rapidjson::Writer<Output, Encoding, Encoding, rapidjson::CrtAllocator,
                                  rapidjson::kWriteValidateEncodingFlag>;
+
 struct Encoder {
     Output &out;
     Writer w;
+
     explicit Encoder(Output &o) : out(o), w(o) {}
+
     void text(std::string_view s) {
         limit(s.size() > UINT32_MAX);
         if (!w.String(s.data(), unsigned(s.size()))) {
             throw Invalid("UTF-8");
         }
     }
+
     void pairs(const Flags &flags, const Extra &extra) {
         w.Key("flags");
         w.StartObject();
@@ -64,6 +74,7 @@ struct Encoder {
             }
         }
     }
+
     void blob(const char *key, const Field<Bytes> &field) {
         if (!field.index()) {
             return;
@@ -80,12 +91,13 @@ struct Encoder {
             limit(bytes.size() > size_t(UINT32_MAX / 4) * 3);
             auto n = ((bytes.size() + 2) / 3) * 4;
             text("");
-            limit(n > out.l.bytes - out.count);
+            limit(n > out.limits.bytes - out.count);
             out.count += n;
         } else {
-            text(base64(bytes, out.l));
+            text(base64(bytes, out.limits));
         }
     }
+
     void shape(const Shape &s) {
         w.StartObject();
         w.Key("label");
@@ -123,6 +135,7 @@ struct Encoder {
         pairs(s.flags, s.extra);
         w.EndObject();
     }
+
     void run(const Document &d) {
         w.StartObject();
         w.Key("version");
@@ -138,26 +151,30 @@ struct Encoder {
         w.Key("shapes");
         w.StartArray();
         for (auto &s : d.shapes) {
-            poll(out.l);
+            poll(out.limits);
             shape(s);
         }
         w.EndArray();
         w.EndObject();
     }
 };
+
 } // namespace
-uint64_t emit(const Document &d, const io::Sink &sink, const Limits &l, uint64_t *accepted) {
-    poll(l);
-    if (!l.chunk) {
+
+uint64_t emit(const Document &document, const io::Sink &sink, const Limits &limits,
+              uint64_t *accepted) {
+    poll(limits);
+    if (!limits.chunk) {
         throw std::invalid_argument("Missing output chunk size");
     }
-    Output out{l, sink, accepted};
+    Output out{limits, sink, accepted};
     if (sink) {
-        out.chunk.reserve(std::min<size_t>(l.chunk, 65536));
+        out.chunk.reserve(std::min<size_t>(limits.chunk, 65536));
     }
-    Encoder(out).run(d);
+    Encoder(out).run(document);
     out.Flush();
-    poll(l);
+    poll(limits);
     return out.count;
 }
+
 } // namespace didpix::fmt::labelme::detail

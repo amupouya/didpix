@@ -1,10 +1,14 @@
 #include <didpix/fmt/oid.hpp>
 #include <gtest/gtest.h>
+
 namespace didpix::fmt::oid {
+
 namespace {
+
 io::Reader source(Text text) {
     return io::Reader(std::as_bytes(std::span(text)));
 }
+
 const std::string images = "ImageID,Subset,Title,Author\r\n000a,train,\"Hill, sea\nand sky\",\"A "
                            "\"\"B\"\"\"\r\n0a,test,,C";
 const std::string classes = "/a,\"Bird, green\"\n/b,Boat\n/color,Red\n";
@@ -22,10 +26,13 @@ const std::string relations =
     "color,0.1,0.8,0.25,1,0.1,0.8,0.25,1,is";
 const std::string points = "ImageId,X,Y,Label,EstimatedYesNo,Source,YesVotes,NoVotes,UnsureVotes,"
                            "TextLabel\n000a,0,1,/a,unsure,ih,2,1,0,\"long, label\"";
+
 ExportKey key(Kind k) {
     return {profile(k).key, {1, 2}, {2, 3}, {3, 4}, {4, 5}, {5, 6}, "Open Images CSV"};
 }
+
 } // namespace
+
 TEST(OpenImages, QuotedRowsAcrossSingleByteChunks) {
     auto t = read(source(images), {Kind::images}, {.chunk = 1});
     ASSERT_EQ(t.rows.size(), 2u);
@@ -48,6 +55,7 @@ TEST(OpenImages, QuotedRowsAcrossSingleByteChunks) {
     EXPECT_EQ(names.rows.at(0)[1], "Bird, green");
     EXPECT_EQ(read(source("00000001\n00000002"), {Kind::images, false}).rows.size(), 2u);
 }
+
 TEST(OpenImages, VerificationIsScopedAndMachineScoresAreNotCoverage) {
     const Scope samples{"oid", 1, 7, Entity::sample}, cats{"oid", 1, 8, Entity::category};
     const Ids ids({{samples, std::string("000a"), 5},
@@ -69,6 +77,7 @@ TEST(OpenImages, VerificationIsScopedAndMachineScoresAreNotCoverage) {
     t.rows[0][3] = "0.4";
     EXPECT_THROW((void)c.parse(t.rows[0]), Invalid);
 }
+
 TEST(OpenImages, AllFlagsAndPointVotes) {
     auto t = read(source(boxes), {Kind::boxes});
     auto b = std::get<Box>(Columns(t.kind, t.columns).parse(t.rows[0]));
@@ -91,6 +100,7 @@ TEST(OpenImages, AllFlagsAndPointVotes) {
     t.rows[0][4] = "0.9";
     EXPECT_THROW((void)check(t, key(t.kind)), Invalid);
 }
+
 TEST(OpenImages, ShuffledTablesAndMaskFiles) {
     std::array t{read(source(masks), {Kind::masks}), read(source(relations), {Kind::relations}),
                  read(source(classes), {Kind::classes, false}), read(source(boxes), {Kind::boxes}),
@@ -115,9 +125,10 @@ TEST(OpenImages, ShuffledTablesAndMaskFiles) {
     EXPECT_EQ(links[0].file, Match::missing);
     EXPECT_EQ(links[0].image.state, Match::missing);
 }
+
 TEST(OpenImages, HierarchyPreservesRepeatedClassesAcrossBranches) {
-    auto text =
-        R"({"Part":[{"LabelName":"/wheel"}],"LabelName":"/root","Subcategory":[{"LabelName":"/car","Part":[{"LabelName":"/wheel"}]}]})";
+    auto text = R"({"Part":[{"LabelName":"/wheel"}],"LabelName":"/root",)"
+                R"("Subcategory":[{"LabelName":"/car","Part":[{"LabelName":"/wheel"}]}]})";
     auto tree = hierarchy(source(text));
     ASSERT_EQ(tree.size(), 4u);
     EXPECT_EQ(tree[1].edge, Edge::part);
@@ -128,6 +139,7 @@ TEST(OpenImages, HierarchyPreservesRepeatedClassesAcrossBranches) {
                  Invalid);
     EXPECT_THROW((void)hierarchy(source(R"({"LabelName":"a","LabelName":"b"})")), Invalid);
 }
+
 TEST(OpenImages, BoundedScanAndWriterFailures) {
     auto csv = std::string("ImageID\n");
     for (int i = 0; i < 4096; ++i) {
@@ -170,4 +182,5 @@ TEST(OpenImages, BoundedScanAndWriterFailures) {
                  std::runtime_error);
     EXPECT_EQ(accepted, 7u);
 }
+
 } // namespace didpix::fmt::oid

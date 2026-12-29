@@ -137,6 +137,8 @@ bool Layout::compact(Order order) const {
     std::size_t pitch = 1;
     for (std::size_t k = 0; k < rank(); ++k) {
         const auto i = order == Order::row ? rank() - 1 - k : k;
+
+        // A singleton axis never changes the address, so its stride cannot break contiguity.
         if (shape_[i] > 1 && !std::cmp_equal(strides_[i], pitch)) {
             return false;
         }

@@ -1,7 +1,9 @@
 #include <didpix/media/depth.hpp>
 #include <didpix/media/array.hpp>
 #include <gtest/gtest.h>
+
 namespace didpix::media {
+
 TEST(Depth, StoredUnitsAndPageSelection) {
     std::array<uint16_t, 2> raw{1250, 0};
     tensor::View v(std::as_bytes(std::span(raw)), tensor::DType::u16, tensor::Layout({1, 2}));
@@ -53,6 +55,7 @@ TEST(Depth, StoredUnitsAndPageSelection) {
         EXPECT_FALSE(samples[1].valid);
     }
 }
+
 TEST(Depth, StereoConfidenceAndSeparateColorSensor) {
     DepthFrame f{{1, 2, UINT64_MAX},
                  tensor::Tensor(tensor::DType::u8, {1, 2}, 2),
@@ -75,6 +78,7 @@ TEST(Depth, StereoConfidenceAndSeparateColorSensor) {
     EXPECT_EQ(r[1].raw, 8);
     EXPECT_THROW((void)read_depth(io::Reader(b), {.decoded = 32}), std::length_error);
 }
+
 TEST(Depth, NoInventedUnitsOrInvalidMasks) {
     DepthFrame f{{}, tensor::Tensor(tensor::DType::f32, {1, 2}, 8)};
     auto b = encode_depth(f);
@@ -88,4 +92,5 @@ TEST(Depth, NoInventedUnitsOrInvalidMasks) {
     f.confidence = {1, -1};
     EXPECT_THROW((void)encode_depth(f), Corrupt);
 }
+
 } // namespace didpix::media

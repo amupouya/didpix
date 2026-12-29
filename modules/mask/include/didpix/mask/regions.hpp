@@ -17,6 +17,8 @@ void scan(const Tiles &source, Window window, std::size_t max_tiles,
 /// of final spans, not the number of tile fragments before merging.
 [[nodiscard]] Runs extract(const Dense &source, Window window, std::size_t max_runs,
                            const std::stop_token &stop = {});
+
+/// Return clipped runs translated to the crop origin.
 [[nodiscard]] Runs extract(const Runs &source, Window window, std::size_t max_runs,
                            const std::stop_token &stop = {});
 
@@ -37,8 +39,12 @@ using ChunkSink = std::function<void(std::span<const Run>)>;
 /// Stream clipped, globally positioned spans into reusable scratch space.
 void chunks(const Dense &source, Window window, std::span<Run> scratch, const ChunkSink &consume,
             const std::stop_token &stop = {});
+
+/// Deliver clipped runs in global coordinates using the supplied scratch buffer.
 void chunks(const Runs &source, Window window, std::span<Run> scratch, const ChunkSink &consume,
             const std::stop_token &stop = {});
+
+/// Merge tile boundaries before delivering globally positioned chunks.
 void chunks(const Tiles &source, Window window, std::size_t max_tiles, std::span<Run> scratch,
             const ChunkSink &consume, const std::stop_token &stop = {});
 

@@ -1,11 +1,16 @@
 #include <didpix/fmt/layout.hpp>
 #include <gtest/gtest.h>
 #include <algorithm>
+
 namespace didpix::fmt {
+
 namespace {
+
 constexpr std::string_view suffixes[]{".jpg", ".png"};
 constexpr PairRule rule{"images", "labels", suffixes, ".txt"};
+
 } // namespace
+
 TEST(Layout, RelativeStemsAndPhysicalEvidence) {
     Layout layout({{{1, 1}, "images/train/a.jpg", 100},
                    {{2, 1}, "images/test/a.png", 2},
@@ -26,6 +31,7 @@ TEST(Layout, RelativeStemsAndPhysicalEvidence) {
     EXPECT_EQ(layout.find("images/چ.png").size(), 1u);
     EXPECT_EQ(layout.entries()[3].state, State::unreadable);
 }
+
 TEST(Layout, AmbiguityAndDestinationConflicts) {
     Layout layout({{{1, 1}, "images/A.jpg", 1},
                    {{2, 1}, "images/a.png", 2},
@@ -53,6 +59,7 @@ TEST(Layout, AmbiguityAndDestinationConflicts) {
     EXPECT_EQ(split[1].kind, Conflict::overlap);
     EXPECT_THROW((void)layout.pair(rule, {.matches = 4}), std::length_error);
 }
+
 TEST(Layout, RejectEscapesAndBoundText) {
     for (auto path :
          {"", "/a", "a//b", "a/..", "a/./b", "a/../b", "x/", "C:\\a", "https://x", "\\\\host\\a"}) {
@@ -65,6 +72,7 @@ TEST(Layout, RejectEscapesAndBoundText) {
     EXPECT_TRUE(empty.find("a").empty());
     EXPECT_TRUE(empty.pair(rule).empty());
 }
+
 TEST(Layout, EmbeddedRangeIsRelativeAndPinned) {
     std::array<std::byte, 8> bytes{};
     bytes[4] = std::byte{19};
@@ -79,4 +87,5 @@ TEST(Layout, EmbeddedRangeIsRelativeAndPinned) {
     source.key.version++;
     EXPECT_THROW((void)embed.open(source, input), std::invalid_argument);
 }
+
 } // namespace didpix::fmt

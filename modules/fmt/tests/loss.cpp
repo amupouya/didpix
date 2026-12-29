@@ -1,8 +1,11 @@
 #include <didpix/fmt/loss.hpp>
 #include <gtest/gtest.h>
 #include <algorithm>
+
 namespace didpix::fmt {
+
 namespace {
+
 const ExportKey key{{"didpix.test", "1", "rows", "image", "detect"},
                     {1, 1},
                     {2, 2},
@@ -13,7 +16,9 @@ const ExportKey key{{"didpix.test", "1", "rows", "image", "detect"},
 const Subject subject{{{0, 7}, 4}, {2, 8}, ann::ObjectKey{9, 3}, Entity::object};
 const Finding mask{{subject, "mask"}, Change::approximated, "occupied bounds"};
 const Finding crowd{{subject, "crowd"}, Change::omitted, "no crowd bit", true, Presence::absent};
+
 } // namespace
+
 TEST(Loss, CountsAcrossChunksAreIndependentOfWitnessCap) {
     auto second = mask;
     second.field.subject.object->id = 11;
@@ -29,6 +34,7 @@ TEST(Loss, CountsAcrossChunksAreIndependentOfWitnessCap) {
     EXPECT_EQ(report.totals.by_change[size_t(Change::approximated)], 2u);
     EXPECT_THROW((void)check(key, first, {}, true, 0, {.bytes = 1}), std::length_error);
 }
+
 TEST(Loss, DecisionsAreScopedToExactFactsAndPinnedVersions) {
     Finding pending[]{mask, crowd};
     auto blocked = check(key, pending);
@@ -53,6 +59,7 @@ TEST(Loss, DecisionsAreScopedToExactFactsAndPinnedVersions) {
     pending[0].reason = "different approximation";
     EXPECT_THROW((void)check(key, pending, {&mask, 1}), std::invalid_argument);
 }
+
 TEST(Loss, MissingSidecarsAndBlockers) {
     auto recoverable = crowd;
     recoverable.recovery = data::Version{4, 5};
@@ -67,6 +74,7 @@ TEST(Loss, MissingSidecarsAndBlockers) {
     EXPECT_FALSE(check(key, {&hole, 1}).ready());
     EXPECT_THROW((void)check(key, {&hole, 1}, {&hole, 1}), std::invalid_argument);
 }
+
 TEST(Loss, JoinByIdentityAndMeasureOnlyContinuousFields) {
     Fact a[]{{{subject, "x"}, 10., "px", true},       {{subject, "y"}, 1., "m", true},
              {{subject, "id"}, UINT64_MAX},           {{subject, "coverage"}, Presence::absent},
@@ -95,4 +103,5 @@ TEST(Loss, JoinByIdentityAndMeasureOnlyContinuousFields) {
     b[0] = b[1];
     EXPECT_THROW((void)compare(a, b), std::invalid_argument);
 }
+
 } // namespace didpix::fmt

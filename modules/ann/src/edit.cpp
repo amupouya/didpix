@@ -64,17 +64,17 @@ void check_change(const Change &change, const Record *old, bool reserved, std::s
     }
 }
 
-void prepare_record(Record &r, const Record *old, ObjectId id, bool allow_loss) {
-    const auto key = r.object.key;
+void prepare_record(Record &record, const Record *old, ObjectId id, bool allow_loss) {
+    const auto key = record.object.key;
     require(key.id == id && (!old || (key.version > old->object.key.version &&
-                                      old->object.sample == r.object.sample)),
+                                      old->object.sample == record.object.sample)),
             "Invalid replacement identity");
     if (old && !allow_loss) {
-        require((!old->track || r.track) && (!old->views || r.views),
+        require((!old->track || record.track) && (!old->views || record.views),
                 "Unacknowledged evidence loss");
         std::vector<ShapeId> retained;
-        retained.reserve(r.shapes.size());
-        for (const auto &a : r.shapes) {
+        retained.reserve(record.shapes.size());
+        for (const auto &a : record.shapes) {
             retained.push_back(a.get().id);
         }
         std::ranges::sort(retained);
@@ -84,10 +84,10 @@ void prepare_record(Record &r, const Record *old, ObjectId id, bool allow_loss) 
         }
     }
     if (old && old->review) {
-        r.review = old->review;
-        r.review->revise(key);
+        record.review = old->review;
+        record.review->revise(key);
     } else {
-        r.review.emplace(key);
+        record.review.emplace(key);
     }
 }
 
@@ -413,10 +413,10 @@ mask::Labels split(const Region &source, mask::Connectivity connectivity, mask::
     return mask::Labels(source.cells, connectivity, budget, stop);
 }
 
-mask::Runs merge(const Region &a, const Region &b, std::size_t max_runs,
+mask::Runs merge(const Region &region, const Region &b, std::size_t max_runs,
                  const std::stop_token &stop) {
-    require(a.kind == b.kind, "Incompatible masks");
-    return mask::combine(a.cells, b.cells, mask::Op::unite, max_runs, stop);
+    require(region.kind == b.kind, "Incompatible masks");
+    return mask::combine(region.cells, b.cells, mask::Op::unite, max_runs, stop);
 }
 
 } // namespace didpix::ann

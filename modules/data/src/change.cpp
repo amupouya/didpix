@@ -20,10 +20,10 @@ void require(bool ok, Rejection why, std::optional<Key> key = {}) {
     }
 }
 
-std::size_t charge_tables(const Tables &t, Limits l) {
+std::size_t charge_tables(const Tables &t, Limits limits) {
     std::size_t used = 0;
     auto charge = [&](auto &v) {
-        l.charge(used, v.size(), sizeof(typename std::decay_t<decltype(v)>::value_type));
+        limits.charge(used, v.size(), sizeof(typename std::decay_t<decltype(v)>::value_type));
     };
     charge(t.groups);
     charge(t.nodes);
@@ -37,19 +37,19 @@ std::size_t charge_tables(const Tables &t, Limits l) {
     return used;
 }
 
-void documents(const Snapshot &snapshot, Limits l) {
-    l.check(snapshot.size());
+void documents(const Snapshot &snapshot, Limits limits) {
+    limits.check(snapshot.size());
     std::vector<Version> heads;
     std::size_t bytes = 0;
     for (std::size_t i = 0; i < snapshot.blocks(); ++i) {
         for (auto &r : snapshot.block(i).rows()) {
-            l.check();
+            limits.check();
             for (auto &doc : r.documents) {
                 if (snapshot.manifest().schema) {
                     require(doc.schema == snapshot.manifest().schema->revision, Rejection::schema,
                             r.ref.key);
                 }
-                l.charge(bytes, 1, sizeof(Version));
+                limits.charge(bytes, 1, sizeof(Version));
                 heads.push_back(doc.head);
             }
         }
@@ -60,8 +60,8 @@ void documents(const Snapshot &snapshot, Limits l) {
     }
 }
 
-void validate(const Snapshot &s, const Tables &t, Limits l) {
-    auto &m = s.manifest();
+void validate(const Snapshot &snapshot, const Tables &t, Limits limits) {
+    auto &m = snapshot.manifest();
     require(m.complete, Rejection::incomplete);
     require((m.groups || t.groups.empty()) && (m.lineage || (t.nodes.empty() && t.edges.empty())) &&
                 (m.partitions ||
@@ -71,47 +71,47 @@ void validate(const Snapshot &s, const Tables &t, Limits l) {
     if (!m.groups && !m.lineage && !m.partitions) {
         return;
     }
-    l.check(s.size());
+    limits.check(snapshot.size());
     std::size_t bytes = 0;
-    l.charge(bytes, s.size(), sizeof(Ref));
-    l.bytes -= bytes;
+    limits.charge(bytes, snapshot.size(), sizeof(Ref));
+    limits.bytes -= bytes;
     std::vector<Ref> keys;
-    keys.reserve(s.size());
-    for (std::size_t i = 0; i < s.blocks(); ++i) {
-        for (auto &r : s.block(i).rows()) {
+    keys.reserve(snapshot.size());
+    for (std::size_t i = 0; i < snapshot.blocks(); ++i) {
+        for (auto &r : snapshot.block(i).rows()) {
             keys.push_back(r.ref);
         }
     }
     std::optional<Lineage> graph;
     if (m.lineage) {
-        graph.emplace(t.nodes, t.edges, l);
+        graph.emplace(t.nodes, t.edges, limits);
         for (auto r : keys) {
             require(graph->find(r) != nullptr, Rejection::auxiliary, r.key);
         }
     }
     if (m.partitions) {
-        require(t.assignments.size() == s.size(), Rejection::incomplete);
+        require(t.assignments.size() == snapshot.size(), Rejection::incomplete);
         for (auto &a : t.assignments) {
-            auto row = s.find(a.member.key);
+            auto row = snapshot.find(a.member.key);
             require(row && row->ref == a.member && (!row->quarantined || a.excluded),
                     Rejection::auxiliary, a.member.key);
         }
         Split split(t.assignments, t.groups, graph ? &*graph : nullptr,
                     {t.partitions, t.hard, t.banned, t.support, t.quotas, t.chronological, t.gap},
-                    l);
+                    limits);
         require(split.report().valid(), Rejection::protected_partition);
     } else if (m.groups) {
-        Groups groups(keys, t.groups, l);
+        Groups groups(keys, t.groups, limits);
     }
 }
 
-bool closed(const Tables &t, const Assignment &a) {
-    return a.assigned && std::ranges::any_of(t.partitions, [&](auto &p) {
-               return p.id == *a.assigned && p.closed;
+bool closed(const Tables &t, const Assignment &assignment) {
+    return assignment.assigned && std::ranges::any_of(t.partitions, [&](auto &p) {
+               return p.id == *assignment.assigned && p.closed;
            });
 }
 
-void check_locks(const Tables &old, const Tables &next, Limits l) {
+void check_locks(const Tables &old, const Tables &next, Limits limits) {
     if (old.partitions.empty()) {
         return;
     }
@@ -121,8 +121,8 @@ void check_locks(const Tables &old, const Tables &next, Limits l) {
                 Rejection::protected_partition);
     }
     std::size_t bytes = 0;
-    l.charge(bytes, old.assignments.size(), sizeof(const Assignment *));
-    l.charge(bytes, next.assignments.size(), sizeof(const Assignment *));
+    limits.charge(bytes, old.assignments.size(), sizeof(const Assignment *));
+    limits.charge(bytes, next.assignments.size(), sizeof(const Assignment *));
     std::vector<const Assignment *> a, b;
     for (auto &x : old.assignments) {
         a.push_back(&x);
@@ -142,7 +142,7 @@ void check_locks(const Tables &old, const Tables &next, Limits l) {
     }
     std::size_t i = 0, j = 0;
     while (i < a.size() || j < b.size()) {
-        l.check();
+        limits.check();
         if (j == b.size() || (i < a.size() && key(a[i]) < key(b[j]))) {
             auto &x = *a[i++];
             require(!x.fixed && !closed(old, x), Rejection::protected_partition, x.member.key);
@@ -160,13 +160,14 @@ void check_locks(const Tables &old, const Tables &next, Limits l) {
     }
 }
 
-bool same(const Sample &a, const Sample &b) {
-    return a.ref == b.ref && a.alias == b.alias && a.locator == b.locator &&
-           a.synthetic == b.synthetic && a.quarantined == b.quarantined &&
-           a.labels_complete == b.labels_complete && a.metadata == b.metadata &&
-           a.geometry == b.geometry && std::ranges::equal(a.slots, b.slots) &&
-           std::ranges::equal(a.documents, b.documents) && std::ranges::equal(a.labels, b.labels) &&
-           std::ranges::equal(a.coverage, b.coverage);
+bool same(const Sample &sample, const Sample &b) {
+    return sample.ref == b.ref && sample.alias == b.alias && sample.locator == b.locator &&
+           sample.synthetic == b.synthetic && sample.quarantined == b.quarantined &&
+           sample.labels_complete == b.labels_complete && sample.metadata == b.metadata &&
+           sample.geometry == b.geometry && std::ranges::equal(sample.slots, b.slots) &&
+           std::ranges::equal(sample.documents, b.documents) &&
+           std::ranges::equal(sample.labels, b.labels) &&
+           std::ranges::equal(sample.coverage, b.coverage);
 }
 
 // Validate the expected heads even for a no-op. A stale write cannot become
@@ -199,28 +200,31 @@ void check_replacement(const Sample *old, const Sample &row, Key k) {
     }
 }
 
-std::shared_ptr<const Tables> next_tables(const Dataset &base, const Proposal &p,
-                                          std::shared_ptr<const Tables> tables, Limits l,
+std::shared_ptr<const Tables> next_tables(const Dataset &base, const Proposal &proposal,
+                                          std::shared_ptr<const Tables> tables, Limits limits,
                                           std::size_t &used) {
     const auto &s = base.snapshot();
     auto &current = base.tables();
-    if (p.tables) {
-        auto &t = *p.tables;
+    if (proposal.tables) {
+        auto &t = *proposal.tables;
         auto &m = s.manifest();
-        require(m.groups != p.next.groups || current.groups == t.groups, Rejection::auxiliary);
-        require(m.lineage != p.next.lineage ||
+        require(m.groups != proposal.next.groups || current.groups == t.groups,
+                Rejection::auxiliary);
+        require(m.lineage != proposal.next.lineage ||
                     (current.nodes == t.nodes && current.edges == t.edges),
                 Rejection::auxiliary);
-        require(m.partitions != p.next.partitions || (!m.partitions && t.assignments.empty()),
+        require(m.partitions != proposal.next.partitions ||
+                    (!m.partitions && t.assignments.empty()),
                 Rejection::auxiliary);
         if (m.partitions) {
-            check_locks(current, t, l);
+            check_locks(current, t, limits);
         }
-        l.charge(used, charge_tables(t, l), 1);
+        limits.charge(used, charge_tables(t, limits), 1);
         tables = std::make_shared<const Tables>(t);
     } else {
-        require(s.manifest().partitions == p.next.partitions &&
-                    s.manifest().groups == p.next.groups && s.manifest().lineage == p.next.lineage,
+        require(s.manifest().partitions == proposal.next.partitions &&
+                    s.manifest().groups == proposal.next.groups &&
+                    s.manifest().lineage == proposal.next.lineage,
                 Rejection::auxiliary);
     }
 
@@ -228,11 +232,11 @@ std::shared_ptr<const Tables> next_tables(const Dataset &base, const Proposal &p
 }
 
 std::shared_ptr<const std::vector<Key>> retire_keys(std::shared_ptr<const std::vector<Key>> retired,
-                                                    std::span<const Key> removed, Limits l,
+                                                    std::span<const Key> removed, Limits limits,
                                                     std::size_t &used) {
     if (!removed.empty()) {
-        l.charge(used, removed.size(), sizeof(Key) * 2);
-        l.charge(used, retired->size(), sizeof(Key));
+        limits.charge(used, removed.size(), sizeof(Key) * 2);
+        limits.charge(used, retired->size(), sizeof(Key));
         std::vector<Key> all;
         all.reserve(removed.size() + retired->size());
         std::ranges::merge(*retired, removed, std::back_inserter(all));

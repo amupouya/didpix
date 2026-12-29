@@ -1,6 +1,7 @@
 #include <didpix/fmt/rle.hpp>
 #include <gtest/gtest.h>
 #include <algorithm>
+
 namespace didpix::fmt::rle {
 
 TEST(Rle, ColumnMajorAndOffsetRowMajorDiffer) {
@@ -26,6 +27,7 @@ TEST(Rle, ReferenceVectorsAndSparseHoles) {
         std::vector<std::string> rows;
         std::string text;
     };
+
     for (auto &ex : std::vector<Example>{
              {{"11111", "10001", "10001", "11111"}, "052M0003"},
              {{"1010", "0101", "1010"}, "0110000000000"},
@@ -42,6 +44,7 @@ TEST(Rle, ReferenceVectorsAndSparseHoles) {
         EXPECT_EQ(pack(coco(result), shape), ex.text);
     }
 }
+
 TEST(Rle, ExhaustiveSmallPlanesAgainstIndependentPixelScan) {
     mask::Shape shape{4, 3};
     for (unsigned pixels = 0; pixels < (1u << 12); ++pixels) {
@@ -62,6 +65,7 @@ TEST(Rle, ExhaustiveSmallPlanesAgainstIndependentPixelScan) {
         ASSERT_EQ(coco(runs), counts);
     }
 }
+
 TEST(Rle, UniformSpansDoNotNeedDenseWorkspace) {
     mask::Shape s{UINT32_MAX, 1};
     Counts full{0, UINT32_MAX};
@@ -75,6 +79,7 @@ TEST(Rle, UniformSpansDoNotNeedDenseWorkspace) {
     EXPECT_THROW((void)coco(s, full, {.active = 1}), std::length_error);
     EXPECT_THROW((void)coco(s, full, {.runs = 0}), std::length_error);
 }
+
 TEST(Rle, MalformedLengthsAndCancellation) {
     for (auto text : {"", "P", "/", "p", "O", "P0", "ooooooo0", "02", "0101", "0210O"}) {
         EXPECT_THROW((void)inspect(text, {3, 2}), std::invalid_argument) << text;
@@ -86,4 +91,5 @@ TEST(Rle, MalformedLengthsAndCancellation) {
     stop.request_stop();
     EXPECT_THROW((void)coco({3, 2}, "02100", {.stop = stop.get_token()}), std::runtime_error);
 }
+
 } // namespace didpix::fmt::rle

@@ -12,7 +12,8 @@ Vec cross(Vec a, Vec b) {
     return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
 }
 
-template <class Point, class Segment> SegmentDistance<Point> closest(Segment a, Segment b) {
+template <class Point, class Segment>
+SegmentDistance<Point> closest(Segment a, Segment b) {
     const auto hit = intersect(a, b);
     if (hit.kind != HitKind::empty) {
         const auto &[p, t, u] = hit.first;

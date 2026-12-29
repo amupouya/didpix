@@ -241,14 +241,16 @@ struct Check {
         (void)emit(dataset, limits, {}, nullptr);
     }
 };
+
 } // namespace
 
-Export check(Dataset dataset, const Resources &r, ExportKey key, std::span<const Finding> findings,
-             std::span<const Finding> decisions, const Limits &limits) {
+Export check(Dataset dataset, const Resources &resources, ExportKey key,
+             std::span<const Finding> findings, std::span<const Finding> decisions,
+             const Limits &limits) {
     if (key.target != profile(dataset.task).key) {
         throw std::invalid_argument("COCO export profile mismatch");
     }
-    Check validation{dataset, r, limits, {}, {}, {}, {}, 0, limits.index};
+    Check validation{dataset, resources, limits, {}, {}, {}, {}, 0, limits.index};
     validation.run();
     auto plan = fmt::check(std::move(key), findings, decisions, true, 32,
                            {.rows = limits.rows, .bytes = limits.index, .stop = limits.stop});
@@ -265,4 +267,5 @@ uint64_t Export::write(const ExportKey &current, const io::Sink &sink, uint64_t 
     plan_.require(current);
     return detail::emit(data_, limits_, sink, accepted);
 }
+
 } // namespace didpix::fmt::coco

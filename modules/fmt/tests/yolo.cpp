@@ -1,17 +1,23 @@
 #include <didpix/fmt/yolo.hpp>
 #include <gtest/gtest.h>
 #include <algorithm>
+
 namespace didpix::fmt::yolo {
+
 namespace {
+
 io::Reader source(std::string_view s) {
     return io::Reader(std::as_bytes(std::span(s)));
 }
+
 constexpr std::string_view suffixes[]{".jpg", ".png"};
 constexpr PairRule rule{"images", "labels", suffixes, ".txt"};
 const ExportKey key{profile(Task::detect).key, {1, 2}, {2, 3}, {3, 4}, {4, 5}, {5, 6},
                     "source precision"};
 const Subject subject{{{1, 7}, 3}, {7, 8}, ann::ObjectKey{9, 3}, Entity::object};
+
 } // namespace
+
 TEST(Yolo, ManifestAndOrderedVocabulary) {
     auto m = read(source("path: .\ntrain: [images/a, images/b]\nval: valid.txt\nnames: {1: "
                          "'car''s', 0: خودرویی}\nflip_idx: [1,0]\nkpt_shape: [2,3]"));
@@ -26,6 +32,7 @@ TEST(Yolo, ManifestAndOrderedVocabulary) {
     EXPECT_EQ(classes(m.names), "خودرویی\ncar's\n");
     EXPECT_THROW((void)classes(source("a\n\nb")), std::invalid_argument);
 }
+
 TEST(Yolo, ManifestRejectionsAndBounds) {
     for (auto s : {"names: [a, b]\nnc: 1", "names: {1: b}", "nc: 1\nnc: 1", "nc: 1\ntrain: ../x",
                    "nc: 2\nval: https://example.com", "nc: 1\ndownload: echo",
@@ -40,6 +47,7 @@ TEST(Yolo, ManifestRejectionsAndBounds) {
     stop.request_stop();
     EXPECT_THROW((void)read(source("nc: 4"), {.stop = stop.get_token()}), std::system_error);
 }
+
 TEST(Yolo, LayoutListsAndDirectories) {
     Layout layout({{{1, 1}, "images/a/c.jpg", 1},
                    {{2, 1}, "images/b/c.jpg", 1},
@@ -64,6 +72,7 @@ TEST(Yolo, LayoutListsAndDirectories) {
     EXPECT_EQ(directory(Split::train, 1, m, "x/a.png"), "train/dog/x/a.png");
     EXPECT_EQ(cat.unresolved.size(), 1u);
 }
+
 TEST(Yolo, ExplicitTaskAndExactCorners) {
     Profiles profiles(
         {profile(Task::detect), profile(Task::segment), profile(Task::obb), profile(Task::pose)});
@@ -78,6 +87,7 @@ TEST(Yolo, ExplicitTaskAndExactCorners) {
     EXPECT_EQ(out.points[6], (geo::Point2{75, 80}));
     EXPECT_EQ(out.rows[2].issue, Issue::category);
 }
+
 TEST(Yolo, StableCorrespondenceAndSparseClassRoundTrip) {
     ann::Geometry box = geo::XYXY{40, 20, 60, 60};
     Object rows[] = {{subject, 91, box}};
@@ -104,6 +114,7 @@ TEST(Yolo, StableCorrespondenceAndSparseClassRoundTrip) {
     EXPECT_EQ(back.rows.at(0).category, 91u);
     EXPECT_EQ(back.boxes.at(0), std::get<geo::XYXY>(box));
 }
+
 TEST(Yolo, NoImplicitBoundsOrCrowdLoss) {
     auto another = subject;
     another.object->id = 10;
@@ -143,6 +154,7 @@ TEST(Yolo, NoImplicitBoundsOrCrowdLoss) {
     mask = ann::Region{mask::Runs({100, 80})};
     EXPECT_FALSE(prepare(k, {}, rows, order, {100, 80}).check().ready());
 }
+
 TEST(Yolo, PosePolygonAndOrientedOutputs) {
     auto who = subject;
     who.object.reset();
@@ -169,6 +181,7 @@ TEST(Yolo, PosePolygonAndOrientedOutputs) {
     std::get<geo::Polys>(g)[0].holes.push_back({{5, 2}, {10, 2}, {10, 4}});
     EXPECT_THROW((void)write_one(Task::segment), std::logic_error);
 }
+
 TEST(Yolo, BatchProjectionRetainsOutliersAndInvalidTopology) {
     auto p = yolo::bind(yolo_txt::read(source("0 0 0 1 1 1 0 0 1"), {yolo_txt::Task::segment}),
                         Classes({91}), {100, 80});
@@ -182,6 +195,7 @@ TEST(Yolo, BatchProjectionRetainsOutliersAndInvalidTopology) {
     EXPECT_EQ(out.boxes.back(), (geo::XYXY{75, 32, 115, 48}));
     EXPECT_EQ(out.rows.back().issue, Issue::invalid);
 }
+
 TEST(Yolo, ExplicitSpatialLossesAndUnresolvedClasses) {
     ann::Geometry g = geo::XYXY{5, 5, 10, 10};
     Finding fields[] = {
@@ -197,6 +211,7 @@ TEST(Yolo, ExplicitSpatialLossesAndUnresolvedClasses) {
     EXPECT_THROW((void)prepare(key, {}, rows, Classes({7}), {100, 80}, {.bytes = 8}),
                  std::length_error);
 }
+
 TEST(Yolo, ImportedPoseDistinguishesOriginFromMissingAndRetainsIdentity) {
     auto b = yolo_txt::read(source("0 .5 .5 .5 .5 0 0 0 0 0 2"), {yolo_txt::Task::pose, 2, 3});
     ann::Skeleton skeleton({{12, "left"}, {91, "right"}});
@@ -216,4 +231,5 @@ TEST(Yolo, ImportedPoseDistinguishesOriginFromMissingAndRetainsIdentity) {
     EXPECT_EQ(c.subject, ann::Subject::sample);
     EXPECT_EQ(c.sample, 123u);
 }
+
 } // namespace didpix::fmt::yolo

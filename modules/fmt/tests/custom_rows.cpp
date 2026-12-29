@@ -1,11 +1,16 @@
 #include <didpix/fmt/custom.hpp>
 #include <gtest/gtest.h>
+
 namespace didpix::fmt::custom {
+
 namespace {
+
 std::vector<Row> load(Text text, const Mapping &mapping) {
     return read(io::Reader(std::as_bytes(std::span(text))), mapping);
 }
+
 } // namespace
+
 TEST(CustomRows, GroupAndJoinByTypedNamespace) {
     Mapping samples({"inventory",
                      {1, 1},
@@ -27,6 +32,7 @@ TEST(CustomRows, GroupAndJoinByTypedNamespace) {
     EXPECT_THROW((void)join(left, frames, "asset", right, samples, "id"), Invalid);
     EXPECT_THROW((void)join(left, frames, "track", right, samples, "id"), Invalid);
 }
+
 TEST(CustomRows, DeclaredSpatialReference) {
     Mapping m({"spatial",
                {1, 2},
@@ -39,4 +45,5 @@ TEST(CustomRows, DeclaredSpatialReference) {
     EXPECT_THROW((void)box(rows[0], m, "positions"), Invalid);
     EXPECT_THROW((void)load(R"([{"frame":"lidar","points":[1,2]}])", m), Invalid);
 }
+
 } // namespace didpix::fmt::custom

@@ -8,7 +8,8 @@ namespace {
 
 using namespace didpix::geo;
 
-template <class Box> void check_scale(Box pixels, Box normalized) {
+template <class Box>
+void check_scale(Box pixels, Box normalized) {
     std::array<Box, 1> result{};
     normalize(std::array{pixels}, {100, 80}, result);
     EXPECT_EQ(result[0], normalized);

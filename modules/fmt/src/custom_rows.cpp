@@ -3,8 +3,13 @@
 #include <cmath>
 
 namespace didpix::fmt::custom {
+
 using namespace detail;
+
 namespace {
+
+// The schema chooses the coordinate order. Four numbers alone cannot distinguish corners from a
+// center and size.
 geo::XYXY rectangle(const Numbers &v, Order order) {
     if (v.size() != 4) {
         throw Invalid("rectangle length");
@@ -28,7 +33,9 @@ geo::XYXY rectangle(const Numbers &v, Order order) {
     }
     return out;
 }
+
 using Key = std::variant<int64_t, uint64_t, Text>;
+
 Key identity(const Cell &c, const Field &f) {
     if (c.index() != size_t(f.type) + 1) {
         throw Invalid(f.name);
@@ -44,11 +51,14 @@ Key identity(const Cell &c, const Field &f) {
     }
     throw Invalid(f.name);
 }
+
 } // namespace
-void detail::validate(const Row &row, const Program &p, size_t index, const Limits &l) {
-    poll(l);
-    limit(row.cells.size() > l.columns || row.extra.size() > l.columns - row.cells.size() ||
-          row.original.size() > l.document);
+
+void detail::validate(const Row &row, const Program &p, size_t index, const Limits &limits) {
+    poll(limits);
+    limit(row.cells.size() > limits.columns ||
+          row.extra.size() > limits.columns - row.cells.size() ||
+          row.original.size() > limits.document);
     if (row.cells.size() != p.spec.fields.size() ||
         (tabular(p.spec.format) ? !row.original.empty() : !row.extra.empty()) ||
         (!p.spec.retain && (!row.original.empty() || !row.extra.empty()))) {
@@ -68,7 +78,7 @@ void detail::validate(const Row &row, const Program &p, size_t index, const Limi
             throw Invalid(f.name, index);
         }
         auto text = [&](Text v) {
-            limit(v.size() > l.field);
+            limit(v.size() > limits.field);
             if (f.role == Role::label && !p.labels.empty() && !p.labels.contains(v)) {
                 throw Invalid(f.name, index);
             }
@@ -80,7 +90,7 @@ void detail::validate(const Row &row, const Program &p, size_t index, const Limi
             }
         }
         if (auto labels = std::get_if<Strings>(&c)) {
-            limit(labels->size() > l.values - values);
+            limit(labels->size() > limits.values - values);
             values += labels->size();
             for (auto &label : *labels) {
                 text(label);
@@ -90,7 +100,7 @@ void detail::validate(const Row &row, const Program &p, size_t index, const Limi
             throw Invalid(f.name, index);
         }
         if (auto v = std::get_if<Numbers>(&c)) {
-            limit(v->size() > l.values - values);
+            limit(v->size() > limits.values - values);
             values += v->size();
             if (std::ranges::any_of(*v, [](auto x) { return !std::isfinite(x); })) {
                 throw Invalid(f.name, index);
@@ -105,6 +115,7 @@ void detail::validate(const Row &row, const Program &p, size_t index, const Limi
         }
     }
 }
+
 geo::XYXY box(const Row &row, const Mapping &mapping, Text name) {
     auto i = mapping.index(name);
     if (i >= row.cells.size() || !std::holds_alternative<Numbers>(row.cells[i])) {
@@ -112,10 +123,11 @@ geo::XYXY box(const Row &row, const Mapping &mapping, Text name) {
     }
     return rectangle(std::get<Numbers>(row.cells[i]), mapping.spec().fields[i].order);
 }
+
 std::vector<std::vector<size_t>> groups(std::span<const Row> rows, const Mapping &mapping,
-                                        const Limits &l) {
-    poll(l);
-    limit(rows.size() > l.rows);
+                                        const Limits &limits) {
+    poll(limits);
+    limit(rows.size() > limits.rows);
     auto &p = Program::get(mapping);
     if (p.groups.empty()) {
         throw Invalid("no group keys");
@@ -124,7 +136,7 @@ std::vector<std::vector<size_t>> groups(std::span<const Row> rows, const Mapping
     std::vector<std::vector<size_t>> out;
     std::vector<Key> key;
     for (size_t i = 0; i < rows.size(); ++i) {
-        poll(l);
+        poll(limits);
         key.clear();
         for (auto j : p.groups) {
             key.push_back(identity(rows[i].cells.at(j), p.spec.fields[j]));
@@ -137,11 +149,12 @@ std::vector<std::vector<size_t>> groups(std::span<const Row> rows, const Mapping
     }
     return out;
 }
+
 std::vector<std::optional<size_t>> join(std::span<const Row> left, const Mapping &from,
                                         Text foreign, std::span<const Row> right, const Mapping &to,
-                                        Text primary, const Limits &l) {
-    poll(l);
-    limit(left.size() > l.rows || right.size() > l.rows);
+                                        Text primary, const Limits &limits) {
+    poll(limits);
+    limit(left.size() > limits.rows || right.size() > limits.rows);
     auto a = from.index(foreign), b = to.index(primary);
     auto &fa = from.spec().fields[a];
     auto &fb = to.spec().fields[b];
@@ -150,14 +163,14 @@ std::vector<std::optional<size_t>> join(std::span<const Row> left, const Mapping
     }
     std::map<Key, size_t> index;
     for (size_t i = 0; i < right.size(); ++i) {
-        poll(l);
+        poll(limits);
         if (!index.emplace(identity(right[i].cells.at(b), fb), i).second) {
             throw Invalid("duplicate provider", i);
         }
     }
     std::vector<std::optional<size_t>> out(left.size());
     for (size_t i = 0; i < left.size(); ++i) {
-        poll(l);
+        poll(limits);
         auto &cell = left[i].cells.at(a);
         if (std::holds_alternative<Presence>(cell)) {
             continue;
@@ -168,4 +181,5 @@ std::vector<std::optional<size_t>> join(std::span<const Row> left, const Mapping
     }
     return out;
 }
+
 } // namespace didpix::fmt::custom

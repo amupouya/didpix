@@ -3,6 +3,7 @@
 #include <algorithm>
 
 namespace didpix::fmt::coco {
+
 TEST(CocoRgb, KnownRgbIdsAndShuffledDescriptors) {
     Segment segs[] = {{197121, 5, 2, {0, 0, 2, 1}, false}, {7, 11, 1, {2, 1, 1, 1}, true}};
     const uint8_t rgb[][9] = {{1, 2, 3, 1, 2, 3, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 7, 0, 0}};
@@ -58,13 +59,20 @@ TEST(CocoRgb, RejectInvalidDescriptionsBeforeEmission) {
 }
 
 namespace {
+
 io::Reader source(std::string_view text) {
     return io::Reader(std::as_bytes(std::span(text)));
 }
 
 constexpr ResourceKey file{1, 7};
 constexpr auto example =
-    R"({"annotations":[{"id":9007199254740993,"category_id":91,"image_id":0,"area":4,"iscrowd":1,"bbox":[0,0,1,1],"segmentation":{"counts":"02100","size":[2,3]},"note":{"rev":2}}],"info":{"year":2017},"images":[{"license":1,"id":0,"width":3,"height":2,"file_name":"img/ر.png"}],"categories":[{"name":"plate","id":91}],"licenses":[{"id":1,"name":"license","url":"https://example.org"}]})";
+    R"({"annotations":[{"id":9007199254740993,"category_id":91,"image_id":0,)"
+    R"("area":4,"iscrowd":1,"bbox":[0,0,1,1],"segmentation":{"counts":"02100",)"
+    R"("size":[2,3]},"note":{"rev":2}}],"info":{"year":2017},)"
+    R"("images":[{"license":1,"id":0,"width":3,"height":2,)"
+    R"("file_name":"img/ر.png"}],"categories":[{"name":"plate","id":91}],)"
+    R"("licenses":[{"id":1,"name":"license","url":"https://example.org"}]})";
+
 } // namespace
 
 TEST(CocoProfile, WireNamesAndExternalInputs) {
@@ -136,12 +144,12 @@ TEST(CocoIndex, ShuffledTablesExactIdsAndSingleByteChunks) {
 }
 
 TEST(CocoIndex, LimitsDuplicateFieldsReferencesAndMalformedDocuments) {
-    for (auto raw :
-         {R"({"images":[],"categories":[],"annotations":[{"image_id":1,"category_id":2,"id":4}]})",
-          R"({"images":[],"images":[],"categories":[],"annotations":[]})",
-          R"({"images":[],"categories":[{"id":1},{"id":1}],"annotations":[]})",
-          R"({"images":[],"categories":[{"id":1.0}],"annotations":[]})",
-          R"({"meta":{"k":1,"k":2}})", R"({"images":[null]})", "{}", "[]", "{", "4"}) {
+    for (auto raw : {R"({"images":[],"categories":[],"annotations":[{"image_id":1,"category_id":2,)"
+                     R"("id":4}]})",
+                     R"({"images":[],"images":[],"categories":[],"annotations":[]})",
+                     R"({"images":[],"categories":[{"id":1},{"id":1}],"annotations":[]})",
+                     R"({"images":[],"categories":[{"id":1.0}],"annotations":[]})",
+                     R"({"meta":{"k":1,"k":2}})", R"({"images":[null]})", "{}", "[]", "{", "4"}) {
         EXPECT_THROW(Index(source(raw), file, Task::instances), Invalid) << raw;
     }
     for (auto l : {Limits{.rows = 1}, Limits{.index = 4}, Limits{.record = 80}, Limits{.token = 5},
@@ -202,10 +210,18 @@ TEST(CocoRead, IndependentBoxesMasksExtensionsAndSelection) {
 }
 
 namespace {
-constexpr auto pose =
-    R"({"images":[{"id":2,"width":100,"height":80,"file_name":"a.png"}],"categories":[{"id":7,"name":"person","keypoints":["a","b"],"skeleton":[[1,2]]}],"annotations":[{"id":0,"image_id":2,"category_id":7,"bbox":[40,20,20,40],"keypoints":[0,0,0,0,0,2],"num_keypoints":1,"segmentation":[[1,1,4,1,4,4],[12,12,16,12,16,16]]}]})";
-constexpr auto pan =
-    R"({"images":[{"id":2,"width":3,"height":2,"file_name":"a.png"}],"categories":[{"id":7,"name":"road","isthing":0}],"annotations":[{"image_id":2,"file_name":"mask.png","segments_info":[{"id":197121,"area":2,"category_id":7,"bbox":[0,0,2,1],"iscrowd":0}]}]})";
+
+constexpr auto pose = R"({"images":[{"id":2,"width":100,"height":80,"file_name":"a.png"}],)"
+                      R"("categories":[{"id":7,"name":"person","keypoints":["a","b"],)"
+                      R"("skeleton":[[1,2]]}],"annotations":[{"id":0,"image_id":2,"category_id":7,)"
+                      R"("bbox":[40,20,20,40],"keypoints":[0,0,0,0,0,2],"num_keypoints":1,)"
+                      R"("segmentation":[[1,1,4,1,4,4],[12,12,16,12,16,16]]}]})";
+constexpr auto pan = R"({"images":[{"id":2,"width":3,"height":2,"file_name":"a.png"}],)"
+                     R"("categories":[{"id":7,"name":"road","isthing":0}],)"
+                     R"("annotations":[{"image_id":2,"file_name":"mask.png",)"
+                     R"("segments_info":[{"id":197121,"area":2,"category_id":7,"bbox":[0,0,2,1],)"
+                     R"("iscrowd":0}]}]})";
+
 } // namespace
 
 TEST(CocoRead, KeypointsAndPanopticLinks) {
@@ -276,7 +292,8 @@ TEST(CocoIndex, LargeSelectionKeepsOriginalOrderAndRejectsLateFailures) {
                  std::out_of_range);
     EXPECT_EQ(calls, 0u);
     std::string malformed =
-        R"([{"image_id":1,"category_id":91,"score":1,"bbox":[0,0,1,1]},{"image_id":1,"category_id":91,"score":0.5,"bbox":[0]}])";
+        R"([{"image_id":1,"category_id":91,"score":1,"bbox":[0,0,1,1]},{"image_id":1,)"
+        R"("category_id":91,"score":0.5,"bbox":[0]}])";
     Index partial(source(malformed), file, Task::boxes, &cat);
     EXPECT_THROW(scan(partial, source(malformed), file, 1, [&](auto) { ++calls; }), Invalid);
     EXPECT_EQ(calls, 1u);
@@ -296,4 +313,5 @@ TEST(CocoIndex, MalformedIdentifiersAndInvalidUtf8) {
     Index i(source(altered), file, Task::panoptic);
     EXPECT_THROW((void)read(i, source(altered), file, 2), Invalid);
 }
+
 } // namespace didpix::fmt::coco

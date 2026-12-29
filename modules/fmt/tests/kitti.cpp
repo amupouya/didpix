@@ -1,11 +1,15 @@
 #include <didpix/fmt/kitti.hpp>
 #include <gtest/gtest.h>
 #include <numbers>
+
 namespace didpix::fmt::kitti {
+
 namespace {
+
 io::Reader source(std::string_view text) {
     return io::Reader(std::as_bytes(std::span(text)));
 }
+
 const File object{Mode::object, 7}, track{Mode::tracking, 8};
 const std::string car = "Car 0.25 1 0.15 3 4 200 60 2 3 5 1 2 9 -1.5707963267948966 4.75";
 const std::string ignored = "DontCare -1 -1 -10 1 4 10 12 -1 -1 -1 -1000 -1000 -1000 -10";
@@ -14,7 +18,9 @@ const std::string projection = "P2: 700 0 300 42 0 700 160 0 0 0 1 0.002\n";
 const std::string matrices =
     projection + "R0_rect: 1 0 0 0 1 0 0 0 1\nTr_velo_to_cam: 0 -1 0 2 0 0 -1 0 1 0 0 0";
 const ExportKey key{profile(Mode::object).key, {1, 2}, {2, 3}, {3, 4}, {4, 5}, {5, 6}, "camera 2"};
+
 } // namespace
+
 TEST(KittiObject, CameraAxesAndIndependentObservationAngle) {
     auto d = read(source(car), object, {.chunk = 1});
     auto &r = d.rows.at(0);
@@ -35,6 +41,7 @@ TEST(KittiObject, CameraAxesAndIndependentObservationAngle) {
     b->rotation = geo::axis_angle({1, 0, 0}, 0.01);
     EXPECT_THROW((void)replace(r, *b), Invalid);
 }
+
 TEST(KittiObject, SentinelsAndPartialEvidence) {
     auto d = read(source(ignored + "\r\nCar -1 -1 -10 10 0 30 60 0 2 4 1 -1000 2 -1"), object);
     EXPECT_TRUE(d.rows[0].ignored());
@@ -49,6 +56,7 @@ TEST(KittiObject, SentinelsAndPartialEvidence) {
     EXPECT_TRUE(text.starts_with(ignored));
     EXPECT_THROW((void)e.write(key, Part::calibration, [](auto) { FAIL(); }), Invalid);
 }
+
 TEST(KittiTracking, FrameAndTruncationAreProfileSpecific) {
     auto d = read(
         source(keyframe + "\n8 -1 " + ignored + "\n12 21 Car 0 0 0 0 0 4 5 1 2 3 0 1 2 0"), track);
@@ -62,6 +70,7 @@ TEST(KittiTracking, FrameAndTruncationAreProfileSpecific) {
     EXPECT_THROW((void)read(source(keyframe.substr(5)), object), Invalid);
     EXPECT_THROW((void)read(source(keyframe), object), Invalid);
 }
+
 TEST(KittiCalibration, ExactResourceMatrixAndDialect) {
     auto c = calibration(source(matrices), object, {4, 5});
     auto d = read(source(car), object);
@@ -89,6 +98,32 @@ TEST(KittiCalibration, ExactResourceMatrixAndDialect) {
     EXPECT_EQ(copy.rectification, c.rectification);
     EXPECT_EQ(copy.lidar_camera, c.lidar_camera);
 }
+
+TEST(KittiCalibration, TrackingKeysPreserveCameraSlotsAndTranslations) {
+    constexpr auto input = "P0 320 0 40 0 0 321 20 0 0 0 1 0\n"
+                           "P3: 700 0 60 -35 0 701 30 0 0 0 1 0\n"
+                           "R_rect: 1 0 0 0 1 0 0 0 1\n"
+                           "Tr_imu_velo 1 0 0 3 0 1 0 4 0 0 1 5";
+    const auto calib = calibration(source(input), track, {4, 5}, {.chunk = 1});
+    ASSERT_TRUE(calib.projection[0]);
+    EXPECT_FALSE(calib.projection[1]);
+    EXPECT_FALSE(calib.projection[2]);
+    ASSERT_TRUE(calib.projection[3]);
+    EXPECT_EQ((*calib.projection[0])[5], 321);
+    EXPECT_EQ((*calib.projection[3])[3], -35);
+    ASSERT_TRUE(calib.imu_lidar);
+    EXPECT_EQ((*calib.imu_lidar)[3], 3);
+    EXPECT_EQ((*calib.imu_lidar)[7], 4);
+    EXPECT_EQ((*calib.imu_lidar)[11], 5);
+}
+
+TEST(KittiCalibration, OptionalColonDoesNotCreateAnotherCamera) {
+    const auto duplicate = projection + "P2 700 0 300 42 0 700 160 0 0 0 1 0.002";
+    EXPECT_THROW((void)calibration(source(duplicate), object, {4, 5}), Invalid);
+    const auto unknown = projection + "P4: 700 0 300 42 0 700 160 0 0 0 1 0.002";
+    EXPECT_THROW((void)calibration(source(unknown), object, {4, 5}), Invalid);
+}
+
 TEST(KittiObject, BoundsBatchesAndDelivery) {
     std::string file;
     for (size_t i = 0; i < 2048; ++i) {
@@ -126,4 +161,5 @@ TEST(KittiObject, BoundsBatchesAndDelivery) {
                  std::runtime_error);
     EXPECT_EQ(accepted, 11u);
 }
+
 } // namespace didpix::fmt::kitti

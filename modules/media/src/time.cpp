@@ -1,17 +1,19 @@
 #include <didpix/media/time.hpp>
 #include <algorithm>
+
 namespace didpix::media {
-Timeline::Timeline(scene::Clock clock, std::span<const Stamp> frames, const Limits &l)
+
+Timeline::Timeline(scene::Clock clock, std::span<const Stamp> frames, const Limits &limits)
     : clock_(clock) {
-    l.check(frames.size(), 1, l.records);
-    l.check(frames.size(), sizeof(Stamp) + sizeof(SeekPoint), l.decoded);
+    limits.check(frames.size(), 1, limits.records);
+    limits.check(frames.size(), sizeof(Stamp) + sizeof(SeekPoint), limits.decoded);
     stamps_.assign(frames.begin(), frames.end());
     index_.reserve(frames.size());
     std::optional<size_t> key;
     std::optional<int64_t> last;
     for (size_t i = 0; i < frames.size(); ++i) {
         if (!(i % 4096)) {
-            l.checkpoint();
+            limits.checkpoint();
         }
         auto x = frames[i];
         if (x.duration && *x.duration < 0) {
@@ -35,6 +37,9 @@ std::optional<SeekPoint> Timeline::seek(scene::Time target, Seek mode, uint64_t 
     if (mode > Seek::nearest) {
         throw std::invalid_argument("Invalid seek mode");
     }
+
+    // Search presentation times rather than assuming a constant frame rate. Equal times retain
+    // distinct frame identities.
     auto pos = std::ranges::lower_bound(index_, target, {}, &SeekPoint::time);
     if (pos != index_.end() && pos->time == target) {
         return *pos;
@@ -65,4 +70,5 @@ std::span<const SeekPoint> Timeline::window(scene::Time first, scene::Time end) 
     auto lower = [&](auto t) { return std::ranges::lower_bound(index_, t, {}, &SeekPoint::time); };
     return {lower(first), lower(end)};
 }
+
 } // namespace didpix::media

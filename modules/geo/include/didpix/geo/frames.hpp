@@ -17,10 +17,16 @@ public:
 
     /// Construct a rotation from scalar-first quaternion components.
     Rotation(double w, double x, double y, double z);
+
     [[nodiscard]] std::array<double, 4> quaternion() const noexcept { return q_; }
+
+    /// Rotate a direction without applying a translation.
     [[nodiscard]] Vec3 apply(Vec3 v) const;
+
     [[nodiscard]] Vec3 x_axis() const { return apply({1, 0, 0}); }
+
     [[nodiscard]] Vec3 y_axis() const { return apply({0, 1, 0}); }
+
     [[nodiscard]] Vec3 z_axis() const { return apply({0, 0, 1}); }
 
 private:
@@ -32,6 +38,8 @@ private:
 
 /// Require an orthonormal right-handed basis, given as column vectors.
 [[nodiscard]] Rotation basis(Vec3 x, Vec3 y, Vec3 z);
+
+/// Reverse the rotation by exchanging its source and destination bases.
 [[nodiscard]] Rotation inverse(Rotation r);
 
 /// Apply the first rotation followed by the second.
@@ -57,9 +65,13 @@ struct Frame {
 class Pose {
 public:
     Pose(Frame source, Frame target, Rotation rotation = {}, Vec3 translation_m = {});
+
     [[nodiscard]] Frame source() const noexcept { return from_; }
+
     [[nodiscard]] Frame target() const noexcept { return to_; }
+
     [[nodiscard]] Rotation rotation() const noexcept { return r_; }
+
     [[nodiscard]] Vec3 translation() const noexcept { return t_; }
 
     /// Map a source position to target coordinates, including the translation.
@@ -67,6 +79,8 @@ public:
 
     /// Displacements include unit conversion but no translation.
     [[nodiscard]] Vec3 displacement(Vec3 vector) const;
+
+    /// Apply the same frame conversion to every point in input order.
     void apply(std::span<const Point3> input, std::span<Point3> output) const;
 
 private:

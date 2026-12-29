@@ -4,36 +4,46 @@
 #include <system_error>
 
 namespace didpix::fmt::oid {
+
 namespace {
+
 using BoxKey = std::tuple<Text, Text, double, double, double, double>;
+
 BoxKey key(Text image, Text label, geo::XYXY rect) {
     return {image, label, rect.x1, rect.y1, rect.x2, rect.y2};
 }
-template <class K> struct Index {
+
+template <class K>
+struct Index {
     std::map<K, Link> entries;
+
     void add(const K &k, Position p) {
         auto [it, ok] = entries.try_emplace(k, Link{Match::unique, p});
         if (!ok) {
             it->second = {Match::ambiguous};
         }
     }
+
     Link lookup(const K &k) const {
         auto it = entries.find(k);
         return it == entries.end() ? Link{Match::missing} : it->second;
     }
 };
-void poll(const Limits &l) {
-    if (l.stop.stop_requested()) {
+
+void poll(const Limits &limits) {
+    if (limits.stop.stop_requested()) {
         throw std::system_error(std::make_error_code(std::errc::operation_canceled));
     }
 }
+
 } // namespace
-std::vector<Links> join(std::span<const Table> tables, const Layout *files, const Limits &l) {
-    poll(l);
+
+std::vector<Links> join(std::span<const Table> tables, const Layout *files, const Limits &limits) {
+    poll(limits);
     size_t count = 0;
     bool need_boxes = false;
     for (auto &t : tables) {
-        if (t.rows.size() > l.rows - count || t.columns.size() > l.columns) {
+        if (t.rows.size() > limits.rows - count || t.columns.size() > limits.columns) {
             throw std::length_error("Open Images join limit");
         }
         count += t.rows.size();
@@ -53,7 +63,7 @@ std::vector<Links> join(std::span<const Table> tables, const Layout *files, cons
             if (process) {
                 Columns columns(t.kind, t.columns);
                 for (size_t j = 0; j < t.rows.size(); ++j) {
-                    poll(l);
+                    poll(limits);
                     auto &r = out[base + j];
                     r.source = {i, j};
                     auto fact = columns.parse(t.rows[j], j);
@@ -112,4 +122,5 @@ std::vector<Links> join(std::span<const Table> tables, const Layout *files, cons
     }
     return out;
 }
+
 } // namespace didpix::fmt::oid

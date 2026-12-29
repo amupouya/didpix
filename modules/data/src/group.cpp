@@ -7,8 +7,8 @@ namespace didpix::data {
 
 namespace {
 
-auto by_group(const Membership &m) {
-    return std::tuple(m.group, m.member, m.evidence);
+auto by_group(const Membership &membership) {
+    return std::tuple(membership.group, membership.member, membership.evidence);
 }
 
 void check_keys(std::span<const Ref> keys) {
@@ -19,10 +19,10 @@ void check_keys(std::span<const Ref> keys) {
     }
 }
 
-void validate(const Membership &f) {
-    if (f.group.kind > Relation::ancestry ||
-        (f.confidence &&
-         (!std::isfinite(*f.confidence) || *f.confidence < 0 || *f.confidence > 1))) {
+void validate(const Membership &membership) {
+    if (membership.group.kind > Relation::ancestry ||
+        (membership.confidence && (!std::isfinite(*membership.confidence) ||
+                                   *membership.confidence < 0 || *membership.confidence > 1))) {
         throw std::invalid_argument("Invalid group evidence");
     }
 }
@@ -39,6 +39,8 @@ Groups::Groups(std::span<const Ref> keys, std::span<const Membership> facts, Lim
     std::ranges::sort(keys_);
     check_keys(keys_);
     forward_.assign(facts.begin(), facts.end());
+
+    // Keep both directions searchable. A sample may participate in several overlapping groups.
     std::ranges::sort(forward_, {}, by_group);
     const Membership *prev = nullptr;
     for (auto &f : forward_) {

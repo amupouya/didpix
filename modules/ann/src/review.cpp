@@ -60,6 +60,8 @@ Consensus compare(std::span<const Opinion> passes, std::optional<Opinion> refere
         ids.push_back(p.pass);
         labels.push_back(p.label);
     }
+
+    // Each pass contributes at most one vote. Check pass identities before tallying labels.
     std::ranges::sort(ids);
     if (std::ranges::adjacent_find(ids) != ids.end()) {
         throw std::invalid_argument("Duplicate pass");

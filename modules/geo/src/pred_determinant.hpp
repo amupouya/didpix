@@ -9,6 +9,7 @@
 #include <limits>
 
 namespace didpix::geo::pred_detail {
+
 // Every nonzero binary64 coordinate is a signed 53-bit integer times
 // a power of two. Align exponents before evaluating a doubtful determinant.
 // Even the full exponent spread needs at most 3 * (2097 + 54) + 3 bits.

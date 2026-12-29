@@ -31,10 +31,12 @@ public:
            const std::stop_token &stop = {});
     Labels(Runs &&source, Connectivity connectivity, LabelBudget budget,
            const std::stop_token &stop = {});
+
     [[nodiscard]] Shape shape() const noexcept { return source_.shape(); }
 
     /// The metrics at index i describe foreground label i + 1.
     [[nodiscard]] std::span<const Metrics> groups() const & noexcept { return groups_; }
+
     std::span<const Metrics> groups() const && = delete;
 
     /// Return zero for a background cell.

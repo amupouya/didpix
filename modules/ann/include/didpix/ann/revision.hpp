@@ -23,16 +23,21 @@ class Revisions {
 public:
     /// Adopt one document and apply the logical byte limit across retained history.
     Revisions(Document document, std::size_t limit);
+
     [[nodiscard]] const Document &document() const & noexcept { return document_; }
+
     const Document &document() const && = delete;
 
     /// Receipts remain pinned until the caller acknowledges the saved head.
     [[nodiscard]] const std::list<Receipt> &pending() const & noexcept { return pending_; }
+
     const std::list<Receipt> &pending() const && = delete;
 
     /// Logical evidence charge, including pending receipts and retained history.
     [[nodiscard]] std::size_t bytes() const noexcept { return used_; }
+
     [[nodiscard]] std::size_t undo_count() const noexcept { return undo_.size(); }
+
     [[nodiscard]] std::size_t redo_count() const noexcept { return redo_.size(); }
 
     /// Earliest retained history boundary after budget-driven eviction.
@@ -59,6 +64,7 @@ private:
         std::shared_ptr<const Edit> edit;
         std::uint64_t last;
     };
+
     void advance(std::uint64_t expected, Direction direction, std::shared_ptr<const Edit> edit,
                  const std::stop_token &stop);
     Document document_;

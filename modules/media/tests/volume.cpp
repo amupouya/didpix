@@ -1,6 +1,8 @@
 #include <didpix/media/volume.hpp>
 #include <gtest/gtest.h>
+
 namespace didpix::media {
+
 TEST(Volume, PhysicalGridChannelsAndOwnership) {
     GridInfo info{{1, 2, UINT64_MAX}, {17, .001, geo::Hand::left},
                   {2, 1, 2},          {10, 20, 30},
@@ -19,6 +21,7 @@ TEST(Volume, PhysicalGridChannelsAndOwnership) {
     EXPECT_EQ(section.values->flat()[5], std::byte{91});
     EXPECT_THROW((void)read_volume(io::Reader(bytes), {.decoded = 32}), std::length_error);
 }
+
 TEST(Volume, UnknownIsNotFree) {
     mask::Shape s{3, 1, 1};
     GridInfo info{{}, {1}, {3, 1, 1}, {}, {1, 1, 1}};
@@ -34,6 +37,7 @@ TEST(Volume, UnknownIsNotFree) {
     auto unknown = read_volume(io::Reader(blank));
     EXPECT_EQ(unknown.view().state({0, 0, 0}), scene::State::unknown);
 }
+
 TEST(Volume, RejectMismatchedShapeAndContradictoryEvidence) {
     GridInfo info{{}, {1}, {2, 2, 1}, {}, {1, 1, 1}};
     EXPECT_THROW(VolumeFile(info, tensor::Tensor(tensor::DType::u8, {2, 2, 1}, 4)),
@@ -42,4 +46,5 @@ TEST(Volume, RejectMismatchedShapeAndContradictoryEvidence) {
     scene::Occupancy o{mask::Runs(s), mask::Runs(s, {{0, 1, 0, 1}})};
     EXPECT_THROW(VolumeFile(info, {}, std::move(o)), std::invalid_argument);
 }
+
 } // namespace didpix::media

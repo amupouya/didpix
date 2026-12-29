@@ -1,12 +1,17 @@
 #include <didpix/fmt/tf.hpp>
 #include <gtest/gtest.h>
 #include <algorithm>
+
 namespace didpix::fmt::tf {
+
 using namespace std::string_view_literals;
+
 namespace {
+
 record::Bytes bytes(std::string_view input) {
     return std::as_bytes(std::span(input));
 }
+
 /// Generated independently by protoc 31.1 using tensorflow/core/example
 /// from TensorFlow v2.19.0. Keys "a" and "z" exercise packed integers
 /// and a binary string containing an embedded NUL.
@@ -17,6 +22,7 @@ constexpr uint8_t temporal[] = {0x12, 0x15, 0x0a, 0x13, 0x0a, 0x01, 0x76, 0x12,
                                 0x0e, 0x0a, 0x08, 0x12, 0x06, 0x0a, 0x04, 0x00,
                                 0x00, 0x00, 0x3f, 0x0a, 0x02, 0x12, 0x00};
 const std::string binary("a\0b", 3);
+
 Example detection() {
     return {Kind::example,
             {{"image/encoded", Bytes{binary}},
@@ -29,9 +35,12 @@ Example detection() {
              {"image/object/bbox/ymax", Floats{1, 0.5f}},
              {"unknown", Integers{-5, INT64_MIN, INT64_MAX}}}};
 }
+
 const auto schema = standard(Kind::example, Task::detection, {3, 4});
 const ExportKey key{profile(schema).key, {1, 2}, {2, 3}, {3, 4}, {4, 5}, {5, 6}, "detection v1"};
+
 } // namespace
+
 TEST(TensorFlowWire, IndependentExampleAndSequence) {
     auto data = std::as_bytes(std::span(golden));
     auto e = read(data, Kind::example);
@@ -47,6 +56,7 @@ TEST(TensorFlowWire, IndependentExampleAndSequence) {
     EXPECT_THROW((void)read(std::as_bytes(std::span(temporal)), Kind::example), Invalid);
     EXPECT_THROW((void)tf::bind(e, schema), Invalid);
 }
+
 TEST(TensorFlowWire, DuplicateKeysLengthsAndOneof) {
     auto data = std::as_bytes(std::span(golden));
     for (size_t n = 1; n < data.size(); ++n) {
@@ -64,6 +74,7 @@ TEST(TensorFlowWire, DuplicateKeysLengthsAndOneof) {
     auto decoded = read(unpacked, Kind::example);
     EXPECT_EQ(std::get<Integers>(decoded.context.at("k")), (Integers{7, 3}));
 }
+
 TEST(TensorFlowWire, EmptyAbsentUnknownAndSignedValues) {
     auto row = detection();
     row.context["unset"] = {};
@@ -77,6 +88,7 @@ TEST(TensorFlowWire, EmptyAbsentUnknownAndSignedValues) {
     EXPECT_EQ(std::get<Integers>(actual.context["unknown"])[1], INT64_MIN);
     EXPECT_EQ(read({}, Kind::example).context.size(), 0u);
 }
+
 TEST(TensorFlowSchema, NormalizedBoxesAndOptionalDimensions) {
     auto row = detection();
     auto frames = tf::bind(row, schema);
@@ -94,6 +106,7 @@ TEST(TensorFlowSchema, NormalizedBoxesAndOptionalDimensions) {
     row.context["image/object/bbox/xmax"] = Integers{1, 1};
     EXPECT_THROW((void)tf::bind(row, schema), Invalid);
 }
+
 TEST(TensorFlowSchema, MaskAndKeypointCardinality) {
     auto row = detection();
     auto masks = standard(Kind::example, Task::masks, {1, 2});
@@ -112,6 +125,7 @@ TEST(TensorFlowSchema, MaskAndKeypointCardinality) {
     row.context["image/object/keypoint/visibility"] = Integers{2};
     EXPECT_THROW((void)tf::bind(row, pose), Invalid);
 }
+
 TEST(TensorFlowSchema, ExplicitDefaultsOnlyWhenAbsent) {
     auto s = standard(Kind::example, Task::classification, {7, 9});
     for (auto &f : s.fields) {
@@ -130,6 +144,7 @@ TEST(TensorFlowSchema, ExplicitDefaultsOnlyWhenAbsent) {
     e.context["image/filename"] = Bytes{"../outside.png"};
     EXPECT_THROW((void)tf::bind(e, s), Invalid);
 }
+
 TEST(TensorFlowSchema, TemporalFeaturesRespectTicksAndAlignment) {
     auto s = standard(Kind::sequence, Task::classification, {7, 9});
     Example row{Kind::sequence,
@@ -150,6 +165,7 @@ TEST(TensorFlowSchema, TemporalFeaturesRespectTicksAndAlignment) {
     row.lists.at("image/timestamp").pop_back();
     EXPECT_THROW((void)tf::bind(row, s), Invalid);
 }
+
 TEST(TensorFlowShard, CheckedCompressionAndPartialDelivery) {
     for (auto codec :
          {record::Compression::none, record::Compression::gzip, record::Compression::zlib}) {
@@ -189,4 +205,5 @@ TEST(TensorFlowShard, CheckedCompressionAndPartialDelivery) {
     EXPECT_THROW((void)encode(detection(), {.shard = {.stop = stop.get_token()}}),
                  std::system_error);
 }
+
 } // namespace didpix::fmt::tf

@@ -91,7 +91,8 @@ inline double area(double width, double height) {
     return result;
 }
 
-template <class Box> void require_valid(Box b) {
+template <class Box>
+void require_valid(Box b) {
     if (issue(b) != BoxIssue::none) {
         throw std::invalid_argument("Boxes require finite coordinates and positive extents");
     }

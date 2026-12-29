@@ -9,7 +9,8 @@ namespace {
 
 using namespace path_detail;
 
-template <class Segment, class Point> double parameter(Segment s, Point p) {
+template <class Segment, class Point>
+double parameter(Segment s, Point p) {
     if (p == s.a) {
         return 0;
     }
@@ -52,7 +53,8 @@ bool same_side(long double x, long double y) {
     return (x < 0 && y < 0) || (x > 0 && y > 0);
 }
 
-template <class Point, class Segment> Intersection<Point> meet(Segment a, Segment b) {
+template <class Point, class Segment>
+Intersection<Point> meet(Segment a, Segment b) {
     check_segment(a);
     check_segment(b);
     if constexpr (std::is_same_v<Point, Point3>) {

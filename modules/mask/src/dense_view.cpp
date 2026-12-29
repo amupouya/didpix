@@ -7,6 +7,7 @@ namespace didpix::mask {
 namespace {
 
 Shape dimensions(Dense::Shape dims) {
+    // Views use slowest-to-fastest axes. Public mask coordinates name width first.
     auto [z, y, x] = dims;
     if (std::max({x, y, z}) > UINT32_MAX) {
         throw std::overflow_error("Mask dimension exceeds uint32");

@@ -31,6 +31,7 @@ struct Calibration {
 class History {
 public:
     History(Sensor sensor, std::vector<Calibration> versions);
+
     [[nodiscard]] Sensor sensor() const noexcept { return sensor_; }
 
     /// Look up a calibration by segment and time, optionally requiring an exact version.
@@ -55,6 +56,7 @@ struct Key {
 class Trajectory {
 public:
     Trajectory(Id scene, std::vector<Key> keys);
+
     [[nodiscard]] Id scene() const noexcept { return scene_; }
 
     /// Interpolate within one segment subject to the maximum gap in nanoseconds.

@@ -1,16 +1,33 @@
 #include <didpix/fmt/nus.hpp>
 #include <gtest/gtest.h>
 #include <algorithm>
+
 namespace didpix::fmt::nus {
+
 namespace {
+
 using K = Kind;
+
 Table table(Kind k, std::string_view text) {
     return {k, {1 + uint64_t(k), 7}, io::Reader(std::as_bytes(std::span(text)))};
 }
-constexpr auto events = R"([
-{"token":"L","sample_token":"F","calibrated_sensor_token":"CL","ego_pose_token":"E","filename":"samples/l.bin","fileformat":"pcd","width":0,"height":0,"timestamp":110,"is_key_frame":true,"prev":"S","next":""},
-{"token":"C","sample_token":"F","calibrated_sensor_token":"CC","ego_pose_token":"E2","filename":"img.jpg","fileformat":"jpg","width":800,"height":600,"timestamp":105,"is_key_frame":true,"prev":"","next":""},
-{"token":"S","sample_token":"F","calibrated_sensor_token":"CL","ego_pose_token":"E0","filename":"sweep.bin","fileformat":"pcd","width":0,"height":0,"timestamp":80,"is_key_frame":false,"prev":"","next":"L"}])";
+
+constexpr auto events =
+    R"([)"
+    "\n"
+    R"({"token":"L","sample_token":"F","calibrated_sensor_token":"CL",)"
+    R"("ego_pose_token":"E","filename":"samples/l.bin","fileformat":"pcd",)"
+    R"("width":0,"height":0,"timestamp":110,"is_key_frame":true,"prev":"S",)"
+    R"("next":""},)"
+    "\n"
+    R"({"token":"C","sample_token":"F","calibrated_sensor_token":"CC",)"
+    R"("ego_pose_token":"E2","filename":"img.jpg","fileformat":"jpg","width":800,)"
+    R"("height":600,"timestamp":105,"is_key_frame":true,"prev":"","next":""},)"
+    "\n"
+    R"({"token":"S","sample_token":"F","calibrated_sensor_token":"CL",)"
+    R"("ego_pose_token":"E0","filename":"sweep.bin","fileformat":"pcd","width":0,)"
+    R"("height":0,"timestamp":80,"is_key_frame":false,"prev":"","next":"L"}])";
+
 std::vector<Table> tables() {
     return {
         table(K::panoptic, R"([{"token":"P","sample_data_token":"L","filename":"panoptic.npz"}])"),
@@ -20,24 +37,38 @@ std::vector<Table> tables() {
               R"([{"token":"a","name":"car","index":3},{"token":"b","name":"car","index":5}])"),
         table(K::sample,
               R"([{"token":"F","scene_token":"scene","timestamp":100,"prev":"","next":""}])"),
-        table(
-            K::scene,
-            R"([{"token":"scene","name":"one","log_token":"log","first_sample_token":"F","last_sample_token":"F","nbr_samples":1}])"),
-        table(
-            K::sensor,
-            R"([{"token":"cam","channel":"CAM_FRONT","modality":"camera"},{"token":"lidar","channel":"LIDAR_TOP","modality":"lidar"}])"),
-        table(K::calibrated_sensor, R"([
-{"token":"CL","sensor_token":"lidar","rotation":[1,0,0,0],"translation":[1,0,0],"camera_intrinsic":[]},
-{"token":"CC","sensor_token":"cam","rotation":[1,0,0,0],"translation":[0,1,0],"camera_intrinsic":[[100,0,10],[0,100,20],[0,0,1]]}])"),
+        table(K::scene,
+              R"([{"token":"scene","name":"one","log_token":"log","first_sample_token":"F",)"
+              R"("last_sample_token":"F","nbr_samples":1}])"),
+        table(K::sensor, R"([{"token":"cam","channel":"CAM_FRONT","modality":"camera"},)"
+                         R"({"token":"lidar","channel":"LIDAR_TOP","modality":"lidar"}])"),
+        table(K::calibrated_sensor,
+              R"([)"
+              "\n"
+              R"({"token":"CL","sensor_token":"lidar","rotation":[1,0,0,0],)"
+              R"("translation":[1,0,0],"camera_intrinsic":[]},)"
+              "\n"
+              R"({"token":"CC","sensor_token":"cam","rotation":[1,0,0,0],)"
+              R"("translation":[0,1,0],"camera_intrinsic":[[100,0,10],[0,100,20],[0,0,1]]}])"),
         table(K::log, R"([{"token":"log","location":"Boston","private_number":9007199254740993}])"),
-        table(K::ego_pose, R"([
-{"token":"E","timestamp":111,"rotation":[0.7071067811865476,0,0,0.7071067811865476],"translation":[10,2,0]},
-{"token":"E0","timestamp":80,"rotation":[1,0,0,0],"translation":[3,0,0]},
-{"token":"E2","timestamp":105,"rotation":[1,0,0,0],"translation":[12,0,0]}])")};
+        table(K::ego_pose,
+              R"([)"
+              "\n"
+              R"({"token":"E","timestamp":111,)"
+              R"("rotation":[0.7071067811865476,0,0,0.7071067811865476],)"
+              R"("translation":[10,2,0]},)"
+              "\n"
+              R"({"token":"E0","timestamp":80,"rotation":[1,0,0,0],"translation":[3,0,0]},)"
+              "\n"
+              R"({"token":"E2","timestamp":105,"rotation":[1,0,0,0],)"
+              R"("translation":[12,0,0]}])")};
 }
+
 const Extensions ext{true, true};
 const ExportKey key{profile(ext).key, {1, 2}, {2, 3}, {3, 4}, {4, 5}, {5, 6}, "nuScenes subset"};
+
 } // namespace
+
 TEST(NuScenes, IndependentTicksAndTransformChain) {
     auto input = tables();
     std::ranges::reverse(input);
@@ -59,6 +90,7 @@ TEST(NuScenes, IndependentTicksAndTransformChain) {
     EXPECT_EQ(sweep.world.apply({0, 0, 0}), (geo::Point3{4, 0, 0}));
     EXPECT_NE(camera.sensor, lidar.sensor);
 }
+
 TEST(NuScenes, PointOrderAndScopedExtensionTokens) {
     Dataset d({1, 2}, tables(), ext);
     auto pan = d.find(K::panoptic, "P").value(), sem = d.find(K::lidarseg, "P").value();
@@ -77,6 +109,7 @@ TEST(NuScenes, PointOrderAndScopedExtensionTokens) {
     EXPECT_THROW((void)d.points(sem, std::array{3u, 3u, 5u}, ids), Invalid);
     EXPECT_THROW((void)Dataset({1, 2}, tables()), Invalid);
 }
+
 TEST(NuScenes, SelectionRequiresExplicitClosure) {
     Dataset d({1, 2}, tables(), ext);
     std::array selected{d.find(K::lidarseg, "P").value()};
@@ -118,6 +151,7 @@ TEST(NuScenes, SelectionRequiresExplicitClosure) {
                  std::runtime_error);
     EXPECT_EQ(accepted, 5u);
 }
+
 TEST(NuScenes, ForeignKeysAndBrokenSweep) {
     auto input = tables();
     std::string broken = events;
@@ -130,4 +164,5 @@ TEST(NuScenes, ForeignKeysAndBrokenSweep) {
     EXPECT_THROW((void)Dataset({1, 2}, tables(), ext, {.links = 3}), std::length_error);
     EXPECT_THROW((void)Dataset({1, 2}, tables(), ext, {.rows = 7}), std::length_error);
 }
+
 } // namespace didpix::fmt::nus

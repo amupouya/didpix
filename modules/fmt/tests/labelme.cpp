@@ -1,18 +1,27 @@
 #include <didpix/fmt/labelme.hpp>
 #include <gtest/gtest.h>
 #include <algorithm>
+
 namespace didpix::fmt::labelme {
+
 namespace {
+
 io::Reader source(std::string_view text) {
     return io::Reader(std::as_bytes(std::span(text)));
 }
+
 const ExportKey key{profile().key, {1, 2}, {2, 3}, {3, 4}, {4, 5}, {5, 6}, "source coordinates"};
-constexpr auto sample =
-    R"({"version":"5.8.1","imagePath":"img/a.png","imageData":null,"imageWidth":40,"imageHeight":20,"shapes":[{"label":"چرخ","group_id":0,"description":"الف","flags":{"hard":true},"shape_type":"rectangle","points":[[12,9],[-1,2]],"custom":{"n":1}},{"label":"چرخ","group_id":1,"shape_type":"circle","points":[[10,12],[13,16]]}],"flags":{"night":false},"note":null})";
+constexpr auto sample = R"({"version":"5.8.1","imagePath":"img/a.png","imageData":null,)"
+                        R"("imageWidth":40,"imageHeight":20,"shapes":[{"label":"چرخ","group_id":0,)"
+                        R"("description":"الف","flags":{"hard":true},"shape_type":"rectangle",)"
+                        R"("points":[[12,9],[-1,2]],"custom":{"n":1}},{"label":"چرخ","group_id":1,)"
+                        R"("shape_type":"circle","points":[[10,12],[13,16]]}],)"
+                        R"("flags":{"night":false},"note":null})";
 const Image img{"img/a.png", {40, 20}};
 const Scope scope{"labelme", 1, 2, Entity::category};
 const Ids ids({{scope, std::string("چرخ"), 91}});
 const Destination dest{{{{1, 2}, 1}, {1, 1}, ann::ObjectKey{9, 3}, Entity::object}, 15, {7}, 8};
+
 std::string emit(const Export &e) {
     std::string text;
     auto n = e.write(
@@ -20,7 +29,9 @@ std::string emit(const Export &e) {
     EXPECT_EQ(n, text.size());
     return text;
 }
+
 } // namespace
+
 TEST(LabelMe, KnownDocumentGroupsAndCircleEvidence) {
     auto d = read(source(sample));
     EXPECT_EQ(d.image.index(), 1u);
@@ -44,16 +55,38 @@ TEST(LabelMe, KnownDocumentGroupsAndCircleEvidence) {
     EXPECT_EQ(replay.extra, d.extra);
 }
 
+TEST(LabelMe, DefaultPolygonAndTypedGroupsShareOnePointBudget) {
+    constexpr auto input = R"({
+        "version":"5.8.1", "imagePath":"a.png", "imageWidth":40, "imageHeight":20,
+        "shapes":[
+            {"label":"car", "points":[[0,0],[4,0],[4,3]], "description":null},
+            {"label":"car", "points":[[0,0],[4,0],[4,3]], "group_id":null},
+            {"label":"car", "points":[[0,0],[4,0],[4,3]], "group_id":7},
+            {"label":"car", "points":[[0,0],[4,0],[4,3]], "group_id":"7"},
+            {"label":"car", "points":[[0,0],[4,0],[4,3]], "group_id":7}
+        ]
+    })";
+    const auto document = read(source(input), {.points = 15});
+    const auto &shapes = document.shapes;
+    ASSERT_EQ(shapes.size(), 5u);
+    EXPECT_EQ(shapes[0].kind, Kind::polygon);
+    EXPECT_TRUE(std::holds_alternative<std::nullptr_t>(shapes[0].description));
+    EXPECT_TRUE(std::holds_alternative<std::monostate>(shapes[0].group));
+    EXPECT_TRUE(std::holds_alternative<std::nullptr_t>(shapes[1].group));
+    EXPECT_EQ(groups(shapes), (std::vector<size_t>{0, 1, 2, 3, 2}));
+    EXPECT_THROW((void)read(source(input), {.points = 14}), std::length_error);
+}
+
 TEST(LabelMe, AbsentNullAndConflictingImages) {
-    auto d = read(source(
-        R"({"version":"5.8.1","imagePath":"img/a.png","imageHeight":20,"imageWidth":40,"shapes":[]})"));
+    auto d = read(source(R"({"version":"5.8.1","imagePath":"img/a.png","imageHeight":20,)"
+                         R"("imageWidth":40,"shapes":[]})"));
     EXPECT_EQ(d.image.index(), 0u);
     EXPECT_EQ(emit(check(d, {img}, key)).find("imageData"), std::string::npos);
     EXPECT_THROW(verify(d, {}), Invalid);
     EXPECT_THROW(verify(d, {Image{"b.png", img.extent}}), Invalid);
     EXPECT_THROW(verify(d, {Image{img.path, {20, 40}}}), Invalid);
-    auto embedded = read(source(
-        R"({"version":"5.8.1","imagePath":"img/a.png","imageHeight":20,"imageWidth":40,"imageData":"AAEC/w==","shapes":[]})"));
+    auto embedded = read(source(R"({"version":"5.8.1","imagePath":"img/a.png","imageHeight":20,)"
+                                R"("imageWidth":40,"imageData":"AAEC/w==","shapes":[]})"));
     EXPECT_EQ(std::get<Bytes>(embedded.image),
               (Bytes{std::byte{0}, std::byte{1}, std::byte{2}, std::byte{255}}));
     EXPECT_THROW(verify(embedded, {img}), Invalid);
@@ -71,9 +104,11 @@ TEST(LabelMe, AbsentNullAndConflictingImages) {
                              {.bytes = serialized.size() - 1}),
                  std::length_error);
 }
+
 TEST(LabelMe, MaskEndpointsAreInclusiveAndImageBytesAreOpaque) {
-    auto doc = read(source(
-        R"({"version":"5.8.1","imagePath":"img/a.png","imageHeight":20,"imageWidth":40,"imageData":null,"shapes":[{"label":"چرخ","shape_type":"mask","points":[[12,5],[14,6]],"mask":"AQID"}]})"));
+    auto doc = read(source(R"({"version":"5.8.1","imagePath":"img/a.png","imageHeight":20,)"
+                           R"("imageWidth":40,"imageData":null,"shapes":[{"label":"چرخ",)"
+                           R"("shape_type":"mask","points":[[12,5],[14,6]],"mask":"AQID"}]})"));
     auto &mask = doc.shapes.at(0);
     EXPECT_EQ(crop(mask, doc.extent), mask::rect(12, 5, 15, 7));
     EXPECT_EQ(std::get<Bytes>(mask.mask).size(), 3u);
@@ -92,6 +127,7 @@ TEST(LabelMe, MaskEndpointsAreInclusiveAndImageBytesAreOpaque) {
     mask.points[1].y = 20;
     EXPECT_THROW((void)crop(mask, doc.extent), Invalid);
 }
+
 TEST(LabelMe, NamedPointsLinesAndIndependentGroupKeys) {
     std::vector<Shape> s{{Kind::point, "چرخ", {{4, 7}}, int64_t(2)},
                          {Kind::line, "چرخ", {{0, 1}, {5, 7}}, int64_t(2)},
@@ -117,6 +153,7 @@ TEST(LabelMe, NamedPointsLinesAndIndependentGroupKeys) {
     EXPECT_NE(text.find(R"("group_id":"2")"), text.npos);
     EXPECT_NE(text.find(R"("shape_type":"linestrip")"), text.npos);
 }
+
 TEST(LabelMe, InvalidInputsLimitsAndCancellation) {
     EXPECT_EQ(probe(source(sample), {1, 1}).signal, Signal::structure);
     EXPECT_EQ(probe(source(sample), {1, 1}, {.bytes = 1}).signal, Signal::missing);
@@ -130,10 +167,9 @@ TEST(LabelMe, InvalidInputsLimitsAndCancellation) {
         bad.replace(bad.find("null"), 4, std::string("\"") + raw + "\"");
         EXPECT_THROW((void)read(source(bad)), Invalid) << raw;
     }
-    for (
-        auto bad :
-        {R"({"version":"5.8.1","version":"5.8.1"})",
-         R"({"version":"5.8.1","imagePath":"a.png","imageWidth":40,"imageHeight":20,"shapes":[{"label":"bad","points":[[0,0]]}]})"}) {
+    for (auto bad : {R"({"version":"5.8.1","version":"5.8.1"})",
+                     R"({"version":"5.8.1","imagePath":"a.png","imageWidth":40,"imageHeight":20,)"
+                     R"("shapes":[{"label":"bad","points":[[0,0]]}]})"}) {
         EXPECT_THROW((void)read(source(bad)), Invalid);
     }
     auto d = read(source(sample));
@@ -158,6 +194,7 @@ TEST(LabelMe, InvalidInputsLimitsAndCancellation) {
     EXPECT_EQ(calls, 1u);
     EXPECT_EQ(accepted, 10u);
 }
+
 TEST(LabelMe, LargeGroupBatchDoesNotMergeAnonymousShapes) {
     Document d{img.path, img.extent, nullptr};
     for (size_t i = 0; i < 2048; ++i) {
@@ -169,4 +206,5 @@ TEST(LabelMe, LargeGroupBatchDoesNotMergeAnonymousShapes) {
     ASSERT_EQ(id.size(), 2048u);
     EXPECT_EQ(id.back(), 2047u);
 }
+
 } // namespace didpix::fmt::labelme

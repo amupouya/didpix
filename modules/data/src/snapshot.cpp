@@ -9,6 +9,7 @@ struct Snapshot::Index {
         std::size_t start;
         Samples batch;
     };
+
     Manifest info;
     std::vector<Block> directory;
     std::size_t capacity, count = 0, bytes = 0;

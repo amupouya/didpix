@@ -21,11 +21,13 @@ auto order(const Label &x) {
     return std::tuple(x.focus.document, x.focus.object.id, x.label, x.uncertain);
 }
 
-auto order(const Coverage &x) {
-    return std::tuple(x.document, x.file, x.state, x.scope, x.ignored);
+auto order(const Coverage &coverage) {
+    return std::tuple(coverage.document, coverage.file, coverage.state, coverage.scope,
+                      coverage.ignored);
 }
 
-template <class T> bool equal(std::span<const T> a, std::span<const T> b, const Limits &l) {
+template <class T>
+bool equal(std::span<const T> a, std::span<const T> b, const Limits &limits) {
     if (a.size() != b.size()) {
         return false;
     }
@@ -38,7 +40,7 @@ template <class T> bool equal(std::span<const T> a, std::span<const T> b, const 
         return false;
     }
     std::size_t used = 0;
-    l.charge(used, a.size(), 2 * sizeof(T));
+    limits.charge(used, a.size(), 2 * sizeof(T));
     std::vector<T> x(a.begin(), a.end()), y(b.begin(), b.end());
     std::ranges::sort(x, less);
     std::ranges::sort(y, less);
@@ -156,51 +158,51 @@ struct Comparison {
 
 } // namespace
 
-Aspects compare(const Manifest &a, const Manifest &b) {
+Aspects compare(const Manifest &manifest, const Manifest &b) {
     Aspects bits;
-    if (a.classes != b.classes) {
+    if (manifest.classes != b.classes) {
         mark(bits, Aspect::classes);
     }
-    if (a.schema != b.schema) {
+    if (manifest.schema != b.schema) {
         mark(bits, Aspect::schema);
     }
-    if (a.groups != b.groups) {
+    if (manifest.groups != b.groups) {
         mark(bits, Aspect::groups);
     }
-    if (a.lineage != b.lineage) {
+    if (manifest.lineage != b.lineage) {
         mark(bits, Aspect::lineage);
     }
-    if (a.partitions != b.partitions) {
+    if (manifest.partitions != b.partitions) {
         mark(bits, Aspect::partition);
     }
-    if (a.complete != b.complete) {
+    if (manifest.complete != b.complete) {
         mark(bits, Aspect::membership);
     }
     return bits;
 }
 
-Difference compare(const Sample *a, const Sample *b, bool known, Limits l) {
-    check(a || b);
-    l.check();
+Difference compare(const Sample *sample, const Sample *b, bool known, Limits limits) {
+    check(sample || b);
+    limits.check();
     Difference d{};
-    if (a) {
-        d.before = a->ref;
+    if (sample) {
+        d.before = sample->ref;
     }
     if (b) {
         d.after = b->ref;
     }
-    if (!a || !b) {
-        d.kind = known ? (a ? Kind::removed : Kind::added) : Kind::unresolved;
+    if (!sample || !b) {
+        d.kind = known ? (sample ? Kind::removed : Kind::added) : Kind::unresolved;
         mark(known ? d.changed : d.unknown, Aspect::membership);
         return d;
     }
-    Comparison comparison{*a, *b, d};
-    comparison.metadata(l);
-    comparison.media(l);
+    Comparison comparison{*sample, *b, d};
+    comparison.metadata(limits);
+    comparison.media(limits);
     comparison.annotations();
     if (d.changed.any()) {
         d.kind = Kind::modified;
-    } else if (d.unknown.any() || a->ref != b->ref) {
+    } else if (d.unknown.any() || sample->ref != b->ref) {
         d.kind = Kind::unresolved;
     } else {
         d.kind = Kind::equivalent;
@@ -208,11 +210,11 @@ Difference compare(const Sample *a, const Sample *b, bool known, Limits l) {
     return d;
 }
 
-Differences diff(const Snapshot &a, const Snapshot &b, std::size_t count, bool include,
-                 std::optional<DiffCursor> after, Limits l) {
-    l.check();
-    check(a.version().id == b.version().id && count > 0);
-    DiffCursor cursor{a.version(), b.version(), 0, 0, 0, 0, include};
+Differences diff(const Snapshot &snapshot, const Snapshot &b, std::size_t count, bool include,
+                 std::optional<DiffCursor> after, Limits limits) {
+    limits.check();
+    check(snapshot.version().id == b.version().id && count > 0);
+    DiffCursor cursor{snapshot.version(), b.version(), 0, 0, 0, 0, include};
     if (after) {
         check(after->before == cursor.before && after->after == cursor.after &&
               after->include_equal == include);
@@ -233,17 +235,17 @@ Differences diff(const Snapshot &a, const Snapshot &b, std::size_t count, bool i
         }
     };
     Differences out;
-    out.manifest = compare(a.manifest(), b.manifest());
+    out.manifest = compare(snapshot.manifest(), b.manifest());
     std::size_t bytes = 0;
     for (;;) {
-        l.check();
-        auto x = row(a, cursor.left_block, cursor.left_row),
+        limits.check();
+        auto x = row(snapshot, cursor.left_block, cursor.left_row),
              y = row(b, cursor.right_block, cursor.right_row);
         if (!x && !y) {
-            out.complete = a.manifest().complete && b.manifest().complete;
+            out.complete = snapshot.manifest().complete && b.manifest().complete;
             break;
         }
-        if (out.rows.size() == count || out.examined == l.rows) {
+        if (out.rows.size() == count || out.examined == limits.rows) {
             check(out.examined != 0);
             out.next = cursor;
             break;
@@ -264,14 +266,14 @@ Differences diff(const Snapshot &a, const Snapshot &b, std::size_t count, bool i
                 x = nullptr;
             }
         }
-        auto d = compare(x, y, x ? b.manifest().complete : a.manifest().complete, l);
+        auto d = compare(x, y, x ? b.manifest().complete : snapshot.manifest().complete, limits);
         if (include || d.kind != Kind::equivalent) {
-            l.emit(out.rows.size() + 1);
-            l.charge(bytes, 1, sizeof(Difference));
+            limits.emit(out.rows.size() + 1);
+            limits.charge(bytes, 1, sizeof(Difference));
             out.rows.push_back(d);
         }
         if (x) {
-            advance(a, cursor.left_block, cursor.left_row);
+            advance(snapshot, cursor.left_block, cursor.left_row);
         }
         if (y) {
             advance(b, cursor.right_block, cursor.right_row);
@@ -281,12 +283,12 @@ Differences diff(const Snapshot &a, const Snapshot &b, std::size_t count, bool i
     return out;
 }
 
-std::vector<Difference> align(const Snapshot &a, const Snapshot &b,
-                              std::span<const Correspondence> pairs, Limits l) {
-    l.check(pairs.size());
-    l.emit(pairs.size());
+std::vector<Difference> align(const Snapshot &snapshot, const Snapshot &b,
+                              std::span<const Correspondence> pairs, Limits limits) {
+    limits.check(pairs.size());
+    limits.emit(pairs.size());
     std::size_t bytes = 0;
-    l.charge(bytes, pairs.size(), 2 * sizeof(Key) + sizeof(Difference));
+    limits.charge(bytes, pairs.size(), 2 * sizeof(Key) + sizeof(Difference));
     std::vector<Key> left, right;
     std::vector<Difference> result;
     for (auto p : pairs) {
@@ -296,8 +298,8 @@ std::vector<Difference> align(const Snapshot &a, const Snapshot &b,
     std::ranges::sort(left);
     std::ranges::sort(right);
     for (auto p : pairs) {
-        l.check();
-        auto x = a.find(p.before), y = b.find(p.after);
+        limits.check();
+        auto x = snapshot.find(p.before), y = b.find(p.after);
         if (!x || !y || std::ranges::equal_range(left, p.before).size() != 1 ||
             std::ranges::equal_range(right, p.after).size() != 1) {
             Difference d{};
@@ -311,7 +313,7 @@ std::vector<Difference> align(const Snapshot &a, const Snapshot &b,
             mark(d.unknown, Aspect::membership);
             result.push_back(d);
         } else {
-            result.push_back(compare(x, y, true, l));
+            result.push_back(compare(x, y, true, limits));
         }
     }
     return result;

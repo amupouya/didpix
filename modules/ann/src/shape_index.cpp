@@ -7,20 +7,20 @@
 
 namespace didpix::ann {
 
-std::optional<geo::XYXY> bounds(const Geometry &g) {
-    if (auto box = std::get_if<geo::XYXY>(&g)) {
+std::optional<geo::XYXY> bounds(const Geometry &geometry) {
+    if (auto box = std::get_if<geo::XYXY>(&geometry)) {
         if (geo::validate(*box).issue != geo::BoxIssue::none) {
             throw std::invalid_argument("Invalid box");
         }
         return *box;
     }
-    if (auto box = std::get_if<geo::OBB>(&g)) {
+    if (auto box = std::get_if<geo::OBB>(&geometry)) {
         return geo::bounds(*box);
     }
-    if (auto p = std::get_if<geo::Polys>(&g)) {
+    if (auto p = std::get_if<geo::Polys>(&geometry)) {
         return geo::measure(*p).bounds;
     }
-    if (auto r = std::get_if<Region>(&g)) {
+    if (auto r = std::get_if<Region>(&geometry)) {
         if (r->kind == MaskKind::volume) {
             return {};
         }
@@ -44,7 +44,7 @@ std::optional<geo::XYXY> bounds(const Geometry &g) {
         box->y1 = std::min(box->y1, p.y);
         box->y2 = std::max(box->y2, p.y);
     };
-    if (auto path = std::get_if<Line>(&g)) {
+    if (auto path = std::get_if<Line>(&geometry)) {
         if (path->size() < 2) {
             throw std::invalid_argument("Insufficient line vertices");
         }
@@ -52,7 +52,7 @@ std::optional<geo::XYXY> bounds(const Geometry &g) {
             add(point);
         }
     }
-    if (auto joints = std::get_if<Joints2>(&g)) {
+    if (auto joints = std::get_if<Joints2>(&geometry)) {
         for (const auto &joint : *joints) {
             add(joint.point);
         }
@@ -62,24 +62,24 @@ std::optional<geo::XYXY> bounds(const Geometry &g) {
 
 namespace {
 
-bool exact(const Geometry &g, geo::Point2 p, double tolerance) {
-    if (auto b = std::get_if<geo::XYXY>(&g)) {
+bool exact(const Geometry &geometry, geo::Point2 p, double tolerance) {
+    if (auto b = std::get_if<geo::XYXY>(&geometry)) {
         return geo::contains(*b, p.x, p.y);
     }
-    if (auto b = std::get_if<geo::OBB>(&g)) {
+    if (auto b = std::get_if<geo::OBB>(&geometry)) {
         return geo::covers(*b, p);
     }
-    if (auto polys = std::get_if<geo::Polys>(&g)) {
+    if (auto polys = std::get_if<geo::Polys>(&geometry)) {
         return geo::covers(*polys, p);
     }
-    if (auto path = std::get_if<Line>(&g)) {
+    if (auto path = std::get_if<Line>(&geometry)) {
         return geo::nearest_on_path(p, *path)->distance <= tolerance;
     }
-    if (auto joints = std::get_if<Joints2>(&g)) {
+    if (auto joints = std::get_if<Joints2>(&geometry)) {
         return std::ranges::any_of(
             *joints, [&](const auto &j) { return geo::distance(j.point, p) <= tolerance; });
     }
-    const auto &r = std::get<Region>(g).cells;
+    const auto &r = std::get<Region>(geometry).cells;
     return p.x >= 0 && p.y >= 0 && p.x < r.shape().width && p.y < r.shape().height &&
            r.occupied({static_cast<std::uint32_t>(p.x), static_cast<std::uint32_t>(p.y)});
 }

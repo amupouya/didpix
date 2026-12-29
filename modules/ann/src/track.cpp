@@ -10,9 +10,9 @@ auto lower(const std::vector<Keyframe> &keys, Instant at) {
     return std::ranges::lower_bound(keys, at, {}, &Keyframe::at);
 }
 
-bool mutable_sample(const Keyframe &k) {
-    return k.generated && !k.locked && k.visibility != Visibility::outside &&
-           k.visibility != Visibility::lost;
+bool mutable_sample(const Keyframe &keyframe) {
+    return keyframe.generated && !keyframe.locked && keyframe.visibility != Visibility::outside &&
+           keyframe.visibility != Visibility::lost;
 }
 
 } // namespace

@@ -9,6 +9,8 @@ namespace didpix::scene {
 Surface::Surface(geo::Mesh geometry, Attributes vertices, Attributes faces, Shading shading)
     : geometry_(std::move(geometry)), vertices_(std::move(vertices)), faces_(std::move(faces)),
       shading_(shading) {
+    // Vertex and face attributes use different index spaces. Validate both before attaching any
+    // shading data.
     if (vertices_.size() != geometry_.vertices().size() ||
         faces_.size() != geometry_.faces().size() || vertices_.source() != faces_.source()) {
         throw std::invalid_argument("Mesh attribute mismatch");

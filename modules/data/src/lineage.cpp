@@ -44,6 +44,9 @@ Lineage::Lineage(std::span<const Node> nodes, std::span<const Edge> edges, Limit
         throw std::invalid_argument("Duplicate revision");
     }
     edges_.assign(edges.begin(), edges.end());
+
+    // Parent order is part of the derivation. Two inputs cannot occupy the same slot of one
+    // output.
     auto slot = [](auto &e) { return std::pair(e.output, e.ordinal); };
     std::ranges::sort(edges_, {}, slot);
     if (std::ranges::adjacent_find(edges_, {}, slot) != edges_.end()) {

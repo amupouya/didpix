@@ -12,6 +12,8 @@ void check(Shape s, Run r) {
     }
 }
 
+// Touching intervals in a row must already be coalesced. Overlap or reversed order indicates
+// invalid input.
 bool adjacent(Run a, Run b) {
     if (std::tie(a.z, a.y, a.x1) > std::tie(b.z, b.y, b.x0)) {
         throw std::invalid_argument("Overlapping or unordered foreground intervals");

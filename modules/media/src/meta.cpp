@@ -4,7 +4,9 @@
 #include <cstring>
 
 namespace didpix::media {
+
 namespace {
+
 using namespace std::literals;
 using Header = std::array<unsigned char, 16>;
 
@@ -63,14 +65,17 @@ struct Scan {
     }
 };
 
+// TIFF directory offsets are relative to the TIFF header, even when the directory is embedded
+// in an EXIF block.
 class Directory {
     Scan scan;
     Metadata data;
 
 public:
-    Directory(io::Reader input, const Limits &l)
-        : scan{input.window({input.tell(), input.remaining()}), l},
-          data{probe(input, l), {}, {}, 0} {}
+    Directory(io::Reader input, const Limits &limits)
+        : scan{input.window({input.tell(), input.remaining()}), limits},
+          data{probe(input, limits), {}, {}, 0} {}
+
     Metadata inspect() {
         switch (data.format) {
         case Format::jpeg:
@@ -106,6 +111,7 @@ private:
             data.orientation = value;
         }
     }
+
     void jpeg() {
         auto &r = scan.reader;
         r.seek(2);
@@ -148,6 +154,7 @@ private:
             r.seek(pos + n);
         }
     }
+
     void chunks(bool webp) {
         auto &r = scan.reader;
         r.seek(webp ? 12 : 8);
@@ -188,16 +195,20 @@ private:
         }
     }
 };
+
 } // namespace
 
-std::optional<unsigned> orientation(io::Reader input, const Limits &l) {
-    return Scan{input.window({input.tell(), input.remaining()}), l}.exif();
+std::optional<unsigned> orientation(io::Reader input, const Limits &limits) {
+    return Scan{input.window({input.tell(), input.remaining()}), limits}.exif();
 }
-Metadata metadata(io::Reader source, const Limits &l) {
-    return Directory(source, l).inspect();
+
+Metadata metadata(io::Reader source, const Limits &limits) {
+    return Directory(source, limits).inspect();
 }
-Bytes payload(io::Reader source, Segment part, const Limits &l) {
+
+Bytes payload(io::Reader source, Segment part, const Limits &limits) {
     auto window = source.window({source.tell(), source.remaining()});
-    return window.window({part.offset, part.size}).take(part.size, l.header, l.stop);
+    return window.window({part.offset, part.size}).take(part.size, limits.header, limits.stop);
 }
+
 } // namespace didpix::media

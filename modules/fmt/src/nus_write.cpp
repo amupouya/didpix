@@ -1,15 +1,19 @@
 #include "nus.hpp"
 #include <algorithm>
+
 namespace didpix::fmt::nus {
+
 using namespace detail;
+
 Export check(Dataset data, std::span<const size_t> selection, ExportKey key,
              std::span<const Finding> findings, std::span<const Finding> decisions,
-             const Limits &l) {
-    poll(l);
-    if (!l.chunk || key.source != data.revision() || key.target != profile(data.extensions()).key) {
+             const Limits &limits) {
+    poll(limits);
+    if (!limits.chunk || key.source != data.revision() ||
+        key.target != profile(data.extensions()).key) {
         throw Invalid(Kind::scene, {}, "profile or version");
     }
-    auto closed = data.close(selection, l);
+    auto closed = data.close(selection, limits);
     if (!closed.added.empty() || closed.rows.size() != selection.size()) {
         throw Invalid(Kind::scene, {}, "incomplete or duplicate selection");
     }
@@ -17,7 +21,7 @@ Export check(Dataset data, std::span<const size_t> selection, ExportKey key,
     uint64_t total = 0;
     for (int k = 0; k <= int(Kind::panoptic); ++k) {
         if (data.resource(Kind(k))) {
-            limit(l.table < 2 || l.bytes - total < 2);
+            limit(limits.table < 2 || limits.bytes - total < 2);
             total += 2;
             sizes.emplace(Kind(k), 2);
         }
@@ -25,7 +29,7 @@ Export check(Dataset data, std::span<const size_t> selection, ExportKey key,
     decltype(Export::ranges_) ranges{};
     size_t position = 0;
     for (auto i : closed.rows) {
-        poll(l);
+        poll(limits);
         auto &row = data.rows()[i];
         // Each declared table occupies a single contiguous input block.
         auto &range = ranges[size_t(row.kind)];
@@ -36,15 +40,16 @@ Export check(Dataset data, std::span<const size_t> selection, ExportKey key,
         ++position;
         auto &n = sizes.at(row.kind);
         auto extra = row.json.size() + (n > 2 ? 1 : 0);
-        limit(extra > l.table - n || extra > l.bytes - total);
+        limit(extra > limits.table - n || extra > limits.bytes - total);
         n += extra;
         total += extra;
     }
-    auto plan = fmt::check(std::move(key), findings, decisions, true, 32, {.stop = l.stop});
-    Export out(std::move(data), std::move(closed.rows), std::move(plan), l);
+    auto plan = fmt::check(std::move(key), findings, decisions, true, 32, {.stop = limits.stop});
+    Export out(std::move(data), std::move(closed.rows), std::move(plan), limits);
     out.ranges_ = ranges;
     return out;
 }
+
 uint64_t Export::write(const ExportKey &current, Kind kind, const io::Sink &sink,
                        uint64_t *accepted) const {
     if (accepted) {
@@ -94,4 +99,5 @@ uint64_t Export::write(const ExportKey &current, Kind kind, const io::Sink &sink
     flush();
     return bytes;
 }
+
 } // namespace didpix::fmt::nus

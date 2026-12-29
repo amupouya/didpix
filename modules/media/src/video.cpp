@@ -9,14 +9,18 @@ extern "C" {
 #include <limits>
 
 namespace didpix::media {
+
 namespace {
+
 using Steady = std::chrono::steady_clock;
+
 std::optional<int64_t> timestamp(int64_t value) {
     if (value == AV_NOPTS_VALUE) {
         return {};
     }
     return value;
 }
+
 // JPEG-range formats have the same plane layout as their YUV counterparts.
 // Pass range separately so the scaler can reuse its cached conversion context.
 AVPixelFormat planar(AVPixelFormat f) {
@@ -35,6 +39,7 @@ AVPixelFormat planar(AVPixelFormat f) {
         return f;
     }
 }
+
 int coefficients(AVColorSpace space) {
     switch (space) {
     case AVCOL_SPC_BT709:
@@ -49,9 +54,11 @@ int coefficients(AVColorSpace space) {
         return SWS_CS_DEFAULT;
     }
 }
+
 int deny_external(AVFormatContext *, AVIOContext **, const char *, int, AVDictionary **) {
     return AVERROR(EPERM);
 }
+
 } // namespace
 
 struct Video::State {
@@ -69,7 +76,8 @@ struct Video::State {
     std::exception_ptr failure;
     bool draining = false;
 
-    explicit State(Limits l) : limits(l) {}
+    explicit State(Limits bounds) : limits(bounds) {}
+
     ~State() {
         av_frame_free(&frame);
         av_packet_free(&packet);
@@ -81,16 +89,19 @@ struct Video::State {
             avio_context_free(&io);
         }
     }
+
     void begin() {
         limits.checkpoint();
         if (timeout.count()) {
             deadline = Steady::now() + timeout;
         }
     }
+
     static int interrupt(void *p) {
         auto &s = *static_cast<State *>(p);
         return s.limits.stop.stop_requested() || Steady::now() >= s.deadline;
     }
+
     void check(int code) const {
         if (failure) {
             std::rethrow_exception(failure);
@@ -105,6 +116,7 @@ struct Video::State {
             throw Corrupt(text);
         }
     }
+
     static int read(void *p, uint8_t *dst, int n) noexcept {
         auto &s = *static_cast<State *>(p);
         try {
@@ -116,6 +128,7 @@ struct Video::State {
             return AVERROR(EIO);
         }
     }
+
     static int64_t seek_bytes(void *p, int64_t offset, int flags) noexcept {
         auto &s = *static_cast<State *>(p);
         auto &r = *s.reader;
@@ -138,6 +151,7 @@ struct Video::State {
             return AVERROR(EINVAL);
         }
     }
+
     void attach() {
         if (reader->size() > INT64_MAX) {
             throw std::length_error("Video extent");
@@ -157,6 +171,7 @@ struct Video::State {
         // A local container must not follow URLs or open sidecar files on its own.
         input->io_open = deny_external;
     }
+
     void open(const char *name, const AVInputFormat *format, int requested) {
         begin();
         input = avformat_alloc_context();
@@ -187,6 +202,7 @@ struct Video::State {
         decoder->err_recognition = AV_EF_EXPLODE;
         check(avcodec_open2(decoder, codec, nullptr));
     }
+
     bool decode() {
         begin();
         for (;;) {
@@ -226,11 +242,13 @@ struct Video::State {
             }
         }
     }
+
     Stamp stamp() const {
         return {timestamp(frame->best_effort_timestamp),
                 frame->duration > 0 ? std::optional<int64_t>(frame->duration) : std::nullopt,
                 bool(frame->flags & AV_FRAME_FLAG_KEY)};
     }
+
     Frame rgb() {
         int w = frame->width, h = frame->height;
         if (w <= 0 || h <= 0 || w > INT_MAX / 3) {
@@ -262,16 +280,18 @@ struct Video::State {
     }
 };
 
-Video::Video(io::Reader source, Limits l, std::optional<int> stream)
-    : state_(std::make_unique<State>(l)) {
+Video::Video(io::Reader source, Limits limits, std::optional<int> stream)
+    : state_(std::make_unique<State>(limits)) {
     if (stream && *stream < 0) {
         throw std::invalid_argument("Negative stream index");
     }
     state_->reader = source.window({source.tell(), source.remaining()});
     state_->open(nullptr, nullptr, stream.value_or(-1));
 }
-Video::Video(std::string source, std::string driver, Limits l, std::chrono::milliseconds timeout)
-    : state_(std::make_unique<State>(l)) {
+
+Video::Video(std::string source, std::string driver, Limits limits,
+             std::chrono::milliseconds timeout)
+    : state_(std::make_unique<State>(limits)) {
     state_->timeout = timeout;
     auto input = av_find_input_format(driver.c_str());
     if (!input) {
@@ -279,7 +299,9 @@ Video::Video(std::string source, std::string driver, Limits l, std::chrono::mill
     }
     state_->open(source.c_str(), input, -1);
 }
+
 Video::~Video() = default;
+
 VideoInfo Video::info() const {
     auto s = state_->stream;
     return {s->index,
@@ -290,12 +312,14 @@ VideoInfo Video::info() const {
             timestamp(s->duration),
             avcodec_get_name(s->codecpar->codec_id)};
 }
+
 std::optional<Frame> Video::next() {
     if (!state_->decode()) {
         return {};
     }
     return state_->rgb();
 }
+
 std::optional<Frame> Video::seek(int64_t target) {
     auto &s = *state_;
     s.begin();
@@ -313,6 +337,7 @@ std::optional<Frame> Video::seek(int64_t target) {
     }
     return {};
 }
+
 Timeline Video::index() {
     std::vector<Stamp> stamps;
     auto &s = *state_;
@@ -323,4 +348,5 @@ Timeline Video::index() {
     }
     return Timeline(info().clock, stamps, s.limits);
 }
+
 } // namespace didpix::media

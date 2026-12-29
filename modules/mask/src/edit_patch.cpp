@@ -5,6 +5,8 @@ namespace didpix::mask {
 
 namespace {
 
+// Express painting and erasing as set operations so both paths retain the same canonical run
+// ordering.
 Op operation(Ink action) {
     if (action == Ink::paint) {
         return Op::unite;

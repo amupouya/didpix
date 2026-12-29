@@ -8,6 +8,7 @@
 #include <stdexcept>
 
 namespace didpix::geo::obb_detail {
+
 inline void require_valid(OBB box) {
     if (validate(box) != BoxIssue::none) {
         throw std::invalid_argument("Oriented boxes need finite fields and positive extents");

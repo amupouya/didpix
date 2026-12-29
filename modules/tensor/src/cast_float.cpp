@@ -27,7 +27,8 @@ namespace {
 // Use the binary64 significand directly to avoid double rounding through
 // binary32. The same rounding step handles carry into the next exponent
 // and the transition between subnormal and normal representations.
-template <int Fraction, int Bias> std::uint16_t narrow(double value) {
+template <int Fraction, int Bias>
+std::uint16_t narrow(double value) {
     constexpr unsigned inf = (Bias * 2 + 1) << Fraction;
     const auto bits = std::bit_cast<std::uint64_t>(value);
     const auto sign = static_cast<unsigned>((bits >> 48) & 0x8000);

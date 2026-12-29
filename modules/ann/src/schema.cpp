@@ -14,7 +14,8 @@ void checkpoint(const std::stop_token &stop) {
     }
 }
 
-template <class T> void unique_sorted(std::vector<T> &values, const char *reason) {
+template <class T>
+void unique_sorted(std::vector<T> &values, const char *reason) {
     std::ranges::sort(values);
     if (std::ranges::adjacent_find(values) != values.end()) {
         throw std::invalid_argument(reason);

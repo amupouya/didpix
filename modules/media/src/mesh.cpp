@@ -11,14 +11,20 @@
 #include <map>
 
 namespace didpix::media {
+
 namespace {
+
 using namespace Assimp;
+
 /// Restrict both the main document and auxiliary reads to the explicit bundle.
 class Bundle final : public IOSystem {
 public:
     std::map<std::string_view, std::span<const std::byte>, std::less<>> files;
+
     bool Exists(const char *path) const override { return files.contains(path); }
+
     char getOsSeparator() const override { return '/'; }
+
     IOStream *Open(const char *path, const char *mode) override {
         auto it = files.find(path);
         if (it == files.end() || *mode != 'r') {
@@ -27,11 +33,12 @@ public:
         return new MemoryIOStream(reinterpret_cast<const uint8_t *>(it->second.data()),
                                   it->second.size());
     }
+
     void Close(IOStream *file) override { delete file; }
 };
 
-const char *filename(Format f) {
-    switch (f) {
+const char *filename(Format format) {
+    switch (format) {
     case Format::obj:
         return "asset.obj";
     case Format::ply:
@@ -48,6 +55,7 @@ const char *filename(Format f) {
 struct Budget {
     const Limits &limit;
     size_t count = 0, bytes = 0;
+
     void add(size_t n, size_t width) {
         count += limit.check(n, 1, limit.records - count);
         bytes += limit.check(n, width, limit.decoded - bytes);
@@ -60,7 +68,8 @@ float narrow(double x) {
     }
     return static_cast<float>(x);
 }
-void validate(const MeshPart &p, const Limits &l) {
+
+void validate(const MeshPart &p, const Limits &limits) {
     const auto n = p.vertices.size();
     if (!n || p.faces.empty() || n > UINT32_MAX || p.faces.size() > UINT32_MAX) {
         throw std::invalid_argument("Invalid mesh size");
@@ -76,8 +85,9 @@ void validate(const MeshPart &p, const Limits &l) {
             throw std::invalid_argument("Invalid asset name");
         }
     }
-    l.checkpoint();
+    limits.checkpoint();
 }
+
 MeshPart extract(const aiMesh &m, const aiMaterial &mat, Budget &budget) {
     MeshPart p;
     p.name = m.mName.C_Str();
@@ -202,10 +212,11 @@ void populate(aiMesh &m, aiMaterial &mat, const MeshPart &p, Budget &budget) {
         }
     }
 }
+
 using Images = std::map<const aiTexture *, std::shared_ptr<const Bytes>>;
 
-Format texture_format(const Bytes &data, const Limits &l) {
-    auto kind = probe(io::Reader(data), l);
+Format texture_format(const Bytes &data, const Limits &limits) {
+    auto kind = probe(io::Reader(data), limits);
     if (kind != Format::png && kind != Format::jpeg) {
         throw Unsupported("Expected a PNG or JPEG texture");
     }
@@ -250,21 +261,22 @@ void embed(aiScene &scene, const Bytes &image, Budget &budget) {
     t->pcData = new aiTexel[1 + (image.size() - 1) / sizeof(aiTexel)]{};
     std::memcpy(static_cast<void *>(t->pcData), image.data(), image.size());
 }
+
 } // namespace
 
-std::vector<MeshPart> read_mesh(io::Reader r, Format f, std::span<const Resource> resources,
-                                const Limits &l) {
-    auto path = filename(f);
-    Input input(r, l);
+std::vector<MeshPart> read_mesh(io::Reader reader, Format format,
+                                std::span<const Resource> resources, const Limits &limits) {
+    auto path = filename(format);
+    Input input(reader, limits);
     if (input.bytes().empty()) {
         throw Corrupt("Empty mesh");
     }
     auto io = std::make_unique<Bundle>();
     io->files.emplace(path, input.bytes());
     size_t size = input.bytes().size();
-    l.check(resources.size(), 1, l.records);
+    limits.check(resources.size(), 1, limits.records);
     for (auto &file : resources) {
-        size += l.check(file.bytes.size(), 1, l.encoded - size);
+        size += limits.check(file.bytes.size(), 1, limits.encoded - size);
         if (file.name.empty() || !io->files.emplace(file.name, file.bytes).second) {
             throw std::invalid_argument("Invalid mesh resource");
         }
@@ -288,7 +300,7 @@ std::vector<MeshPart> read_mesh(io::Reader r, Format f, std::span<const Resource
     if (!scene) {
         throw Corrupt(importer.GetErrorString());
     }
-    Budget budget{l};
+    Budget budget{limits};
     budget.add(scene->mNumMeshes, sizeof(MeshPart));
     std::vector<MeshPart> result;
     result.reserve(scene->mNumMeshes);
@@ -302,15 +314,15 @@ std::vector<MeshPart> read_mesh(io::Reader r, Format f, std::span<const Resource
     return result;
 }
 
-MeshFile encode_mesh(std::span<const MeshPart> parts, Format f, const Limits &l) {
-    filename(f);
+MeshFile encode_mesh(std::span<const MeshPart> parts, Format format, const Limits &limits) {
+    filename(format);
     if (parts.empty() || parts.size() > UINT32_MAX) {
         throw std::invalid_argument("Invalid part count");
     }
-    if (f == Format::ply && (parts.size() != 1 || !parts.front().diffuse.empty())) {
+    if (format == Format::ply && (parts.size() != 1 || !parts.front().diffuse.empty())) {
         throw Unsupported("PLY has one untextured group");
     }
-    Budget budget{l};
+    Budget budget{limits};
     budget.add(parts.size(), sizeof(MeshPart));
     aiScene scene;
     auto n = static_cast<unsigned>(parts.size());
@@ -329,7 +341,7 @@ MeshFile encode_mesh(std::span<const MeshPart> parts, Format f, const Limits &l)
         scene.mMeshes[i]->mMaterialIndex = i;
         populate(*scene.mMeshes[i], *scene.mMaterials[i], parts[i], budget);
         if (auto image = parts[i].embedded.get()) {
-            if ((f != Format::gltf && f != Format::glb) || !parts[i].diffuse.empty()) {
+            if ((format != Format::gltf && format != Format::glb) || !parts[i].diffuse.empty()) {
                 throw Unsupported("Invalid embedded texture destination");
             }
             auto [it, inserted] = textures.emplace(image, scene.mNumTextures);
@@ -342,12 +354,12 @@ MeshFile encode_mesh(std::span<const MeshPart> parts, Format f, const Limits &l)
     }
     Exporter exporter;
     ExportProperties props;
-    props.SetPropertyString(AI_CONFIG_EXPORT_BLOB_NAME, filename(f));
+    props.SetPropertyString(AI_CONFIG_EXPORT_BLOB_NAME, filename(format));
     auto blob = exporter.ExportToBlob(&scene,
-                                      f == Format::obj   ? "obj"
-                                      : f == Format::ply ? "ply"
-                                      : f == Format::glb ? "glb2"
-                                                         : "gltf2",
+                                      format == Format::obj   ? "obj"
+                                      : format == Format::ply ? "ply"
+                                      : format == Format::glb ? "glb2"
+                                                              : "gltf2",
                                       0, &props);
     if (!blob) {
         throw Unsupported(exporter.GetErrorString());
@@ -355,7 +367,7 @@ MeshFile encode_mesh(std::span<const MeshPart> parts, Format f, const Limits &l)
     MeshFile result;
     size_t total = 0;
     for (; blob; blob = blob->next) {
-        total += l.check(blob->size, 1, l.encoded - total);
+        total += limits.check(blob->size, 1, limits.encoded - total);
         const auto *begin = static_cast<const std::byte *>(blob->data);
         Bytes bytes(begin, begin + blob->size);
         if (!result.primary.empty()) {
@@ -369,4 +381,5 @@ MeshFile encode_mesh(std::span<const MeshPart> parts, Format f, const Limits &l)
     }
     return result;
 }
+
 } // namespace didpix::media

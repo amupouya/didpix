@@ -8,6 +8,8 @@ namespace didpix::tensor {
 
 namespace {
 
+// A device region is an opaque allocation. Check access and byte bounds before handing it to
+// the transfer implementation.
 std::size_t validate(const DeviceView &v, bool writing) {
     const auto &r = v.region;
     if (!r.kind || !r.allocation || (writing && v.read_only)) {
@@ -33,7 +35,8 @@ void match(const DeviceView &v, DType type, const Shape &shape) {
     }
 }
 
-template <class Endpoint> Endpoint chunk(Endpoint endpoint, std::size_t offset, std::size_t n) {
+template <class Endpoint>
+Endpoint chunk(Endpoint endpoint, std::size_t offset, std::size_t n) {
     if (auto *r = std::get_if<Region>(&endpoint)) {
         r->offset += offset;
     } else {

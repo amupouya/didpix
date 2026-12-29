@@ -48,7 +48,9 @@ class Policy {
 public:
     /// Resolve class and part requirements against the specified schema revision.
     Policy(std::uint64_t version, const Schema &schema, std::vector<Rule> rules);
+
     [[nodiscard]] std::uint64_t version() const noexcept { return version_; }
+
     [[nodiscard]] SchemaVersion schema() const noexcept { return schema_; }
 
     /// Evaluate one object without mutating its labels or evidence.
@@ -65,6 +67,7 @@ private:
         Rule rule;
         std::vector<ClassId> parts;
     };
+
     std::uint64_t version_;
     SchemaVersion schema_;
     std::vector<Prepared> rules_;

@@ -6,8 +6,11 @@
 #include <cstring>
 
 namespace didpix::media {
+
 namespace {
+
 using tensor::DType;
+
 std::array<double, 4> describe(const DepthModel &m) {
     if (auto p = std::get_if<scene::Metric>(&m)) {
         return {1, p->meters_per_unit, 0, 0};
@@ -17,6 +20,7 @@ std::array<double, 4> describe(const DepthModel &m) {
     }
     return {};
 }
+
 DepthModel parse(const std::array<double, 4> &m) {
     if (m == std::array<double, 4>{}) {
         return scene::Relative{};
@@ -29,13 +33,14 @@ DepthModel parse(const std::array<double, 4> &m) {
     }
     throw Corrupt("Unknown depth model");
 }
-void validate(const DepthFrame &frame, const Limits &l) {
+
+void validate(const DepthFrame &frame, const Limits &limits) {
     auto d = frame.view();
     // A zero-area window validates the scene contract without unprojecting pixels.
-    scene::read_depth(d, {{0, 0, 0}, {0, 0, 1}}, {}, l.stop);
-    auto n = l.check(d.raw.layout().bytes(d.raw.dtype()), 1, l.decoded);
-    n += l.check(frame.valid.size(), 1, l.decoded - n);
-    n += l.check(frame.confidence.size(), sizeof(float), l.decoded - n);
+    scene::read_depth(d, {{0, 0, 0}, {0, 0, 1}}, {}, limits.stop);
+    auto n = limits.check(d.raw.layout().bytes(d.raw.dtype()), 1, limits.decoded);
+    n += limits.check(frame.valid.size(), 1, limits.decoded - n);
+    n += limits.check(frame.confidence.size(), sizeof(float), limits.decoded - n);
     if (frame.color) {
         auto v = frame.color->rgb.read();
         auto &s = v.layout().shape();
@@ -43,13 +48,14 @@ void validate(const DepthFrame &frame, const Limits &l) {
             (v.dtype() != DType::u8 && v.dtype() != DType::u16)) {
             throw Corrupt("Expected RGB8 or RGB16");
         }
-        l.check(v.storage().size(), 1, l.decoded - n);
+        limits.check(v.storage().size(), 1, limits.decoded - n);
     }
     if (std::ranges::any_of(frame.valid, [](auto x) { return x > 1; }) ||
         std::ranges::any_of(frame.confidence, [](auto x) { return !(x >= 0 && x <= 1); })) {
         throw Corrupt("Invalid depth validity or confidence");
     }
 }
+
 template <class T>
 void plane(Arrays &arrays, const char *key, const tensor::Shape &shape, DType type,
            std::vector<T> &out) {
@@ -65,7 +71,9 @@ void plane(Arrays &arrays, const char *key, const tensor::Shape &shape, DType ty
         }
     }
 }
+
 } // namespace
+
 scene::Depth DepthFrame::view() const & {
     scene::Depth d{source, raw.read(), model};
     auto &s = d.raw.layout().shape();
@@ -87,32 +95,34 @@ scene::Depth DepthFrame::view() const & {
     }
     return d;
 }
+
 DepthFrame read_depth_plane(io::Reader input, scene::Source source, DepthModel model, size_t page,
-                            const Limits &l) {
-    auto format = probe(input, l);
+                            const Limits &limits) {
+    auto format = probe(input, limits);
     if (page && format != Format::tiff) {
         throw std::out_of_range("Single depth plane");
     }
     auto decode = [&]() -> tensor::Tensor {
         if (format == Format::npy) {
-            return npy(input, l);
+            return npy(input, limits);
         }
         if (format == Format::png) {
-            return decode_image(input, l).pixels;
+            return decode_image(input, limits).pixels;
         }
         if (format == Format::tiff) {
-            Tiff file(input, l);
+            Tiff file(input, limits);
             auto info = file.page(page);
-            return file.read(page, {0, 0, info.width, info.height}, l.decoded).pixels;
+            return file.read(page, {0, 0, info.width, info.height}, limits.decoded).pixels;
         }
         throw Unsupported("Expected PNG, TIFF or NPY depth");
     };
     DepthFrame out{source, decode(), model};
-    validate(out, l);
+    validate(out, limits);
     return out;
 }
-DepthFrame read_depth(io::Reader input, const Limits &l) {
-    auto arrays = read_npz(input, l);
+
+DepthFrame read_depth(io::Reader input, const Limits &limits) {
+    auto arrays = read_npz(input, limits);
     auto id = field<uint64_t, 3>(arrays, "source");
     auto model = parse(field<double, 4>(arrays, "model"));
     auto node = arrays.extract("raw");
@@ -131,11 +141,12 @@ DepthFrame read_depth(io::Reader input, const Limits &l) {
     if (arrays.size() != 2) {
         throw Unsupported("Unrecognized depth field");
     }
-    validate(out, l);
+    validate(out, limits);
     return out;
 }
-Bytes encode_depth(const DepthFrame &frame, const Limits &l) {
-    validate(frame, l);
+
+Bytes encode_depth(const DepthFrame &frame, const Limits &limits) {
+    validate(frame, limits);
     auto s = frame.source;
     std::array id{s.scene, s.sensor, s.sample};
     auto m = describe(frame.model);
@@ -156,6 +167,7 @@ Bytes encode_depth(const DepthFrame &frame, const Limits &l) {
         entries.push_back(field("color_source", cid));
         entries.push_back({"rgb", frame.color->rgb.read()});
     }
-    return encode_npz(entries, l);
+    return encode_npz(entries, limits);
 }
+
 } // namespace didpix::media

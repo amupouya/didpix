@@ -29,6 +29,7 @@ namespace {
 [[noreturn]] void fail(const char *operation) {
     throw std::system_error(errno, std::generic_category(), operation);
 }
+
 static_assert(sizeof(off_t) >= 8, "DidPix requires 64-bit file offsets");
 #endif
 
@@ -38,6 +39,7 @@ struct File::State {
     std::uint64_t size = 0;
 #ifdef _WIN32
     HANDLE handle = INVALID_HANDLE_VALUE;
+
     ~State() {
         if (handle != INVALID_HANDLE_VALUE) {
             CloseHandle(handle);
@@ -45,6 +47,7 @@ struct File::State {
     }
 #else
     int fd = -1;
+
     ~State() {
         if (fd >= 0) {
             ::close(fd);
@@ -121,6 +124,7 @@ std::size_t File::read_at(std::uint64_t offset, std::span<std::byte> out,
             }
         }
     } event;
+
     if (!event.handle) {
         fail("Create read event");
     }

@@ -6,54 +6,66 @@
 #include <cstring>
 
 namespace didpix::fmt::tf {
+
 namespace {
+
 using namespace detail;
 using Input = google::protobuf::io::CodedInputStream;
 using Output = google::protobuf::io::CodedOutputStream;
 using Wire = google::protobuf::internal::WireFormatLite;
+
 void require(bool ok) {
     if (!ok) {
         throw Invalid("protobuf wire field");
     }
 }
+
 struct Budget {
-    const Limits &l;
+    const Limits &limits;
     size_t keys = 0, features = 0, values = 0;
+
     void key(std::string_view s) {
-        poll(l);
-        limit(keys++ >= l.keys || s.size() > l.key_bytes || s.size() > INT_MAX);
+        poll(limits);
+        limit(keys++ >= limits.keys || s.size() > limits.key_bytes || s.size() > INT_MAX);
         if (s.empty() || !Wire::VerifyUtf8String(s.data(), int(s.size()), Wire::PARSE, "key")) {
             throw Invalid("feature name");
         }
     }
+
     void feature() {
-        poll(l);
-        limit(features++ >= l.features);
+        poll(limits);
+        limit(features++ >= limits.features);
     }
+
     void value(size_t n = 1) {
-        limit(n > l.values - values);
+        limit(n > limits.values - values);
         values += n;
         if (!(values % 4096)) {
-            poll(l);
+            poll(limits);
         }
     }
 };
+
 /// Use the protobuf runtime for lengths, varints and fixed-width words. Read
 /// each map entry before insertion so duplicate keys cannot overwrite data.
 /// All child lengths are checked against the immediate parent before use.
 struct Cursor {
     record::Bytes bytes;
     Input in;
+
     explicit Cursor(record::Bytes data)
         : bytes(data), in(data.empty() ? reinterpret_cast<const uint8_t *>("")
                                        : reinterpret_cast<const uint8_t *>(data.data()),
                           int(data.size())) {}
+
     bool more() const { return size_t(in.CurrentPosition()) < bytes.size(); }
+
     uint32_t tag() {
         auto value = in.ReadTag();
         require(value != 0);
         return value;
     }
+
     record::Bytes part() {
         int n = 0;
         require(in.ReadVarintSizeAsInt(&n) && n >= 0);
@@ -61,22 +73,26 @@ struct Cursor {
         require(size_t(n) <= bytes.size() - at && in.Skip(n));
         return bytes.subspan(at, size_t(n));
     }
+
     std::string text(size_t maximum) {
         auto v = part();
         limit(v.size() > maximum);
         return std::string(reinterpret_cast<const char *>(v.data()), v.size());
     }
+
     float real() {
         uint32_t n = 0;
         require(in.ReadLittleEndian32(&n));
         return std::bit_cast<float>(n);
     }
+
     int64_t integer() {
         uint64_t n = 0;
         require(in.ReadVarint64(&n));
         return std::bit_cast<int64_t>(n);
     }
 };
+
 Values feature(record::Bytes data, Budget &budget) {
     budget.feature();
     Cursor f(data);
@@ -107,7 +123,7 @@ Values feature(record::Bytes data, Budget &budget) {
             Cursor packed(list.part());
             if (type == 18) {
                 require(packed.bytes.size() % 4 == 0);
-                limit(packed.bytes.size() / 4 > budget.l.values - budget.values);
+                limit(packed.bytes.size() / 4 > budget.limits.values - budget.values);
             }
             while (packed.more()) {
                 budget.value();
@@ -131,6 +147,7 @@ Values feature(record::Bytes data, Budget &budget) {
     }
     return result;
 }
+
 void entries(record::Bytes data, bool temporal, Example &result, Budget &budget) {
     Cursor map(data);
     while (map.more()) {
@@ -141,7 +158,7 @@ void entries(record::Bytes data, bool temporal, Example &result, Budget &budget)
         while (entry.more()) {
             auto field = entry.tag();
             if (field == 10 && !name) {
-                name = entry.text(budget.l.key_bytes);
+                name = entry.text(budget.limits.key_bytes);
             } else if (field == 18 && !value) {
                 value = entry.part();
             } else {
@@ -170,6 +187,7 @@ void entries(record::Bytes data, bool temporal, Example &result, Budget &budget)
         }
     }
 }
+
 /// First measure nested lengths, then emit directly into one payload. No
 /// intermediate copy of encoded images is needed for length prefixes.
 struct Encoder {
@@ -177,10 +195,12 @@ struct Encoder {
     std::vector<uint32_t> lengths = {};
     size_t position = 0, next = 0;
     uint8_t *out = nullptr;
+
     void advance(size_t n) {
-        limit(n > std::min<uint64_t>(INT_MAX, budget.l.shard.payload) - position);
+        limit(n > std::min<uint64_t>(INT_MAX, budget.limits.shard.payload) - position);
         position += n;
     }
+
     void varint(uint64_t n) {
         if (out) {
             out = Output::WriteVarint64ToArray(n, out);
@@ -188,6 +208,7 @@ struct Encoder {
             advance(Output::VarintSize64(n));
         }
     }
+
     void text(std::string_view s) {
         varint(10);
         varint(s.size());
@@ -200,7 +221,9 @@ struct Encoder {
             advance(s.size());
         }
     }
-    template <class Body> void message(uint32_t tag, Body body) {
+
+    template <class Body>
+    void message(uint32_t tag, Body body) {
         varint(tag);
         if (out) {
             varint(lengths[next++]);
@@ -214,6 +237,7 @@ struct Encoder {
         lengths[index] = uint32_t(position - start);
         varint(lengths[index]);
     }
+
     void put(const Values &v) {
         budget.feature();
         if (v.index() == 0) {
@@ -247,6 +271,7 @@ struct Encoder {
             }
         });
     }
+
     void write(const Example &row) {
         message(10, [&] {
             for (auto &[key, v] : row.context) {
@@ -274,13 +299,15 @@ struct Encoder {
         }
     }
 };
+
 } // namespace
-Example read(record::Bytes payload, Kind k, const Limits &l) {
+
+Example read(record::Bytes payload, Kind k, const Limits &limits) {
     kind(k);
-    poll(l);
-    limit(payload.size() > l.shard.payload || payload.size() > INT_MAX);
+    poll(limits);
+    limit(payload.size() > limits.shard.payload || payload.size() > INT_MAX);
     Example row{k};
-    Budget budget{l};
+    Budget budget{limits};
     Cursor root(payload);
     while (root.more()) {
         auto tag = root.tag();
@@ -289,13 +316,14 @@ Example read(record::Bytes payload, Kind k, const Limits &l) {
     }
     return row;
 }
-std::string encode(const Example &row, const Limits &l) {
+
+std::string encode(const Example &row, const Limits &limits) {
     kind(row.kind);
-    poll(l);
+    poll(limits);
     if (row.kind == Kind::example && !row.lists.empty()) {
         throw Invalid("temporal list in Example");
     }
-    Encoder e{{l}};
+    Encoder e{{limits}};
     e.write(row);
     std::string bytes(e.position, '\0');
     e.out = reinterpret_cast<uint8_t *>(bytes.data());
@@ -303,4 +331,5 @@ std::string encode(const Example &row, const Limits &l) {
     e.write(row);
     return bytes;
 }
+
 } // namespace didpix::fmt::tf

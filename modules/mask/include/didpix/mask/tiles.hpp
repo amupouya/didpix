@@ -25,7 +25,9 @@ struct TileBudget {
 class Tiles {
 public:
     Tiles(Shape shape, Shape block, std::vector<Tile> initial = {});
+
     [[nodiscard]] Shape shape() const noexcept { return shape_; }
+
     [[nodiscard]] Shape block() const noexcept { return block_; }
 
     /// Count stored tiles, excluding implicit background.
@@ -82,6 +84,7 @@ public:
         }
         checkpoint(stop);
     }
+
     struct Order {
         bool operator()(Cell a, Cell b) const noexcept;
     };

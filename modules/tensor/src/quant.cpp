@@ -9,7 +9,8 @@ namespace didpix::tensor {
 
 namespace {
 
-template <class Q> std::size_t validate(Quant p, const Writable &dest) {
+template <class Q>
+std::size_t validate(Quant p, const Writable &dest) {
     buf::disjoint(p.scales, dest.footprint());
     buf::disjoint(p.zeros, dest.footprint());
     const auto &layout = dest.layout();
@@ -38,7 +39,8 @@ template <class Q> std::size_t validate(Quant p, const Writable &dest) {
     return inner;
 }
 
-template <class Q> Q encode(double value, std::int64_t zero) {
+template <class Q>
+Q encode(double value, std::int64_t zero) {
     using Limits = std::numeric_limits<Q>;
     if (std::isnan(value)) {
         throw std::range_error("Cannot quantize NaN");
@@ -57,7 +59,8 @@ template <class Q> Q encode(double value, std::int64_t zero) {
     return static_cast<Q>(whole + zero);
 }
 
-template <class R> R real(double value) {
+template <class R>
+R real(double value) {
     if constexpr (std::is_same_v<R, F16>) {
         return half(value);
     } else if constexpr (std::is_same_v<R, BF16>) {

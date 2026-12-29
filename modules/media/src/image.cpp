@@ -8,32 +8,38 @@
 #include <algorithm>
 
 namespace didpix::media {
+
 namespace {
+
 using Color = img::Format;
 using Type = tensor::DType;
 using Data = std::span<const std::byte>;
 
-tensor::Shape shape(ImageInfo i) {
-    if (!i.width || !i.height || i.height > INT_MAX ||
-        i.width > INT_MAX / (tensor::width(i.type) * img::channels(i.color))) {
+tensor::Shape shape(ImageInfo info) {
+    if (!info.width || !info.height || info.height > INT_MAX ||
+        info.width > INT_MAX / (tensor::width(info.type) * img::channels(info.color))) {
         throw Corrupt("Invalid raster dimensions");
     }
-    tensor::Shape s{i.height, i.width};
-    if (i.color != Color::gray) {
-        s.push_back(img::channels(i.color));
+    tensor::Shape s{info.height, info.width};
+    if (info.color != Color::gray) {
+        s.push_back(img::channels(info.color));
     }
     return s;
 }
-Image allocate(ImageInfo info, const Limits &l) {
-    l.checkpoint();
-    return {info, tensor::Tensor(info.type, shape(info), l.decoded)};
+
+Image allocate(ImageInfo info, const Limits &limits) {
+    limits.checkpoint();
+    return {info, tensor::Tensor(info.type, shape(info), limits.decoded)};
 }
+
 void png_ok(int status) {
     if (status) {
         throw Corrupt(spng_strerror(status));
     }
 }
+
 using Png = std::unique_ptr<spng_ctx, decltype(&spng_ctx_free)>;
+
 Png png_context(int flags) {
     Png p(spng_ctx_new(flags), spng_ctx_free);
     if (!p) {
@@ -46,9 +52,10 @@ struct PngReader {
     Png ctx = png_context(0);
     int format = SPNG_FMT_PNG;
     ImageInfo info{};
-    PngReader(Data data, const Limits &l) {
+
+    PngReader(Data data, const Limits &limits) {
         auto p = ctx.get();
-        png_ok(spng_set_chunk_limits(p, l.header, l.header));
+        png_ok(spng_set_chunk_limits(p, limits.header, limits.header));
         png_ok(spng_set_png_buffer(p, data.data(), data.size()));
         spng_ihdr h{};
         png_ok(spng_get_ihdr(p, &h));
@@ -70,30 +77,36 @@ struct PngReader {
             }
         }
     }
-    Image decode(const Limits &l) {
-        auto out = allocate(info, l);
+
+    Image decode(const Limits &limits) {
+        auto out = allocate(info, limits);
         auto dst = out.pixels.write().flat();
         png_ok(spng_decode_image(ctx.get(), dst.data(), dst.size(), format, SPNG_DECODE_TRNS));
         png_ok(spng_decode_chunks(ctx.get()));
-        l.checkpoint();
+        limits.checkpoint();
         return out;
     }
 };
 
 struct Jpeg {
     tjhandle handle;
+
     explicit Jpeg(int mode) : handle(tj3Init(mode)) {
         if (!handle) {
             throw std::bad_alloc();
         }
     }
+
     ~Jpeg() { tj3Destroy(handle); }
+
     Jpeg(const Jpeg &) = delete;
+
     void check(int result) const {
         if (result) {
             throw Corrupt(tj3GetErrorStr(handle));
         }
     }
+
     ImageInfo header(Data b) const {
         check(tj3Set(handle, TJPARAM_STOPONWARNING, 1));
         check(tj3DecompressHeader(handle, reinterpret_cast<const unsigned char *>(b.data()),
@@ -125,9 +138,11 @@ struct Writer {
     Bytes out;
     const Limits &limits;
     std::exception_ptr failure;
+
     static int append(spng_ctx *, void *user, void *src, size_t n) noexcept {
         return write(user, src, n);
     }
+
     static int write(void *user, const void *src, size_t n) noexcept {
         auto &w = *static_cast<Writer *>(user);
         try {
@@ -141,8 +156,9 @@ struct Writer {
         }
     }
 };
-Bytes png_encode(img::View src, const Limits &l) {
-    Writer writer{{}, l, {}};
+
+Bytes png_encode(img::View src, const Limits &limits) {
+    Writer writer{{}, limits, {}};
     auto p = png_context(SPNG_CTX_ENCODER);
     png_ok(spng_set_png_stream(p.get(), Writer::append, &writer));
     spng_ihdr h{};
@@ -154,7 +170,7 @@ Bytes png_encode(img::View src, const Limits &l) {
     auto status = spng_encode_image(p.get(), nullptr, 0, SPNG_FMT_PNG,
                                     SPNG_ENCODE_PROGRESSIVE | SPNG_ENCODE_FINALIZE);
     for (int y = 0; y < src.rows() && !status; ++y) {
-        l.checkpoint();
+        limits.checkpoint();
         auto row = src.row(y);
         status = spng_encode_row(p.get(), row.data(), row.size());
     }
@@ -169,7 +185,7 @@ Bytes png_encode(img::View src, const Limits &l) {
 
 // The simple WebP lossless API discards RGB under fully transparent pixels.
 // Preserve that evidence and send compressed chunks directly to the bounded sink.
-Bytes webp_encode(img::View src, const uint8_t *data, int pitch, Encoding e, const Limits &l) {
+Bytes webp_encode(img::View src, const uint8_t *data, int pitch, Encoding e, const Limits &limits) {
     WebPConfig config;
     WebPPicture pic;
     if (!WebPConfigInit(&config) || !WebPPictureInit(&pic)) {
@@ -182,7 +198,7 @@ Bytes webp_encode(img::View src, const uint8_t *data, int pitch, Encoding e, con
     pic.width = src.cols();
     pic.height = src.rows();
     pic.use_argb = e.lossless;
-    Writer writer{{}, l, {}};
+    Writer writer{{}, limits, {}};
     pic.custom_ptr = &writer;
     pic.writer = [](const uint8_t *bytes, size_t size, const WebPPicture *picture) {
         return Writer::write(picture->custom_ptr, bytes, size) == 0 ? 1 : 0;
@@ -197,7 +213,7 @@ Bytes webp_encode(img::View src, const uint8_t *data, int pitch, Encoding e, con
     return std::move(writer.out);
 }
 
-Bytes compress(img::View src, Encoding e, const Limits &l) {
+Bytes compress(img::View src, Encoding e, const Limits &limits) {
     const auto *data = reinterpret_cast<const uint8_t *>(src.bytes().data());
     uint8_t *raw = nullptr;
     size_t n = 0;
@@ -216,33 +232,35 @@ Bytes compress(img::View src, Encoding e, const Limits &l) {
         owner.reset(raw);
         codec.check(status);
     } else if (e.format == Format::webp && src.format() != Color::gray) {
-        return webp_encode(src, data, pitch, e, l);
+        return webp_encode(src, data, pitch, e, limits);
     } else {
         throw Unsupported("Image output profile");
     }
-    l.check(n, 1, l.encoded);
+    limits.check(n, 1, limits.encoded);
     auto first = reinterpret_cast<const std::byte *>(raw);
     return {first, first + n};
 }
+
 } // namespace
 
 std::size_t ImageInfo::size() const {
     return tensor::Layout(shape(*this)).bytes(type);
 }
 
-Capabilities image_capabilities(Format f) {
-    bool ok = f == Format::png || f == Format::jpeg || f == Format::webp;
+Capabilities image_capabilities(Format format) {
+    bool ok = format == Format::png || format == Format::jpeg || format == Format::webp;
     return {ok, ok};
 }
 
-ImageInfo inspect_image(io::Reader input, const Limits &l) {
-    auto format = probe(input, l);
-    Input prefix(input.window({input.tell(), std::min<std::uint64_t>(input.remaining(), l.header)}),
-                 l);
+ImageInfo inspect_image(io::Reader input, const Limits &limits) {
+    auto format = probe(input, limits);
+    Input prefix(
+        input.window({input.tell(), std::min<std::uint64_t>(input.remaining(), limits.header)}),
+        limits);
     auto b = prefix.bytes();
     switch (format) {
     case Format::png:
-        return PngReader(b, l).info;
+        return PngReader(b, limits).info;
     case Format::jpeg:
         return Jpeg(TJINIT_DECOMPRESS).header(b);
     case Format::webp:
@@ -252,40 +270,40 @@ ImageInfo inspect_image(io::Reader input, const Limits &l) {
     }
 }
 
-Image decode_image(io::Reader input, const Limits &l) {
-    auto f = probe(input, l);
-    Input encoded(input, l);
+Image decode_image(io::Reader input, const Limits &limits) {
+    auto f = probe(input, limits);
+    Input encoded(input, limits);
     auto b = encoded.bytes();
     if (f == Format::png) {
-        return PngReader(b, l).decode(l);
+        return PngReader(b, limits).decode(limits);
     }
     auto p = reinterpret_cast<const uint8_t *>(b.data());
     if (f == Format::jpeg) {
         Jpeg codec(TJINIT_DECOMPRESS);
-        auto out = allocate(codec.header(b), l);
+        auto out = allocate(codec.header(b), limits);
         auto dst = out.pixels.write().flat();
         codec.check(tj3Decompress8(codec.handle, p, b.size(),
                                    reinterpret_cast<uint8_t *>(dst.data()), 0,
                                    out.info.color == Color::gray ? TJPF_GRAY : TJPF_RGB));
-        l.checkpoint();
+        limits.checkpoint();
         return out;
     }
     if (f != Format::webp) {
         throw Unsupported("Unknown still image");
     }
-    auto out = allocate(webp_header(b), l);
+    auto out = allocate(webp_header(b), limits);
     auto dst = out.pixels.write().flat();
     auto decode = out.info.color == Color::rgb ? WebPDecodeRGBInto : WebPDecodeRGBAInto;
     if (!decode(p, b.size(), reinterpret_cast<uint8_t *>(dst.data()), dst.size(),
                 static_cast<int>(out.view().step()))) {
         throw Corrupt("WebP decode failed");
     }
-    l.checkpoint();
+    limits.checkpoint();
     return out;
 }
 
-Bytes encode_image(img::View src, Encoding e, const Limits &l) {
-    l.checkpoint();
+Bytes encode_image(img::View src, Encoding e, const Limits &limits) {
+    limits.checkpoint();
     if (e.quality < 1 || e.quality > 100) {
         throw std::invalid_argument("Quality outside 1..100");
     }
@@ -296,11 +314,12 @@ Bytes encode_image(img::View src, Encoding e, const Limits &l) {
         throw Unsupported("Image precision or pitch");
     }
     if (e.format == Format::png) {
-        return png_encode(src, l);
+        return png_encode(src, limits);
     }
     if (src.dtype() != Type::u8) {
         throw Unsupported("Eight-bit input required");
     }
-    return compress(src, e, l);
+    return compress(src, e, limits);
 }
+
 } // namespace didpix::media

@@ -27,8 +27,12 @@ struct ContourBudget {
 /// Empty windows return no polygons. No partial result is published.
 [[nodiscard]] geo::Polys contours(const mask::Dense &input, mask::Window window,
                                   ContourBudget budget, const std::stop_token &stop = {});
+
+/// Trace cell edges in global coordinates from clipped foreground runs.
 [[nodiscard]] geo::Polys contours(const mask::Runs &input, mask::Window window,
                                   ContourBudget budget, const std::stop_token &stop = {});
+
+/// Join tile seams before classifying outer boundaries and holes.
 [[nodiscard]] geo::Polys contours(const mask::Tiles &input, mask::Window window,
                                   ContourBudget budget, const std::stop_token &stop = {});
 

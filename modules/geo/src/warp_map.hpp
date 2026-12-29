@@ -3,6 +3,7 @@
 #include <didpix/geo/warp.hpp>
 
 namespace didpix::geo::warp_detail {
+
 inline void check(XYXY box) {
     if (validate(box).issue != BoxIssue::none) {
         throw std::invalid_argument("Invalid warp rectangle");

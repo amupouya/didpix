@@ -13,14 +13,18 @@ namespace didpix::tensor {
 /// Synchronous byte borrow. No alignment or typed-object lifetime is assumed.
 /// Storage must outlive the view and all derived views. Strides and origin
 /// count elements. Writable layouts must satisfy buf's separation contract.
-template <class Byte> class BasicView {
+template <class Byte>
+class BasicView {
     static_assert(std::is_same_v<std::remove_const_t<Byte>, std::byte>);
 
 public:
     /// Verify that every reachable element lies inside the supplied bytes.
     BasicView(std::span<Byte> storage, DType type, Layout layout);
+
     [[nodiscard]] const Layout &layout() const & noexcept { return layout_; }
+
     const Layout &layout() const && = delete;
+
     [[nodiscard]] DType dtype() const noexcept { return type_; }
 
     /// Return the entire backing span, including unused prefixes and padding.
@@ -57,8 +61,12 @@ class Tensor {
 public:
     /// Check the payload against max_bytes before allocating storage.
     Tensor(DType type, Shape shape, std::size_t max_bytes, Order order = Order::row);
+
+    /// Borrow a read-only view over the tensor's current allocation.
     [[nodiscard]] View read() const &;
     View read() const && = delete;
+
+    /// Borrow writable storage. Keep the tensor alive and its allocation stable.
     [[nodiscard]] Writable write() &;
 
 private:

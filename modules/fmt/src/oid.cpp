@@ -5,7 +5,9 @@
 #include <set>
 
 namespace didpix::fmt::oid {
+
 namespace {
+
 constexpr Text tables[] = {"images", "classes", "labels", "boxes", "relations", "masks", "points"};
 constexpr Text fields[] = {
     "ImageID,Subset",
@@ -16,42 +18,52 @@ constexpr Text fields[] = {
     "ImageID,LabelName1,LabelName2,RelationLabel,XMin1,XMax1,YMin1,YMax1,XMin2,XMax2,YMin2,YMax2",
     "ImageID,LabelName,MaskPath,BoxID,BoxXMin,BoxXMax,BoxYMin,BoxYMax,PredictedIoU,Clicks",
     "ImageId,Label,Source,TextLabel,X,Y,EstimatedYesNo,YesVotes,NoVotes,UnsureVotes"};
-bool optional(Kind k, size_t i) {
-    return (k == Kind::images && i == 1) || (k == Kind::points && i == 3) ||
-           (k == Kind::masks && i >= 8);
+
+// Only fields optional in this table may be absent from the header. Preserve an unknown value
+// separately from a negative flag.
+bool optional(Kind kind, size_t i) {
+    return (kind == Kind::images && i == 1) || (kind == Kind::points && i == 3) ||
+           (kind == Kind::masks && i >= 8);
 }
+
 bool verified(Text source) {
     return source == "verification" || source == "crowdsource-verification";
 }
+
 bool unit(double n) {
     return n >= 0 && n <= 1;
 }
+
 void valid(geo::XYXY rect, size_t row) {
     if (geo::validate(rect).issue != geo::BoxIssue::none || !unit(rect.x1) || !unit(rect.y1) ||
         !unit(rect.x2) || !unit(rect.y2)) {
         throw Invalid("normalized box", row);
     }
 }
+
 } // namespace
+
 Invalid::Invalid(std::string key, size_t row)
     : std::invalid_argument("Invalid Open Images " + key + " at row " + std::to_string(row)),
       row(row), field(std::move(key)) {}
-Profile profile(Kind k) {
-    if (k < Kind::images || k > Kind::points) {
+
+Profile profile(Kind kind) {
+    if (kind < Kind::images || kind > Kind::points) {
         throw Invalid("table");
     }
-    Profile p{{"open-images", "V7", "csv", "image", std::string(tables[size_t(k)])},
-              "normalized",
-              "x right, y down, corners in [0,1]"};
-    for (auto &o : p.operations) {
-        o = {Status::partial,
-             "Mask pixels and external resources are supplied separately.",
-             "Open Images V7, tests/oid.cpp",
-             {"source", "original columns"},
-             {}};
+    Profile result{{"open-images", "V7", "csv", "image", std::string(tables[size_t(kind)])},
+                   "normalized",
+                   "x right, y down, corners in [0,1]"};
+    for (auto &operation : result.operations) {
+        operation = {Status::partial,
+                     "Mask pixels and external resources are supplied separately.",
+                     "Open Images V7, tests/oid.cpp",
+                     {"source", "original columns"},
+                     {}};
     }
-    return p;
+    return result;
 }
+
 Columns::Columns(Kind k, std::span<const std::string> header) : kind_(k), size_(header.size()) {
     if (k < Kind::images || k > Kind::points) {
         throw Invalid("table");
@@ -80,6 +92,7 @@ Columns::Columns(Kind k, std::span<const std::string> header) : kind_(k), size_(
         names.remove_prefix(end + 1);
     }
 }
+
 Fact Columns::parse(std::span<const std::string> row, size_t index) const {
     if (row.size() != size_) {
         throw Invalid("column count", index);
@@ -174,6 +187,7 @@ Fact Columns::parse(std::span<const std::string> row, size_t index) const {
     }
     throw Invalid("table");
 }
+
 std::optional<ann::Coverage> coverage(Label label, const Ids &ids, const Scope &images,
                                       const Scope &classes) {
     if (images.kind != Entity::sample || classes.kind != Entity::category ||
@@ -196,8 +210,10 @@ std::optional<ann::Coverage> coverage(Label label, const Ids &ids, const Scope &
                                                : ann::Examination::partial,
                          ann::LabelFile::present};
 }
+
 geo::XYXY pixels(const Box &box, geo::Size2 size) {
     valid(box.rect, 0);
     return geo::denormalize(box.rect, size);
 }
+
 } // namespace didpix::fmt::oid

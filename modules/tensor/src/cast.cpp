@@ -12,7 +12,8 @@ namespace {
 // A direct int64 -> double conversion can turn a near tie into an exact
 // bfloat16 midpoint. Preserve discarded low bits in an odd significand
 // before the final nearest-even rounding.
-template <class T> double intermediate(T value) {
+template <class T>
+double intermediate(T value) {
     if constexpr (std::is_integral_v<T> && sizeof(T) == 8) {
         const auto bits = static_cast<std::uint64_t>(value);
         const bool negative = std::cmp_less(value, 0);
@@ -31,7 +32,8 @@ template <class T> double intermediate(T value) {
     return static_cast<double>(value);
 }
 
-template <class T, class U> T to_integer(U value, Overflow policy) {
+template <class T, class U>
+T to_integer(U value, Overflow policy) {
     using Limits = std::numeric_limits<T>;
     bool below, above;
     if constexpr (std::is_integral_v<U>) {
@@ -57,7 +59,8 @@ template <class T, class U> T to_integer(U value, Overflow policy) {
     return below ? Limits::lowest() : Limits::max();
 }
 
-template <class U> Boolean to_boolean(U value) {
+template <class U>
+Boolean to_boolean(U value) {
     if constexpr (std::is_floating_point_v<U>) {
         if (std::isnan(value)) {
             throw std::range_error("NaN to bool");
@@ -66,7 +69,8 @@ template <class U> Boolean to_boolean(U value) {
     return {static_cast<std::uint8_t>(value != 0)};
 }
 
-template <class T, class U> T convert(U value, Overflow policy) {
+template <class T, class U>
+T convert(U value, Overflow policy) {
     if constexpr (std::is_same_v<T, F16>) {
         return half(static_cast<double>(value));
     } else if constexpr (std::is_same_v<T, BF16>) {

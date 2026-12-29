@@ -3,7 +3,9 @@
 #include <algorithm>
 
 namespace didpix::fmt::record {
+
 namespace {
+
 // Two records generated independently with google-crc32c 1.9.1 and Python zlib.
 constexpr uint8_t plain[]{0, 0, 0, 0, 0, 0, 0,   0,   41, 3,  152, 7, 216, 234, 130, 162, 3, 0,
                           0, 0, 0, 0, 0, 0, 176, 153, 73, 14, 65,  0, 66,  217, 46,  176, 91};
@@ -13,10 +15,13 @@ constexpr uint8_t compressed[]{120, 156, 99,  96,  128, 0,  77,  230, 25,  236, 
 constexpr uint8_t gzip[]{31,  139, 8,   0,  0,  0,  0,  0,   0,   3,   99,  96,  128, 0,   77,  230,
                          25,  236, 55,  94, 53, 45, 98, 134, 242, 55,  204, 244, 228, 115, 100, 112,
                          186, 169, 183, 33, 26, 0,  9,  170, 12,  236, 35,  0,   0,   0};
+
 Bytes bytes(std::span<const uint8_t> in) {
     return std::as_bytes(in);
 }
+
 } // namespace
+
 TEST(Record, ReferenceShardsAndNonzeroOrigin) {
     for (auto codec : {Compression::none, Compression::gzip, Compression::zlib}) {
         auto data = codec == Compression::none   ? bytes(plain)
@@ -48,6 +53,7 @@ TEST(Record, ReferenceShardsAndNonzeroOrigin) {
     EXPECT_EQ(r.tell(), 16u);
     EXPECT_THROW((void)Index(r, {.index_bytes = 1}), std::length_error);
 }
+
 TEST(Record, ChecksumsAndTruncationBeforeDelivery) {
     for (unsigned i : {8, 12, 25, 29, 34}) {
         auto raw = std::to_array(plain);
@@ -71,6 +77,7 @@ TEST(Record, ChecksumsAndTruncationBeforeDelivery) {
     EXPECT_EQ(scan(io::Reader(Bytes{})).records, 0u);
     EXPECT_THROW((void)scan(io::Reader(bytes(gzip).first(41)), Compression::gzip), Corrupt);
 }
+
 TEST(Record, ChunkedWritingAndConcatenatedGzip) {
     std::vector<std::byte> out;
     auto sink = [&](Bytes b) { out.insert(out.end(), b.begin(), b.end()); };
@@ -95,6 +102,7 @@ TEST(Record, ChunkedWritingAndConcatenatedGzip) {
     EXPECT_EQ(info.records, 2u);
     EXPECT_EQ(info.inflated, 200038u);
 }
+
 TEST(Record, CancelledAndFailedSinksDoNotResume) {
     std::stop_source stop;
     stop.request_stop();
@@ -113,4 +121,5 @@ TEST(Record, CancelledAndFailedSinksDoNotResume) {
     EXPECT_THROW(bounded.add({}), std::length_error);
     EXPECT_EQ(calls, 1u);
 }
+
 } // namespace didpix::fmt::record

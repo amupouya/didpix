@@ -45,7 +45,8 @@ BasicView<Byte>::BasicView(std::span<Byte> storage, DType type, Layout layout)
     }
 }
 
-template <class Byte> std::span<Byte> BasicView<Byte>::flat() const {
+template <class Byte>
+std::span<Byte> BasicView<Byte>::flat() const {
     if (!layout_.compact()) {
         throw std::invalid_argument("Expected row-major tensor");
     }
@@ -58,11 +59,13 @@ std::span<Byte> BasicView<Byte>::at(std::span<const std::size_t> index) const {
     return storage_.subspan(layout_.offset(index) * item, item);
 }
 
-template <class Byte> BasicView<Byte> BasicView<Byte>::rebind(Layout layout) const {
+template <class Byte>
+BasicView<Byte> BasicView<Byte>::rebind(Layout layout) const {
     return {storage_, type_, std::move(layout)};
 }
 
-template <class Byte> View BasicView<Byte>::read() const {
+template <class Byte>
+View BasicView<Byte>::read() const {
     return {storage_, type_, layout_};
 }
 

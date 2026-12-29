@@ -27,7 +27,8 @@ namespace didpix::buf {
 }
 
 /// Exact storage in bytes for count adjacent objects of T.
-template <class T> [[nodiscard]] constexpr std::size_t bytes(std::size_t count) {
+template <class T>
+[[nodiscard]] constexpr std::size_t bytes(std::size_t count) {
     return mul(count, sizeof(T));
 }
 

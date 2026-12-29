@@ -17,6 +17,8 @@ struct Overlap {
 
 /// Compare equal logical shapes, independent of strides or run layout.
 [[nodiscard]] Overlap overlap(const Dense &a, const Dense &b, const std::stop_token &stop = {});
+
+/// Compute intersection and union directly from ordered foreground spans.
 [[nodiscard]] Overlap overlap(const Runs &a, const Runs &b, const std::stop_token &stop = {});
 
 /// For different partitions the workspace caps apply separately to each
