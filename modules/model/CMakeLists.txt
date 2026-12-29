@@ -28,3 +28,11 @@ didpix_library(model.graph
     SOURCES src/graph.cpp src/graph_weights.cpp src/graph.hpp
     TESTS tests/graph.cpp
 )
+
+didpix_declare(model.inspect model.graph model.signature tensor.layout)
+didpix_library(model.inspect
+    PUBLIC model.graph model.signature tensor.layout
+    HEADERS include/didpix/model/inspect.hpp
+    SOURCES src/inspect.cpp
+    TESTS tests/inspect.cpp
+)
