@@ -44,11 +44,20 @@ function(didpix_declare name)
         set(edges_fmt.openlabel fmt.profile fmt.loss io.reader io.stream geo.coords geo.boxes geo.obb geo.frames geo.cuboids)
         set(allowed_fmt_edges ${edges_${name}})
     endif()
+    # The pipeline may use only its declared providers. Pure graph and sampling
+    # code must also build without any other DidPix component.
+    if(name MATCHES "^pipe($|[.])")
+        set(edges_pipe buf tensor geo mask raster img scene ann)
+        set(edges_pipe.graph "")
+        set(edges_pipe.sample "")
+        set(allowed_pipe_edges ${edges_${name}})
+    endif()
     foreach(dep IN LISTS ARGN)
         if(NOT dep IN_LIST known)
             message(FATAL_ERROR "Unknown or cyclic dependency: ${name} -> ${dep}")
         endif()
         if(dep MATCHES "^apps[.]" OR
+           (name MATCHES "^pipe($|[.])" AND NOT dep IN_LIST allowed_pipe_edges) OR
            (name MATCHES "^fmt($|[.])" AND NOT dep IN_LIST allowed_fmt_edges) OR
            (name MATCHES "^data($|[.])" AND NOT dep IN_LIST allowed_data_edges) OR
            (name MATCHES "^media($|[.])" AND NOT dep MATCHES "^(buf$|io($|[.])|tensor($|[.])|scene($|[.])|img($|[.])|media[.])") OR
