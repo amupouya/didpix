@@ -1,0 +1,31 @@
+#include <didpix/apps/annotator/schema.hpp>
+#include <gtest/gtest.h>
+
+namespace didpix::apps::annotator {
+
+TEST(Schema, RenameAndMergeIdentifyEveryAffectedSplit) {
+    ann::Schema from(1, {{1, "car"}, {2, "bus"}, {3, "tree"}}),
+        to(2, {{1, "vehicle", {"car"}}, {3, "tree"}});
+    ann::ClassMap merge{2, 1};
+    Assignment rows[]{{{}, 1, 1, 1}, {{}, 1, 2, 2}, {{}, 1, 3, 2}, {{}, 1, 2, {}}};
+    auto r = impact(from, to, {&merge, 1}, rows);
+    ASSERT_EQ(r.affected.size(), 3u);
+    EXPECT_EQ(r.affected[0].split, 1u);
+    EXPECT_EQ(r.affected[1].split, 2u);
+    ASSERT_EQ(r.remap.size(), 2u);
+    EXPECT_EQ(r.remap[0].label, 2u);
+    EXPECT_EQ(to.resolve("car")->id, 1u);
+}
+
+TEST(Schema, AmbiguousClassRequiresReassignmentAndStaleRowsFail) {
+    ann::Schema a(1, {{1, "object"}}), b(2, {{2, "cat"}, {3, "dog"}});
+    ann::ClassMap map[]{{1, 2}, {1, 3}};
+    Assignment row{{}, 1, 1};
+    auto r = impact(a, b, map, {&row, 1});
+    EXPECT_EQ(r.migration.changes[0].mapping, ann::Mapping::split);
+    EXPECT_EQ(r.remap.size(), 1u);
+    row.version = 2;
+    EXPECT_THROW((void)impact(a, b, map, {&row, 1}), std::invalid_argument);
+}
+
+} // namespace didpix::apps::annotator

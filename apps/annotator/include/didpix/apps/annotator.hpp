@@ -5,3 +5,4 @@
 
 #include <didpix/apps/annotator/view.hpp>
 #include <didpix/apps/annotator/gallery.hpp>
+#include <didpix/apps/annotator/schema.hpp>
