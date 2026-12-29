@@ -35,6 +35,12 @@ function(didpix_check_includes owner root file)
         if(header MATCHES "^geos(_c[.]h$|/)" AND
            (NOT owner STREQUAL "geo.polys" OR file IN_LIST api OR NOT file MATCHES "^src/"))
             message(FATAL_ERROR "Private geometry backend in ${path}: ${header}")
+        elseif(header MATCHES "^(onnxruntime.*[.]h|onnx[.]pb[.]h|openssl/)" AND
+               (file IN_LIST api OR NOT file MATCHES "^src/" OR
+                (header MATCHES "^onnxruntime" AND NOT owner STREQUAL "model.backend") OR
+                (header MATCHES "^onnx[.]" AND NOT owner STREQUAL "model.graph") OR
+                (header MATCHES "^openssl/" AND NOT owner STREQUAL "model.meta")))
+            message(FATAL_ERROR "Private model backend in ${path}: ${header}")
         elseif(header MATCHES "^opencv2/" AND NOT image_backend)
             message(FATAL_ERROR "Private image backend in ${path}: ${header}")
         elseif(header MATCHES "^(spng[.]h|png[.]h|turbojpeg[.]h|tiffio[.]h|webp/|zip[.]h|laszip/|assimp/|libav(codec|format|util|device)/|libswscale/)" AND
@@ -98,6 +104,12 @@ function(didpix_verify_links)
                     list(APPEND allowed ${private})
                     if(name STREQUAL "geo.polys")
                         set(backend GEOS::geos_c)
+                    elseif(name STREQUAL "model.meta")
+                        set(backend OpenSSL::Crypto)
+                    elseif(name STREQUAL "model.graph")
+                        set(backend protobuf::libprotobuf-lite)
+                    elseif(name STREQUAL "model.backend")
+                        set(backend didpix_ort)
                     elseif(name STREQUAL "pipe.batch")
                         set(backend Threads::Threads)
                     elseif(name MATCHES "^fmt[.]")

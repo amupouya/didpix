@@ -7,6 +7,12 @@ function(didpix_declare name)
     if(name IN_LIST known)
         message(FATAL_ERROR "Duplicate component: ${name}")
     endif()
+    # Model execution stays independent of pipelines, annotations and prediction.
+    if(name MATCHES "^model($|[.])")
+        set(edges_model io tensor)
+        set(edges_model.signature tensor.layout)
+        set(allowed_model_edges ${edges_${name}})
+    endif()
     # Keep dataset consumers independent of application and storage targets.
     if(name MATCHES "^data($|[.])")
         set(edges_data ann scene)
@@ -78,6 +84,7 @@ function(didpix_declare name)
             message(FATAL_ERROR "Unknown or cyclic dependency: ${name} -> ${dep}")
         endif()
         if(dep MATCHES "^apps[.]" OR
+           (name MATCHES "^model($|[.])" AND NOT dep IN_LIST allowed_model_edges) OR
            (name MATCHES "^pipe($|[.])" AND NOT dep IN_LIST allowed_pipe_edges) OR
            (name MATCHES "^fmt($|[.])" AND NOT dep IN_LIST allowed_fmt_edges) OR
            (name MATCHES "^data($|[.])" AND NOT dep IN_LIST allowed_data_edges) OR
@@ -133,7 +140,7 @@ function(didpix_build)
     get_property(owners GLOBAL PROPERTY DIDPIX_OWNERS)
     set(wanted ${DIDPIX_COMPONENTS})
     # A domain selection builds its families, without an umbrella link edge.
-    foreach(domain geo mask raster tensor img io scene ann data media fmt pipe)
+    foreach(domain geo mask raster tensor img io scene ann data media fmt pipe model)
         if(domain IN_LIST wanted)
             list(REMOVE_ITEM wanted ${domain})
             set(families ${owners})
