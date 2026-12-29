@@ -40,3 +40,12 @@ didpix_library(fmt.rle
     SOURCES src/rle.cpp src/rle_wire.cpp src/rle_wire.hpp
     TESTS tests/rle.cpp
 )
+
+didpix_declare(fmt.record io.range io.reader io.stream)
+didpix_library(fmt.record
+    PUBLIC io.range io.reader io.stream
+    BACKEND cmake/parsers.cmake
+    HEADERS include/didpix/fmt/record.hpp
+    SOURCES src/record.cpp src/record_write.cpp src/record_codec.hpp
+    TESTS tests/record.cpp
+)

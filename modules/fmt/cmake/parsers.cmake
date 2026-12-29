@@ -1,0 +1,18 @@
+# Search only when a selected format needs a private parser.
+set(DIDPIX_FMT_ROOT "$ENV{VIRTUAL_ENV}/opt/fmt" CACHE PATH "Optional dataset parser SDK prefix")
+add_library(didpix_parsers_${name} INTERFACE IMPORTED)
+
+function(fmt_backend library header)
+    find_path(DIDPIX_FMT_${library}_INCLUDE NAMES "${header}"
+        HINTS "${DIDPIX_FMT_ROOT}/include" REQUIRED)
+    find_library(DIDPIX_FMT_${library}_LIB NAMES "${library}" ${ARGN}
+        HINTS "${DIDPIX_FMT_ROOT}/lib" REQUIRED)
+    target_include_directories(didpix_parsers_${name} SYSTEM INTERFACE "${DIDPIX_FMT_${library}_INCLUDE}")
+    target_link_libraries(didpix_parsers_${name} INTERFACE "${DIDPIX_FMT_${library}_LIB}")
+endfunction()
+
+if(name STREQUAL "fmt.record")
+    fmt_backend(crc32c crc32c/crc32c.h)
+    fmt_backend(z zlib.h zlib zlibstatic)
+endif()
+target_link_libraries(didpix_${name} PRIVATE didpix_parsers_${name})
