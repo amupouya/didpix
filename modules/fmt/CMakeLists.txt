@@ -129,3 +129,11 @@ didpix_library(fmt.custom
     SOURCES src/custom.cpp src/custom.hpp src/custom_json.cpp src/custom_csv.cpp src/custom_rows.cpp
     TESTS tests/custom.cpp tests/custom_rows.cpp
 )
+
+didpix_declare(fmt.kitti fmt.profile fmt.layout fmt.loss io.reader io.stream geo.boxes geo.coords geo.cuboids geo.frames)
+didpix_library(fmt.kitti
+    PUBLIC fmt.profile fmt.layout fmt.loss io.reader io.stream geo.boxes geo.coords geo.cuboids geo.frames
+    HEADERS include/didpix/fmt/kitti.hpp
+    SOURCES src/kitti.cpp src/kitti.hpp src/kitti_text.cpp src/kitti_calib.cpp
+    TESTS tests/kitti.cpp
+)
