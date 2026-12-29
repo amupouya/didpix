@@ -8,3 +8,4 @@
 #include <didpix/apps/cleaner/keep.hpp>
 #include <didpix/apps/cleaner/quarantine.hpp>
 #include <didpix/apps/cleaner/spatial.hpp>
+#include <didpix/apps/cleaner/correct.hpp>
