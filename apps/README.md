@@ -6,8 +6,37 @@ the result through a terminal, an API or an editor. The host application owns
 project persistence, including autosave, conflict checks against saved revisions
 and recovery after a restart. Workflows accept inputs in memory.
 
-**Status · dev** — The 16 directories below contain CMake declarations of
-allowed dependencies. They do not create build targets or executables yet.
+**Status · dev** — Explorer is a C++20 library. The other 15 tools have
+dependency declarations only.
+
+## Explorer
+
+Link `didpix::apps.explorer` and include `<didpix/apps/explorer.hpp>`.
+For a selective build set `DIDPIX_COMPONENTS=apps.explorer`. The host supplies
+the file inventory, format evidence and access to requested resources.
+
+```cpp
+#include <didpix/apps/explorer.hpp>
+
+didpix::data::Selection wide_images(const didpix::data::Snapshot &dataset) {
+    namespace explorer = didpix::apps::explorer;
+    explorer::Query query{.role = 1, .width = {{1920, 3841}}};
+    auto visible = explorer::page(dataset, query, 32);
+    return explorer::select(visible);
+}
+```
+
+This returns just the first page of matches with known widths in [1920, 3841).
+Follow `next` even after an empty page. The scan budget may have been reached.
+Use `collect` for an explicit full scan of a complete snapshot.
+A consumer can reopen a saved `data::Selection` without linking Explorer.
+
+| Operation | Behavior |
+| --- | --- |
+| [Inventory](explorer/include/didpix/apps/explorer/inventory.hpp) | Compare supplied layout rules, inspect format evidence and apply versioned index updates. Inspect partial read support before importing. |
+| [Preview](explorer/include/didpix/apps/explorer/preview.hpp) | Request an image or depth plane. TIFF decodes intersecting blocks. PNG, JPEG and WebP decode a bounded frame. Render with EXIF orientation once. Keep overlays in original coordinates and link sensor views by source ID. |
+| [Search](explorer/include/didpix/apps/explorer/search.hpp) | Count classes on a page, compare snapshots and rank perceptual hashes from a selected cohort. A low distance is a candidate for inspection. |
+| [Handoff](explorer/include/didpix/apps/explorer/handoff.hpp) | Inspect changed, missing or ambiguous subjects before reusing a queue. |
 
 ## Example · Doctor
 
@@ -17,7 +46,7 @@ Doctor would combine those answers with the sample ID, report the issue and
 offer a repair preview. The user could inspect the finding before applying a
 change. The same geometry operation remains available to other workflows.
 
-## Planned tools
+## Tool catalog
 
 | Tool | Question it helps answer |
 | --- | --- |
