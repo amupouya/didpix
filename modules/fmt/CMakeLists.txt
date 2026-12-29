@@ -93,3 +93,12 @@ didpix_library(fmt.labelme
     SOURCES src/labelme.cpp src/labelme.hpp src/labelme_json.cpp src/labelme_write.cpp src/labelme_bind.cpp
     TESTS tests/labelme.cpp
 )
+
+didpix_declare(fmt.cvat fmt.profile fmt.layout fmt.ids fmt.loss fmt.rle io.reader io.stream ann.object ann.schema ann.shape ann.track ann.visibility scene.clock scene.sensor geo.boxes geo.coords geo.obb geo.polys mask.dense mask.runs)
+didpix_library(fmt.cvat
+    PUBLIC fmt.profile fmt.layout fmt.ids fmt.loss fmt.rle io.reader io.stream ann.object ann.schema ann.shape ann.track ann.visibility scene.clock scene.sensor geo.boxes geo.coords geo.obb geo.polys mask.dense mask.runs
+    BACKEND cmake/parsers.cmake
+    HEADERS include/didpix/fmt/cvat.hpp
+    SOURCES src/cvat.cpp src/cvat.hpp src/cvat_read.cpp src/cvat_write.cpp src/cvat_bind.cpp src/cvat_meta.cpp
+    TESTS tests/cvat.cpp tests/cvat_track.cpp
+)

@@ -16,7 +16,7 @@ if(name STREQUAL "fmt.record")
     fmt_backend(z zlib.h zlib zlibstatic)
 elseif(name STREQUAL "fmt.yolo")
     fmt_backend(yaml yaml.h)
-elseif(name STREQUAL "fmt.voc")
+elseif(name MATCHES "^fmt[.](voc|cvat)$")
     find_path(DIDPIX_FMT_XML_INCLUDE libxml/xmlreader.h
         HINTS "${DIDPIX_FMT_ROOT}/include" PATH_SUFFIXES libxml2 REQUIRED)
     find_library(DIDPIX_FMT_XML_LIB NAMES xml2 libxml2 HINTS "${DIDPIX_FMT_ROOT}/lib" REQUIRED)
