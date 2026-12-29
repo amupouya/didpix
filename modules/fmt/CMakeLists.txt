@@ -102,3 +102,12 @@ didpix_library(fmt.cvat
     SOURCES src/cvat.cpp src/cvat.hpp src/cvat_read.cpp src/cvat_write.cpp src/cvat_bind.cpp src/cvat_meta.cpp
     TESTS tests/cvat.cpp tests/cvat_track.cpp
 )
+
+didpix_declare(fmt.oid fmt.profile fmt.layout fmt.ids fmt.loss io.reader io.stream ann.coverage ann.schema ann.object geo.coords geo.boxes)
+didpix_library(fmt.oid
+    PUBLIC fmt.profile fmt.layout fmt.ids fmt.loss io.reader io.stream ann.coverage ann.schema ann.object geo.coords geo.boxes
+    BACKEND cmake/parsers.cmake
+    HEADERS include/didpix/fmt/oid.hpp
+    SOURCES src/oid.cpp src/oid_csv.cpp src/oid_join.cpp src/oid_tree.cpp src/delimited.hpp
+    TESTS tests/oid.cpp
+)
