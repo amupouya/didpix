@@ -44,3 +44,13 @@ didpix_library(model.compat
     SOURCES src/compat.cpp
     TESTS tests/compat.cpp
 )
+
+didpix_declare(model.backend model.compat model.graph model.meta tensor.view tensor.layout io.reader)
+didpix_library(model.backend
+    BACKEND cmake/ort.cmake
+    PUBLIC model.compat model.graph model.meta tensor.view tensor.layout
+    PRIVATE io.reader
+    HEADERS include/didpix/model/backend.hpp
+    SOURCES src/backend.cpp src/backend_ort.cpp
+    TESTS tests/backend.cpp
+)
