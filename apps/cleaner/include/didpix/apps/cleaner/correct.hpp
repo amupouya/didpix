@@ -8,6 +8,7 @@
 #include <didpix/pipe/labels.hpp>
 
 namespace didpix::apps::cleaner {
+
 struct Correction {
     unsigned orientation = 1;
     std::optional<geo::Extent2> size = {};
@@ -28,4 +29,5 @@ struct Corrected {
 [[nodiscard]] Corrected correct(pipe::Origin origin, media::Image image,
                                 std::span<const pipe::Label> labels, Correction options = {},
                                 media::Limits limits = {}, pipe::LabelLimits label_limits = {});
+
 } // namespace didpix::apps::cleaner

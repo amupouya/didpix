@@ -8,6 +8,7 @@
 #include <didpix/scene/depth.hpp>
 
 namespace didpix::apps::cleaner {
+
 enum class Fault { nonfinite, duplicate, isolated, invalid_depth, unmeasured, misaligned };
 
 /// A review suggestion keeps the original element ID. It never replaces a
@@ -31,4 +32,5 @@ struct Finding {
                                           std::span<const scene::Reading> input,
                                           std::span<const scene::Reading> reference = {},
                                           double tolerance_m = .05, data::Limits limits = {});
+
 } // namespace didpix::apps::cleaner

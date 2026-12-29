@@ -6,6 +6,7 @@
 #include <didpix/apps/cleaner/duplicates.hpp>
 
 namespace didpix::apps::cleaner {
+
 /// Supply every reviewed object, including objects without class assignments.
 /// Document and object IDs must share one namespace within the cohort.
 struct Copy {
@@ -32,4 +33,5 @@ struct Choice {
 /// Rank a connected inspection group. Near matches never authorize removal.
 [[nodiscard]] Choice keep(std::span<const Copy> copies, std::span<const Comparison> evidence,
                           data::Limits limits = {});
+
 } // namespace didpix::apps::cleaner

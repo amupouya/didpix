@@ -5,7 +5,9 @@
 #include <tuple>
 
 namespace didpix::apps::cleaner {
+
 namespace {
+
 using Cell = std::array<std::int64_t, 3>;
 
 struct Row {
@@ -47,6 +49,7 @@ bool supported(const Row &row, std::span<const Row> rows, std::span<const scene:
     }
     return false;
 }
+
 } // namespace
 
 std::vector<Finding> points(std::span<const scene::Point> input, double radius, size_t neighbors,
@@ -146,4 +149,5 @@ std::vector<Finding> depths(scene::Source source, scene::Id first,
     }
     return out;
 }
+
 } // namespace didpix::apps::cleaner

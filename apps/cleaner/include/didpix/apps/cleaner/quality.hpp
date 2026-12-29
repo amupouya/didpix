@@ -6,6 +6,7 @@
 #include <didpix/img/quality.hpp>
 
 namespace didpix::apps::cleaner {
+
 /// Cutoffs include the boundary pixel. Flag only strict violations of the limits.
 struct Thresholds {
     int dark = 5, bright = 250;
@@ -21,4 +22,5 @@ struct Quality {
 /// Measure a gray u8 plane. Thresholds should be calibrated for the source domain.
 [[nodiscard]] Quality quality(img::View gray, Thresholds thresholds = {},
                               std::stop_token stop = {});
+
 } // namespace didpix::apps::cleaner

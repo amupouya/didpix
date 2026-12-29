@@ -7,6 +7,7 @@
 #include <functional>
 
 namespace didpix::apps::cleaner {
+
 /// One immutable source and destination per origin. Without an explicit
 /// override, apply the stored EXIF orientation once before dropping metadata.
 struct Job {
@@ -45,4 +46,5 @@ using Reopen = std::function<Readback(pipe::Origin)>;
 /// Only the host can recheck pinned revisions and publish the collection.
 [[nodiscard]] Batch run(std::span<const Job> jobs, const Stage &stage, const Reopen &reopen,
                         Budget budget = {});
+
 } // namespace didpix::apps::cleaner

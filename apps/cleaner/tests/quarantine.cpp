@@ -2,6 +2,7 @@
 #include <gtest/gtest.h>
 
 namespace didpix::apps::cleaner {
+
 TEST(Quarantine, RestoreOriginalDocumentAndSampleCorrespondence) {
     data::Document doc{{3, 7}, 1};
     data::Sample row{.ref = {{1, 2}, 4}, .locator = "a.png", .documents = {&doc, 1}};
@@ -41,4 +42,5 @@ TEST(Quarantine, RejectMissingReviewOrWrongSurvivor) {
     EXPECT_THROW((void)quarantine(base, a, copies, copies[0].ref, {&pair, 1}),
                  std::invalid_argument);
 }
+
 } // namespace didpix::apps::cleaner

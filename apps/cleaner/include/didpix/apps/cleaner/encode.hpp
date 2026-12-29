@@ -7,6 +7,7 @@
 #include <didpix/media/meta.hpp>
 
 namespace didpix::apps::cleaner {
+
 /// Options describe a new stream. No metadata or encoded blocks are copied.
 /// A lossy stream requires an explicit positive PSNR floor for verification.
 struct Output {
@@ -18,4 +19,5 @@ struct Output {
 void validate(Output output);
 /// Re-encode stored pixels. Apply orientation and any color conversion first.
 [[nodiscard]] media::Bytes encode(img::View source, Output output = {}, media::Limits limits = {});
+
 } // namespace didpix::apps::cleaner

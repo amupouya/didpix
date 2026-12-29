@@ -3,7 +3,9 @@
 #include <climits>
 
 namespace didpix::apps::cleaner {
+
 namespace {
+
 unsigned inspect(const Job &job, const Budget &budget) {
     const auto &limits = budget.media;
     limits.checkpoint();
@@ -11,6 +13,7 @@ unsigned inspect(const Job &job, const Budget &budget) {
     limits.check(job.source.remaining(), 1, limits.encoded);
     auto info = media::inspect_image(job.source, limits);
     limits.check(info.size(), 1, limits.decoded);
+    const auto stored = info;
     auto meta = media::metadata(job.source, limits);
     auto orientation = job.orientation.value_or(meta.orientation.value_or(1));
     if (orientation < 1 || orientation > 8 || job.sample > img::Sample::lanczos) {
@@ -39,6 +42,15 @@ unsigned inspect(const Job &job, const Budget &budget) {
             label.shape.space.kind != ann::SpaceKind::edges) {
             throw std::invalid_argument("Mismatched annotation origin or space");
         }
+        // A clipped polyline has no area-based visibility score. Check its
+        // vertices in the stored frame before applying the image transform.
+        if (std::holds_alternative<ann::Line>(label.shape.geometry)) {
+            const auto box = ann::bounds(label.shape.geometry);
+            if (!box || box->x1 < 0 || box->y1 < 0 || box->x2 > stored.width ||
+                box->y2 > stored.height) {
+                throw std::invalid_argument("Line clipping requires review");
+            }
+        }
     }
     return orientation;
 }
@@ -59,6 +71,7 @@ std::vector<unsigned> preflight(std::span<const Job> jobs, const Budget &budget)
     }
     return orientations;
 }
+
 } // namespace
 
 Batch run(std::span<const Job> jobs, const Stage &stage, const Reopen &reopen, Budget budget) {
@@ -100,4 +113,5 @@ Batch run(std::span<const Job> jobs, const Stage &stage, const Reopen &reopen, B
     }
     return result;
 }
+
 } // namespace didpix::apps::cleaner

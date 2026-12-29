@@ -7,6 +7,7 @@
 #include <didpix/data/change.hpp>
 
 namespace didpix::apps::cleaner {
+
 /// Pin the approved base and next manifest. If the dataset has versioned
 /// partitions or group tables, supply their checked replacements as well.
 struct Approval {
@@ -25,4 +26,5 @@ struct Approval {
                                        std::optional<data::Ref> keeper = {},
                                        std::span<const Comparison> evidence = {},
                                        data::Limits limits = {});
+
 } // namespace didpix::apps::cleaner

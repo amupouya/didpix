@@ -7,6 +7,7 @@
 #include <didpix/apps/cleaner/encode.hpp>
 
 namespace didpix::apps::cleaner {
+
 /// Independent readback of a staged image and its ordered label records.
 struct Readback {
     pipe::Origin origin;
@@ -29,4 +30,5 @@ struct Check {
 [[nodiscard]] Check verify(const Corrected &expected, Output policy,
                            std::span<const std::byte> encoded, const Readback &staged,
                            media::Limits limits = {});
+
 } // namespace didpix::apps::cleaner

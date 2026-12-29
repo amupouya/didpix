@@ -2,6 +2,7 @@
 #include <cmath>
 
 namespace didpix::apps::cleaner {
+
 void validate(Output output) {
     const auto &policy = output.codec;
     if (policy.quality < 1 || policy.quality > 100) {
@@ -29,4 +30,5 @@ media::Bytes encode(img::View source, Output output, media::Limits limits) {
     validate(output);
     return media::encode_image(source, output.codec, limits);
 }
+
 } // namespace didpix::apps::cleaner

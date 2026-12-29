@@ -1,6 +1,7 @@
 #include <didpix/apps/cleaner/quarantine.hpp>
 
 namespace didpix::apps::cleaner {
+
 data::Preview quarantine(const data::Dataset &base, const Approval &approval,
                          std::span<const Copy> copies, std::optional<data::Ref> keeper,
                          std::span<const Comparison> evidence, data::Limits limits) {
@@ -56,4 +57,5 @@ data::Preview quarantine(const data::Dataset &base, const Approval &approval,
             {approval.operation, approval.expected, approval.next, writes, approval.tables, true},
             limits};
 }
+
 } // namespace didpix::apps::cleaner

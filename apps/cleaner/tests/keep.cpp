@@ -2,9 +2,12 @@
 #include <gtest/gtest.h>
 
 namespace didpix::apps::cleaner {
+
 namespace {
+
 constexpr data::Ref a{{1, 1}, 2}, b{{1, 2}, 1};
 constexpr Comparison equal{{a, b, 0}, Match::exact, std::numeric_limits<double>::infinity()};
+
 } // namespace
 
 TEST(Keep, SoleReviewOverridesSharpness) {
@@ -30,4 +33,14 @@ TEST(Keep, IncompleteAndNearOnlyAreReviewOnly) {
     EXPECT_FALSE(keep(copies, {&equal, 1}).representative);
     EXPECT_THROW((void)keep(copies, {}), std::invalid_argument);
 }
+
+TEST(Keep, RejectContradictoryOrUnmeasuredCopies) {
+    Copy copies[]{{b, 20, {}, true}, {a, 20, {}, true}};
+    Comparison conflict[]{equal, {{b, a, 0}, Match::different, 2}};
+    EXPECT_THROW((void)keep(copies, conflict), std::invalid_argument);
+    auto unsupported = equal;
+    unsupported.psnr = 30;
+    EXPECT_THROW((void)keep(copies, {&unsupported, 1}), std::invalid_argument);
+}
+
 } // namespace didpix::apps::cleaner

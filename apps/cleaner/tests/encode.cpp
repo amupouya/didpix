@@ -2,6 +2,7 @@
 #include <gtest/gtest.h>
 
 namespace didpix::apps::cleaner {
+
 TEST(Encode, FreshPayloadForEachCodec) {
     tensor::Tensor rgb(img::DType::u8, {3, 4, 3}, 36);
     img::View src(rgb.read(), img::Format::rgb);
@@ -27,4 +28,5 @@ TEST(Encode, LossMustBeExplicitAndFormatsCannotDropAlphaSilently) {
     EXPECT_THROW((void)encode(src, {{media::Format::jpeg, 90, false}, 32}), media::Unsupported);
     EXPECT_THROW((void)encode(src, {}, {.encoded = 10}), std::length_error);
 }
+
 } // namespace didpix::apps::cleaner

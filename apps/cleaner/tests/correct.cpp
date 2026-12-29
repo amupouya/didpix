@@ -3,7 +3,9 @@
 #include <array>
 
 namespace didpix::apps::cleaner {
+
 namespace {
+
 media::Image sample() {
     media::Image image{{3, 2, img::Format::gray, img::DType::u8}, {img::DType::u8, {2, 3}, 6}};
     unsigned char i = 0;
@@ -12,6 +14,7 @@ media::Image sample() {
     }
     return image;
 }
+
 } // namespace
 
 TEST(Correct, RotateThenDoubleBothAxes) {
@@ -41,4 +44,5 @@ TEST(Correct, AllExifCornersAndRejection) {
     EXPECT_THROW((void)correct({}, sample(), {}, {1, geo::Extent2{4, 4}}, {.decoded = 8}),
                  std::length_error);
 }
+
 } // namespace didpix::apps::cleaner

@@ -4,6 +4,7 @@
 #include <cmath>
 
 namespace didpix::apps::cleaner {
+
 Print fingerprint(data::Ref ref, img::View gray) {
     return {ref, img::phash(gray)};
 }
@@ -78,6 +79,12 @@ data::Components groups(std::span<const data::Ref> samples, std::span<const Comp
     std::vector<data::Membership> links;
     size_t bytes = 0;
     for (auto &r : results) {
+        const auto &pair = r.pair;
+        if (pair.first.key == pair.second.key || pair.distance < 0 || pair.distance > 64 ||
+            r.match > Match::exact || !(r.psnr >= 0) ||
+            (r.match == Match::exact) != std::isinf(r.psnr)) {
+            throw std::invalid_argument("Inconsistent duplicate evidence");
+        }
         if (r.match != Match::exact && !(include_near && r.match == Match::near)) {
             continue;
         }
@@ -87,6 +94,19 @@ data::Components groups(std::span<const data::Ref> samples, std::span<const Comp
         links.push_back({group, r.pair.second, group.id});
     }
     constexpr data::Relation relation = data::Relation::duplicate;
-    return {samples, links, {&relation, 1}, limits};
+    limits.bytes -= bytes;
+    data::Components graph(samples, links, {&relation, 1}, limits);
+    // Exact equality is transitive. A contradictory measurement anywhere
+    // in the component invalidates it, even if the pair is not a tree edge.
+    if (!include_near) {
+        for (const auto &result : results) {
+            if (result.match != Match::exact &&
+                graph.leader(result.pair.first) == graph.leader(result.pair.second)) {
+                throw std::invalid_argument("Conflicting pixel comparisons");
+            }
+        }
+    }
+    return graph;
 }
+
 } // namespace didpix::apps::cleaner

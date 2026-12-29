@@ -2,7 +2,9 @@
 #include <climits>
 
 namespace didpix::apps::cleaner {
+
 namespace {
+
 media::Image allocate(media::ImageInfo info, const media::Limits &limits) {
     if (!info.width || !info.height || info.width > INT_MAX || info.height > INT_MAX) {
         throw std::invalid_argument("Invalid image extent");
@@ -13,6 +15,7 @@ media::Image allocate(media::ImageInfo info, const media::Limits &limits) {
     }
     return {info, {info.type, std::move(shape), limits.decoded}};
 }
+
 } // namespace
 
 Corrected correct(pipe::Origin origin, media::Image image, std::span<const pipe::Label> labels,
@@ -67,4 +70,5 @@ Corrected correct(pipe::Origin origin, media::Image image, std::span<const pipe:
     limits.checkpoint();
     return {origin, std::move(image), placement, std::move(derived)};
 }
+
 } // namespace didpix::apps::cleaner

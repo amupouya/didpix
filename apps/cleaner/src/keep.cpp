@@ -3,6 +3,7 @@
 #include <cmath>
 
 namespace didpix::apps::cleaner {
+
 Choice keep(std::span<const Copy> copies, std::span<const Comparison> evidence,
             data::Limits limits) {
     limits.check(copies.size());
@@ -15,7 +16,7 @@ Choice keep(std::span<const Copy> copies, std::span<const Comparison> evidence,
     std::vector<data::Ref> refs;
     std::vector<Transfer> objects;
     std::size_t used = 0;
-    limits.charge(used, copies.size(), sizeof(data::Ref));
+    limits.charge(used, copies.size(), sizeof(data::Ref) + sizeof(size_t));
     refs.reserve(copies.size());
     bool complete = true;
     for (auto &c : copies) {
@@ -29,12 +30,12 @@ Choice keep(std::span<const Copy> copies, std::span<const Comparison> evidence,
             objects.push_back({c.ref, f});
         }
     }
-    auto exact = groups(refs, evidence, false, limits);
-    auto same_group = [&](const data::Components &graph) {
+    auto same_group = [](const data::Components &graph) {
         return std::ranges::all_of(
             graph.units(), [&](auto unit) { return unit.leader == graph.units().front().leader; });
     };
-    bool identical = same_group(exact);
+    limits.bytes -= used;
+    bool identical = same_group(groups(refs, evidence, false, limits));
     if (!identical && !same_group(groups(refs, evidence, true, limits))) {
         throw std::invalid_argument("Disconnected inspection group");
     }
@@ -60,6 +61,9 @@ Choice keep(std::span<const Copy> copies, std::span<const Comparison> evidence,
         }
         if (!present) {
             limits.emit(result.missing.size() + 1);
+            size_t charge = 0;
+            limits.charge(charge, 1, sizeof(Transfer));
+            limits.bytes -= charge;
             result.missing.push_back(objects[i]);
         }
         ++distinct;
@@ -79,4 +83,5 @@ Choice keep(std::span<const Copy> copies, std::span<const Comparison> evidence,
     }
     return result;
 }
+
 } // namespace didpix::apps::cleaner

@@ -2,6 +2,7 @@
 #include <gtest/gtest.h>
 
 namespace didpix::apps::cleaner {
+
 TEST(Quality, InclusiveCutoffsAndStrictFractions) {
     unsigned char p[]{0, 5, 250, 255};
     img::View gray({std::as_bytes(std::span(p)), img::DType::u8, tensor::Layout({2, 2})},
@@ -25,4 +26,5 @@ TEST(Quality, FlatFieldAndInvalidPolicy) {
     stop.request_stop();
     EXPECT_THROW((void)quality(v, {}, stop.get_token()), std::runtime_error);
 }
+
 } // namespace didpix::apps::cleaner

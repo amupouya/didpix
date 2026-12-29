@@ -7,6 +7,7 @@
 #include <didpix/img/hash.hpp>
 
 namespace didpix::apps::cleaner {
+
 struct Print {
     data::Ref ref;
     img::Hash hash;
@@ -39,4 +40,5 @@ struct Comparison {
 [[nodiscard]] data::Components groups(std::span<const data::Ref> samples,
                                       std::span<const Comparison> results,
                                       bool include_near = false, data::Limits limits = {});
+
 } // namespace didpix::apps::cleaner

@@ -3,7 +3,9 @@
 #include <array>
 
 namespace didpix::apps::cleaner {
+
 namespace {
+
 media::Bytes png() {
     tensor::Tensor rgb(img::DType::u8, {2, 3, 3}, 18);
     return encode({rgb.read(), img::Format::rgb});
@@ -12,6 +14,7 @@ media::Bytes png() {
 Readback copy_pair(const Corrected &item, std::span<const std::byte> bytes) {
     return {item.origin, {bytes.begin(), bytes.end()}, item.labels};
 }
+
 } // namespace
 
 TEST(Batch, VerifyEachImmutablePairAndStopOnChangedEvidence) {
@@ -84,4 +87,17 @@ TEST(Batch, PropagateSinkFailure) {
                      [](auto) { return Readback{}; }),
                  std::runtime_error);
 }
+
+TEST(Batch, RejectPartialLineBeforeAnyStaging) {
+    auto src = png();
+    ann::Attachment path{2, {1, 2}, 1, {1}, ann::Line{{-1, 1}, {2, 1}}};
+    pipe::Label label{{1, 3}, path, 5};
+    Job job{{1, 3}, io::Reader(src), {&label, 1}};
+    size_t calls = 0;
+    EXPECT_THROW((void)run(
+                     {&job, 1}, [&](auto &, auto) { ++calls; }, [](auto) { return Readback{}; }),
+                 std::invalid_argument);
+    EXPECT_EQ(calls, 0u);
+}
+
 } // namespace didpix::apps::cleaner

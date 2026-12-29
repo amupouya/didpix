@@ -4,7 +4,9 @@
 #include <cmath>
 
 namespace didpix::apps::cleaner {
+
 namespace {
+
 bool same(const ann::Geometry &a, const ann::Geometry &b) {
     if (a.index() != b.index()) {
         return false;
@@ -40,6 +42,7 @@ bool same(const pipe::Derived &a, const pipe::Derived &b) {
            a.geometry.has_value() == b.geometry.has_value() &&
            (!a.geometry || same(*a.geometry, *b.geometry));
 }
+
 } // namespace
 
 Check verify(const Corrected &expected, Output policy, std::span<const std::byte> encoded,
@@ -84,4 +87,5 @@ Check verify(const Corrected &expected, Output policy, std::span<const std::byte
     bool ok = policy.codec.lossless ? std::isinf(db) : db >= *policy.min_db;
     return {ok ? Issue::none : Issue::pixels, {}, db};
 }
+
 } // namespace didpix::apps::cleaner

@@ -2,10 +2,13 @@
 #include <gtest/gtest.h>
 
 namespace didpix::apps::cleaner {
+
 namespace {
+
 media::Image blank() {
     return {{4, 4, img::Format::gray, img::DType::u8}, {img::DType::u8, {4, 4}, 16}};
 }
+
 } // namespace
 
 TEST(Verify, InspectInteriorVerticesAndMaskRuns) {
@@ -43,4 +46,5 @@ TEST(Verify, ReopenAndMeasureEvenWhenByteComparisonPasses) {
     lossy.min_db = 1;
     EXPECT_TRUE(verify(x, lossy, actual.bytes, actual).passed());
 }
+
 } // namespace didpix::apps::cleaner

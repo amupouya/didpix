@@ -3,6 +3,7 @@
 #include <algorithm>
 
 namespace didpix::apps::cleaner {
+
 TEST(Duplicates, BandSearchMatchesExhaustiveReference) {
     std::vector<Print> input;
     for (unsigned i = 0; i < 80; i++) {
@@ -53,4 +54,5 @@ TEST(Duplicates, HashCollisionNeedsPixelVerification) {
     prints[1].ref = refs[0];
     EXPECT_THROW((void)candidates(prints), std::invalid_argument);
 }
+
 } // namespace didpix::apps::cleaner

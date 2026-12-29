@@ -2,6 +2,7 @@
 #include <gtest/gtest.h>
 
 namespace didpix::apps::cleaner {
+
 TEST(Spatial, RadiusCrossesSignedCellsAndIgnoresCopies) {
     scene::Point cloud[]{{{-.1, 0, 0}, {{}, 8}},
                          {{.1, 0, 0}, {{}, 10}},
@@ -30,4 +31,5 @@ TEST(Spatial, SignedDepthResidualAndIncompleteReference) {
     EXPECT_EQ(issues[2].fault, Fault::unmeasured);
     EXPECT_THROW((void)depths({}, 0, actual, expected, .1, {.output = 2}), std::length_error);
 }
+
 } // namespace didpix::apps::cleaner
