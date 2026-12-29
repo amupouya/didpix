@@ -109,7 +109,9 @@ public:
 
     [[nodiscard]] auto checks() const { return checks_; }
 
-    [[nodiscard]] data::Limits limits() const { return limits_; }
+    [[nodiscard]] const data::Limits &limits() const & { return limits_; }
+
+    const data::Limits &limits() const && = delete;
 
     [[nodiscard]] std::size_t count(Severity level) const;
 

@@ -3,9 +3,36 @@
 #include <didpix/media/image.hpp>
 #include <didpix/media/tiff.hpp>
 #include <system_error>
+#include <algorithm>
 
 namespace didpix::apps::doctor {
 namespace {
+
+// Keep each read aligned to codec blocks. A large page never needs one
+// contiguous full-resolution allocation or a second decode of a shared tile.
+void scan_page(media::Tiff &file, std::size_t index, const media::Page &page,
+               const media::Limits &limits) {
+    const auto pixel = media::ImageInfo{1, 1, page.color, page.type}.size();
+    const auto block =
+        limits.check(std::uint64_t(page.block_width) * page.block_height, pixel, limits.decoded);
+    if (!block) {
+        throw media::Corrupt("Empty TIFF block");
+    }
+    const auto budget =
+        std::max<std::size_t>(1, std::min<std::size_t>(limits.decoded, 8u << 20) / block);
+    const auto across = std::min<std::uint64_t>(1 + (page.width - 1) / page.block_width, budget);
+    const auto width = across * page.block_width;
+    const auto height = (budget / across) * page.block_height;
+    for (std::uint64_t y = 0; y < page.height; y += height) {
+        for (std::uint64_t x = 0; x < page.width; x += width) {
+            const auto w = std::min(width, page.width - x);
+            const auto h = std::min(height, page.height - y);
+            (void)file.read(
+                index, {std::uint32_t(x), std::uint32_t(y), std::uint32_t(w), std::uint32_t(h)},
+                block);
+        }
+    }
+}
 
 void dimensions(Report &report, const Asset &asset, data::Extent actual) {
     if (asset.extent && *asset.extent != actual) {
@@ -59,7 +86,7 @@ void files(Report &report, std::span<const Asset> assets, const media::OpenFrame
                          asset.extent->depth != stack.pages())) {
                         report.add(Rule::dimensions, where);
                     }
-                    (void)stack.read(j, {0, 0, p.width, p.height}, limits.decoded);
+                    scan_page(stack, j, p, limits);
                 }
             } else if (type == media::Format::png || type == media::Format::jpeg ||
                        type == media::Format::webp) {

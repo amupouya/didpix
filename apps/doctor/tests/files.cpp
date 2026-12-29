@@ -1,5 +1,7 @@
 #include <didpix/apps/doctor/files.hpp>
 #include <didpix/media/image.hpp>
+#include <didpix/media/tiff.hpp>
+#include <algorithm>
 #include <gtest/gtest.h>
 #include <system_error>
 
@@ -60,6 +62,26 @@ TEST(Files, RequireTheDeclaredTaskAndPositiveEvidence) {
     format(r, {}, key, {fmt::Resolution::insufficient, {}});
     EXPECT_EQ(r.count(Severity::error), 1u);
     EXPECT_FALSE(r.complete());
+}
+
+TEST(Files, LargeTiffFitsAWindowBudgetAndLeavesInputUntouched) {
+    constexpr unsigned width = 513, height = 385;
+    media::Image image{{width, height, img::Format::gray, img::DType::u8},
+                       {img::DType::u8, {height, width}, width * height}};
+    std::ranges::fill(image.pixels.write().flat(), std::byte{17});
+    auto view = image.view();
+    auto encoded = media::encode_tiff({&view, 1}, 32);
+    const auto before = encoded;
+    Asset asset{{{1, 5}, 1}, 0, media::Format::tiff, data::Extent{width, height}};
+    Report r({1, 1});
+    files(r, {&asset, 1},
+          [&](std::size_t) {
+              return media::OpenFrame::result_type(std::in_place,
+                                                   std::span<const std::byte>(encoded));
+          },
+          {.decoded = 65536});
+    EXPECT_TRUE(r.clean());
+    EXPECT_EQ(before, encoded);
 }
 
 } // namespace didpix::apps::doctor

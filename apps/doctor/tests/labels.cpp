@@ -61,4 +61,23 @@ TEST(Labels, OnlyIntersectingPositiveContradictsScopedNegative) {
     EXPECT_EQ(r.findings()[0].where.detail, 9u);
 }
 
+TEST(Labels, SeparateDocumentsDoNotShareNegativeEvidence) {
+    data::Document docs[]{{{7, 1}, 2}, {{3, 1}, 2}, {{9, 1}, 2, ann::Layer::suggestion}};
+    data::Label values[]{{{3, {4, 1}}, 7, true}, {{9, {5, 1}}, 99}, {{7, {6, 1}}, 7}};
+    data::Coverage states[]{{3, ann::LabelFile::present, ann::Examination::negative},
+                            {7, ann::LabelFile::present, ann::Examination::negative}};
+    data::Sample row{.ref = {{1, 1}, 1},
+                     .documents = docs,
+                     .labels = values,
+                     .coverage = states,
+                     .labels_complete = true};
+    Report report({1, 1});
+    labels(report, data::Snapshot({{1, 1}}, {&row, 1}), ann::Schema(2, {{7, "fox"}}));
+    ASSERT_EQ(report.total(), 2u);
+    EXPECT_EQ(report.findings()[0].rule, Rule::unknown_coverage);
+    EXPECT_EQ(report.findings()[0].where.subject, 3u);
+    EXPECT_EQ(report.findings()[1].rule, Rule::negative_conflict);
+    EXPECT_EQ(report.findings()[1].where.subject, 7u);
+}
+
 } // namespace didpix::apps::doctor

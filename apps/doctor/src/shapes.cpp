@@ -24,6 +24,9 @@ void size(Report &r, Location where, double actual, double minimum) {
 
 void measure(Report &r, Location where, const ann::Geometry &geometry, Minimum minimum) {
     if (auto region = std::get_if<ann::Region>(&geometry)) {
+        if (!minimum.cells) {
+            return;
+        }
         const auto cells = mask::count(region->cells, r.limits().stop);
         if (cells < minimum.cells) {
             r.add(Rule::small, where, double(cells), double(minimum.cells));
