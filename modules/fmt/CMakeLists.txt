@@ -137,3 +137,12 @@ didpix_library(fmt.kitti
     SOURCES src/kitti.cpp src/kitti.hpp src/kitti_text.cpp src/kitti_calib.cpp
     TESTS tests/kitti.cpp
 )
+
+didpix_declare(fmt.nus fmt.profile fmt.layout fmt.loss io.reader io.stream data.sample geo.coords geo.frames geo.cuboids)
+didpix_library(fmt.nus
+    PUBLIC fmt.profile fmt.layout fmt.loss io.reader io.stream data.sample geo.coords geo.frames geo.cuboids
+    BACKEND cmake/parsers.cmake
+    HEADERS include/didpix/fmt/nus.hpp
+    SOURCES src/nus.cpp src/nus.hpp src/nus_json.cpp src/nus_links.cpp src/nus_write.cpp
+    TESTS tests/nus.cpp tests/nus_links.cpp
+)
