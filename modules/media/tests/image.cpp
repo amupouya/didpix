@@ -41,4 +41,13 @@ TEST(Image, ColorProfilesAndPaddedRows) {
         }
     }
 }
+TEST(Image, LosslessWebpKeepsTransparentEvidence) {
+    std::array<uint8_t, 8> rgba{17, 98, 63, 0, 66, 33, 1, 255};
+    img::View src({std::as_bytes(std::span(rgba)), tensor::DType::u8, tensor::Layout({1, 2, 4})},
+                  img::Format::rgba);
+    auto b = encode_image(src, {Format::webp});
+    auto out = decode_image(io::Reader(b));
+    EXPECT_TRUE(std::ranges::equal(out.view().bytes(), src.bytes()));
+    EXPECT_THROW((void)encode_image(src, {Format::webp}, {.encoded = 10}), std::length_error);
+}
 } // namespace didpix::media

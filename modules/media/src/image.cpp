@@ -126,10 +126,13 @@ struct Writer {
     const Limits &limits;
     std::exception_ptr failure;
     static int append(spng_ctx *, void *user, void *src, size_t n) noexcept {
+        return write(user, src, n);
+    }
+    static int write(void *user, const void *src, size_t n) noexcept {
         auto &w = *static_cast<Writer *>(user);
         try {
             w.limits.check(n, 1, w.limits.encoded - w.out.size());
-            auto p = static_cast<std::byte *>(src);
+            auto p = static_cast<const std::byte *>(src);
             w.out.insert(w.out.end(), p, p + n);
             return 0;
         } catch (...) {
@@ -164,12 +167,42 @@ Bytes png_encode(img::View src, const Limits &l) {
     return std::move(writer.out);
 }
 
+// The simple WebP lossless API discards RGB under fully transparent pixels.
+// Preserve that evidence and send compressed chunks directly to the bounded sink.
+Bytes webp_encode(img::View src, const uint8_t *data, int pitch, Encoding e, const Limits &l) {
+    WebPConfig config;
+    WebPPicture pic;
+    if (!WebPConfigInit(&config) || !WebPPictureInit(&pic)) {
+        throw Unsupported("Incompatible WebP library");
+    }
+    std::unique_ptr<WebPPicture, decltype(&WebPPictureFree)> guard(&pic, WebPPictureFree);
+    config.exact = 1;
+    config.lossless = e.lossless;
+    config.quality = static_cast<float>(e.quality);
+    pic.width = src.cols();
+    pic.height = src.rows();
+    pic.use_argb = e.lossless;
+    Writer writer{{}, l, {}};
+    pic.custom_ptr = &writer;
+    pic.writer = [](const uint8_t *bytes, size_t size, const WebPPicture *picture) {
+        return Writer::write(picture->custom_ptr, bytes, size) == 0 ? 1 : 0;
+    };
+    auto import_pixels = src.format() == Color::rgba ? WebPPictureImportRGBA : WebPPictureImportRGB;
+    if (!import_pixels(&pic, data, pitch) || !WebPEncode(&config, &pic)) {
+        if (writer.failure) {
+            std::rethrow_exception(writer.failure);
+        }
+        throw Corrupt("WebP encode failed");
+    }
+    return std::move(writer.out);
+}
+
 Bytes compress(img::View src, Encoding e, const Limits &l) {
     const auto *data = reinterpret_cast<const uint8_t *>(src.bytes().data());
     uint8_t *raw = nullptr;
     size_t n = 0;
     const int pitch = static_cast<int>(src.step());
-    std::unique_ptr<void, void (*)(void *)> owner(nullptr, WebPFree);
+    std::unique_ptr<void, decltype(&tj3Free)> owner(nullptr, tj3Free);
     if (e.format == Format::jpeg) {
         if (src.format() == Color::rgba || e.lossless) {
             throw Unsupported("JPEG requires explicit lossy RGB or gray");
@@ -180,21 +213,10 @@ Bytes compress(img::View src, Encoding e, const Limits &l) {
         codec.check(tj3Set(codec.handle, TJPARAM_SUBSAMP, gray ? TJSAMP_GRAY : TJSAMP_444));
         int status = tj3Compress8(codec.handle, data, src.cols(), pitch, src.rows(),
                                   gray ? TJPF_GRAY : TJPF_RGB, &raw, &n);
-        owner = {raw, tj3Free};
+        owner.reset(raw);
         codec.check(status);
     } else if (e.format == Format::webp && src.format() != Color::gray) {
-        bool alpha = src.format() == Color::rgba;
-        if (e.lossless) {
-            n = (alpha ? WebPEncodeLosslessRGBA : WebPEncodeLosslessRGB)(data, src.cols(),
-                                                                         src.rows(), pitch, &raw);
-        } else {
-            n = (alpha ? WebPEncodeRGBA : WebPEncodeRGB)(data, src.cols(), src.rows(), pitch,
-                                                         static_cast<float>(e.quality), &raw);
-        }
-        owner.reset(raw);
-        if (!n) {
-            throw Corrupt("WebP encode failed");
-        }
+        return webp_encode(src, data, pitch, e, l);
     } else {
         throw Unsupported("Image output profile");
     }
