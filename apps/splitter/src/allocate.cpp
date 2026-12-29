@@ -304,12 +304,8 @@ Allocation allocate(const Request &request, const Options &options) {
     size_t attempts = 0;
     bool limited = false;
     Constraints reasons;
-    const auto frozen_removal = [&](const data::Assignment &row) {
-        if (!row.excluded || !row.previous) {
-            return false;
-        }
-        return row.fixed ||
-               std::ranges::find(rules.partitions, *row.previous, &data::Partition::id)->closed;
+    const auto frozen_removal = [](const data::Assignment &row) {
+        return row.excluded && row.assigned.has_value();
     };
     if (time.unknown || !report.complete) {
         status = Status::incomplete;

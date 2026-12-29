@@ -77,7 +77,7 @@ Report report(const Allocation &allocation, size_t examples, data::Limits limits
     result.changed = check.changed.size();
     for (const auto &row : allocation.rows) {
         limits.check();
-        result.excluded += row.excluded;
+        result.excluded += row.excluded && !row.assigned;
         result.unassigned += !row.excluded && !row.assigned;
     }
     result.eligible = allocation.rows.size() - result.excluded;

@@ -32,6 +32,7 @@ struct Overlap {
 
 struct Report {
     Status status;
+    /// Exclusions count only actual removals. A denied removal stays assigned.
     size_t eligible = 0, unassigned = 0, excluded = 0, changed = 0;
     size_t indivisible = 0, forced = 0, blocked = 0;
     size_t overlaps = 0, confirmed = 0, hard = 0;

@@ -202,4 +202,37 @@ TEST(SplitterAllocate, ExhaustiveSmallProblemsAgreeWithIndependentOracle) {
         }
     }
 }
+
+TEST(SplitterAllocate, SoftStratificationBalancesRareLabelsWithoutQuotas) {
+    std::vector<data::Assignment> rows;
+    std::vector<data::Support> labels;
+    for (size_t i = 0; i < 60; ++i) {
+        rows.push_back({{{8, i}, 1}});
+        labels.push_back({rows.back().member, 91, 1});
+        if (i < 6) {
+            labels.push_back({rows.back().member, 205, 1});
+        }
+    }
+    data::Partition parts[] = {{0}, {1}, {2}};
+    Weight weights[] = {{0, 1}, {1, 1}, {2, 1}};
+    auto result =
+        allocate({rows, weights, {parts, {}, {}, labels}}, {.seed = 8, .stratified = true});
+    ASSERT_EQ(result.status, Status::matched);
+    ASSERT_EQ(result.check.report().totals.size(), 6u);
+    for (auto cell : result.check.report().totals) {
+        EXPECT_EQ(cell.count, cell.label == 91 ? 20u : 2u);
+    }
+}
+
+TEST(SplitterAllocate, BudgetAndCancellationApplyToTheWholeRequest) {
+    data::Assignment rows[] = {{{{1, 1}, 0}}, {{{1, 2}, 0}}};
+    data::Partition parts[] = {{0}, {1}};
+    Weight weights[] = {{0, 1}, {1, 1}};
+    Request request{rows, weights, {parts}};
+    EXPECT_THROW((void)allocate(request, {.limits = {.rows = 1}}), std::length_error);
+    EXPECT_THROW((void)allocate(request, {.limits = {.output = 1}}), std::length_error);
+    std::stop_source stop;
+    stop.request_stop();
+    EXPECT_THROW((void)allocate(request, {.limits = {.stop = stop.get_token()}}), data::Cancelled);
+}
 } // namespace didpix::apps::splitter

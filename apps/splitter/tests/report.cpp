@@ -50,4 +50,17 @@ TEST(SplitterReport, IncompleteHoldoutNeverLooksLikeFullCoverage) {
     stop.request_stop();
     EXPECT_THROW((void)report(failed, 1, {.stop = stop.get_token()}), data::Cancelled);
 }
+
+TEST(SplitterReport, ConflictingExclusionDoesNotRemoveLockedMembersEvenInPreview) {
+    data::Assignment rows[] = {{{{7, 1}, 2}, 0, {}, true, true}, {{{7, 2}, 1}, 1, {}, false, true}};
+    data::Partition parts[] = {{0}, {1, true}};
+    Weight shares[] = {{0, 1}, {1, 1}};
+    auto result = allocate({rows, shares, {parts}}, {.preserve = false});
+    EXPECT_EQ(result.status, Status::infeasible);
+    EXPECT_EQ(result.rows[0].assigned, 0u);
+    EXPECT_EQ(result.rows[1].assigned, 1u);
+    EXPECT_EQ(report(result).changed, 0u);
+    EXPECT_EQ(report(result).excluded, 0u);
+    EXPECT_EQ(result.check.report().violations, 2u);
+}
 } // namespace didpix::apps::splitter

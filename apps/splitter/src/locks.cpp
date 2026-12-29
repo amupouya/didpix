@@ -13,10 +13,24 @@ Initial locks(std::span<const data::Assignment> members, std::span<const data::M
     }
     size_t used = 0;
     limits.charge(used, members.size(), sizeof(data::Assignment));
+    limits.charge(used, rules.partitions.size(), sizeof(data::Id));
+    std::vector<data::Id> closed;
+    for (auto part : rules.partitions) {
+        if (part.closed) {
+            closed.push_back(part.id);
+        }
+    }
+    std::ranges::sort(closed);
     std::vector<data::Assignment> rows(members.begin(), members.end());
     for (auto &row : rows) {
         limits.check();
-        row.assigned = row.excluded ? std::nullopt : row.previous;
+        // Keep a forbidden removal visible in the preview. The data validator
+        // reports the conflicting exclusion while the holdout stays intact.
+        row.assigned = row.previous;
+        if (row.excluded && row.previous && !row.fixed &&
+            !std::ranges::binary_search(closed, *row.previous)) {
+            row.assigned.reset();
+        }
         if (preserve && row.previous && !row.excluded) {
             row.fixed = true;
         }
