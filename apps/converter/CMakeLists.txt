@@ -12,6 +12,7 @@ didpix_library(apps.converter
         mask.measure geo.polys
         fmt.voc fmt.cvat fmt.oid fmt.labelme fmt.openlabel fmt.kitti fmt.nus
     HEADERS
+        include/didpix/apps/converter/verify.hpp
         include/didpix/apps/converter/stage.hpp
         include/didpix/apps/converter/plan.hpp
         include/didpix/apps/converter/detect.hpp
@@ -20,6 +21,7 @@ didpix_library(apps.converter
         include/didpix/apps/converter.hpp
         include/didpix/apps/converter/profile.hpp
     SOURCES
+        src/verify.cpp
         src/stage.cpp
         src/plan.cpp
         src/detect.cpp
@@ -28,6 +30,7 @@ didpix_library(apps.converter
         src/mapping.cpp
         src/profile.cpp
     TESTS
+        tests/verify.cpp
         tests/stage.cpp
         tests/plan.cpp
         tests/detect.cpp
