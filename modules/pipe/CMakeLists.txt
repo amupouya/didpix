@@ -73,3 +73,11 @@ didpix_library(pipe.replay
     SOURCES src/replay.cpp
     TESTS tests/replay.cpp
 )
+
+didpix_declare(pipe.run pipe.graph pipe.sample pipe.map pipe.image pipe.spatial pipe.labels pipe.plan pipe.trace pipe.replay img.view img.warp tensor.layout tensor.view geo.coords geo.cuboids ann.policy)
+didpix_library(pipe.run
+    PUBLIC pipe.graph pipe.sample pipe.map pipe.image pipe.spatial pipe.labels pipe.plan pipe.trace pipe.replay img.view img.warp tensor.layout tensor.view geo.coords geo.cuboids ann.policy
+    HEADERS include/didpix/pipe/run.hpp
+    SOURCES src/run.cpp src/run_image.cpp src/run_spatial.cpp
+    TESTS tests/run.cpp tests/run_image.cpp
+)

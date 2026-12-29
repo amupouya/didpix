@@ -1,0 +1,157 @@
+#include <didpix/pipe/run.hpp>
+#include <gtest/gtest.h>
+#include <algorithm>
+#include <cstring>
+
+namespace didpix::pipe {
+
+namespace {
+
+const Type scalar{Kind::scalar, "", "u8"};
+const Layout byte{{}, 1};
+const std::array<Id, 1> wanted{0};
+const RunKey key{1,
+                 2,
+                 3,
+                 4,
+                 false,
+                 5,
+                 "cpu",
+                 0,
+                 {{0, 3, 1, {}, scalar}},
+                 {{0, {2, 1}, 1, {}}, {1, {2, 1}, 1, {}}, {2, {2, 1}, 1, {}}}};
+
+Runner fork(Kernel first) {
+    auto node = [](Id id) {
+        return Node{id, {2, 1}, {{0, scalar}}, {{0, scalar}}, true, {{0, 0}}};
+    };
+    Graph graph({1,
+                 {{0, "raw", scalar}},
+                 {node(0), node(1), node(2), node(3)},
+                 {{{{}, 0}, 0, 0}, {{0, 0}, 1, 0}, {{0, 0}, 2, 0}, {{0, 0}, 3, 0}},
+                 {{0, "left", {1, 0}}, {1, "right", {2, 0}}, {2, "unrequested", {3, 0}}}});
+    const std::array<Id, 2> outputs{0, 1};
+    Plan plan(std::move(graph), {byte},
+              {{0, {2, 1}, {byte}, 4}, {1, {2, 1}, {byte}}, {2, {2, 1}, {byte}}}, outputs);
+    auto increment = [](Call call) {
+        call.outputs[0].bytes[0] = std::byte(std::to_integer<int>(call.inputs[0].bytes[0]) + 1);
+    };
+    return Runner(
+        std::move(plan),
+        {{1, {2, 1}, 1, increment}, {0, {2, 1}, 1, std::move(first)}, {2, {2, 1}, 1, increment}});
+}
+
+} // namespace
+
+TEST(Run, SharedStageExecutesOnceAndSkippedBranchUsesExplicitBypass) {
+    int calls = 0;
+    auto runner = fork([&](Call call) {
+        ++calls;
+        EXPECT_EQ(call.scratch.size(), 4u);
+        call.outputs[0].bytes[0] = std::byte{10};
+    });
+    const Recording record(key, {{0, false, {}}, {1, true, {}}, {2, false, {}}});
+    std::array input{std::byte{3}};
+    const std::array feeds{Feed{0, {3, 1}, byte, input}};
+    auto result = runner.run(feeds, key, record, ReplayMode::exact,
+                             {.mode = TraceMode::all, .capture_bytes = 3});
+    EXPECT_EQ(calls, 1);
+    EXPECT_EQ(result.outputs.size(), 2u);
+    EXPECT_EQ(result.stages[1].status, Status::skipped);
+    EXPECT_EQ(result.outputs[0].bytes()[0], std::byte{10});
+    EXPECT_EQ(result.outputs[1].bytes()[0], std::byte{11});
+    EXPECT_EQ(result.trace.entries().size(), 3u);
+    EXPECT_EQ(result.trace.entries()[2].event.inputs[0], (Wire{0, 0}));
+    EXPECT_EQ(result.trace.entries()[0].event.sources[0], (Origin{3, 1}));
+}
+
+TEST(Run, SamplingAndSkipPolicyAreNeverCalledDuringReplay) {
+    auto runner = fork([](Call) { FAIL() << "Skipped stage ran"; });
+    auto request = key;
+    request.stages.front().draws = {{42, DrawKind::gate}};
+    int samples = 0, checks = 0;
+    auto recording = runner.resolve(
+        request,
+        [&](const StageKey &, DrawSpec spec, Sampler &rng) {
+            ++samples;
+            EXPECT_EQ(spec.id, 42u);
+            return rng.gate(0);
+        },
+        [&](const StageKey &, std::span<const Draw> draws) {
+            ++checks;
+            return !draws.empty() && !std::get<bool>(draws.front().value);
+        });
+    const std::array data{std::byte{6}};
+    const std::array feeds{Feed{0, {3, 1}, byte, data}};
+    for (int i = 0; i < 2; ++i) {
+        auto result = runner.run(feeds, request, recording);
+        EXPECT_EQ(result.outputs[0].bytes()[0], std::byte{7});
+    }
+    EXPECT_EQ(samples, 1);
+    EXPECT_EQ(checks, 3);
+}
+
+TEST(Run, InputMismatchFailsBeforeAnyKernel) {
+    int calls = 0;
+    auto runner = fork([&](Call) { ++calls; });
+    Recording record(key, {{0, false, {}}, {1, false, {}}, {2, false, {}}});
+    std::array data{std::byte{1}};
+    const std::array feeds{Feed{0, {3, 2}, byte, data}};
+    EXPECT_THROW((void)runner.run(feeds, key, record), std::invalid_argument);
+    EXPECT_EQ(calls, 0);
+}
+
+TEST(Run, FailureOrCancellationCannotPublishPartialResults) {
+    const Recording record(key, {{0, false, {}}, {1, false, {}}, {2, false, {}}});
+    std::array data{std::byte{1}};
+    const std::array feeds{Feed{0, {3, 1}, byte, data}};
+    for (bool cancel : {true, false}) {
+        std::stop_source stop;
+        auto runner = fork([&](Call call) {
+            if (cancel) {
+                stop.request_stop();
+            } else {
+                call.outputs.front().layout.shape = {2};
+            }
+        });
+        try {
+            (void)runner.run(feeds, key, record, ReplayMode::exact, {}, stop.get_token());
+            FAIL();
+        } catch (const RunError &error) {
+            EXPECT_EQ(error.stages.at(0).status, cancel ? Status::cancelled : Status::failed);
+            EXPECT_EQ(error.stages.at(1).status, Status::pending);
+        }
+    }
+}
+
+TEST(Run, DisabledNodeReturnsOwnedIdentity) {
+    Node disabled{1, {5, 2}, {{0, scalar}}, {{0, scalar}}, false, {{0, 0}}};
+    Graph graph(
+        {1, {{0, "source", scalar}}, {disabled}, {{{{}, 0}, 1, 0}}, {{0, "identity", {1, 0}}}});
+    Runner runner(Plan(std::move(graph), {byte}, {}, wanted), {});
+    auto identity = key;
+    identity.stages.clear();
+    Recording record(identity, {});
+    std::array bytes{std::byte{9}};
+    auto result = runner.run(std::array{Feed{0, {3, 1}, byte, bytes}}, identity, record);
+    bytes[0] = std::byte{0};
+    EXPECT_EQ(result.outputs.front().bytes()[0], std::byte{9});
+    EXPECT_TRUE(result.stages.empty());
+}
+
+TEST(Run, PackedPointsSupportUnalignedSources) {
+    const Layout layout{{1, 3}, sizeof(double)};
+    const geo::Point3 point{1, 2, 3};
+    std::array<std::byte, sizeof(point) + 1> bytes;
+    std::memcpy(bytes.data() + 1, &point, sizeof(point));
+    std::array<std::byte, sizeof(point)> output;
+    std::array read{Read{0, layout, std::span(bytes).subspan(1)}};
+    std::array write{Write{0, layout, output}};
+    point_kernel({Motion::reframe, {1, {1, 2}, geo::Pose({1}, {2}, {}, {4, 5, 6})}})(
+        {read, write, {}, {0, false, {}}, {}});
+    geo::Point3 result{};
+    std::memcpy(&result, output.data(), sizeof(result));
+    EXPECT_EQ(result, (geo::Point3{5, 7, 9}));
+}
+
+} // namespace didpix::pipe
