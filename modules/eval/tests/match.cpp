@@ -1,0 +1,66 @@
+#include <didpix/eval/match.hpp>
+#include <gtest/gtest.h>
+
+#include <array>
+
+namespace didpix::eval {
+TEST(Match, PositivePrecedesCrowdAndIgnoreIsSingleUse) {
+    std::array refs{Truth{{1, 2}, 1, Use::crowd}, Truth{{1, 9}, 1}, Truth{{1, 8}, 2, Use::ignore}};
+    std::array p{Prediction{{1, 1}, 1, .9}, Prediction{{1, 2}, 1, .8}, Prediction{{1, 3}, 1, .7},
+                 Prediction{{1, 4}, 2, .6}, Prediction{{1, 5}, 2, .5}};
+    auto r = match(p, refs, [](size_t, size_t j) { return j == 1 ? .5 : 1.; });
+    EXPECT_EQ(r.counts, (Counts{1, 1, 0}));
+    EXPECT_EQ(r.events[0].reference->key.object, 9u);
+    EXPECT_EQ(r.events[2].status, Status::ignored);
+    EXPECT_EQ(r.events[4].status, Status::extra);
+}
+
+TEST(Match, StableTiesFilteringAndClassIsolation) {
+    std::array refs{Truth{{1, 2}, 1}, Truth{{2, 2}, 1}};
+    std::array p{Prediction{{1, 9}, 1, .6}, Prediction{{1, 1}, 1, .6}, Prediction{{2, 9}, 1, .2},
+                 Prediction{{1, 4}, 2, .5}};
+    auto score = [](auto, auto) { return .5; };
+    auto r = match(p, refs, score, {.confidence = .5, .max_detections = 1, .ties = Tie::identity});
+    EXPECT_EQ(r.counts, (Counts{1, 1, 1}));
+    EXPECT_EQ(r.events[0].predicted->key.object, 1u);
+    EXPECT_EQ(r.events[1].status, Status::limited);
+    EXPECT_EQ(r.events[3].status, Status::below);
+    EXPECT_EQ(r.events.back().reference->key.sample, 2u);
+    EXPECT_EQ(match(p, refs, score).events.front().predicted->key.object, 9u);
+    EXPECT_THROW((void)match(p, refs, score, {.max_pairs = 0}), std::length_error);
+    p[0] = p[1];
+    EXPECT_THROW((void)match(p, refs, score), std::invalid_argument);
+}
+
+TEST(Match, EmptyAndOutOfRangeSimilarity) {
+    auto bad = [](auto, auto) { return 1.01; };
+    EXPECT_EQ(match({}, {}, bad).samples, 0u);
+    EXPECT_THROW(
+        (void)match(std::array{Prediction{{1, 9}, 1, 1}}, std::array{Truth{{1, 1}, 1}}, bad),
+        std::invalid_argument);
+}
+
+TEST(Match, SweepReusesScoresButReassignsReferencesAtEachThreshold) {
+    std::array r{Truth{{1, 2}, 1}};
+    std::array p{Prediction{{1, 8}, 1, .9}, Prediction{{1, 9}, 1, .7}};
+    size_t calls = 0;
+    auto quality = [&](size_t i, size_t) {
+        ++calls;
+        return i ? .8 : .6;
+    };
+    std::vector<Id> winners;
+    sweep(p, r, quality, {}, std::array{.5, .7, .75}, [&](Matches &&result) {
+        for (auto &e : result.events) {
+            if (e.status == Status::hit) {
+                winners.push_back(e.predicted->key.object);
+            }
+        }
+    });
+    EXPECT_EQ(winners, (std::vector<Id>{8, 9, 9}));
+    EXPECT_EQ(calls, 2u);
+    calls = 0;
+    EXPECT_THROW(sweep(p, r, quality, {}, std::array{.5, .4}, [](Matches &&) {}),
+                 std::invalid_argument);
+    EXPECT_EQ(calls, 0u);
+}
+} // namespace didpix::eval
