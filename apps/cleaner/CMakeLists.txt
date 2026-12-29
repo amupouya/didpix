@@ -11,6 +11,7 @@ didpix_library(apps.cleaner
         img.warp media.image media.meta media.probe pipe.map pipe.labels ann.shape
     PRIVATE
     HEADERS
+        include/didpix/apps/cleaner/encode.hpp
         include/didpix/apps/cleaner/correct.hpp
         include/didpix/apps/cleaner/spatial.hpp
         include/didpix/apps/cleaner/quarantine.hpp
@@ -19,6 +20,7 @@ didpix_library(apps.cleaner
         include/didpix/apps/cleaner.hpp
         include/didpix/apps/cleaner/quality.hpp
     SOURCES
+        src/encode.cpp
         src/correct.cpp
         src/spatial.cpp
         src/quarantine.cpp
@@ -26,6 +28,7 @@ didpix_library(apps.cleaner
         src/duplicates.cpp
         src/quality.cpp
     TESTS
+        tests/encode.cpp
         tests/correct.cpp
         tests/spatial.cpp
         tests/quarantine.cpp
