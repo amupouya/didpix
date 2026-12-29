@@ -8,3 +8,4 @@
 #include <didpix/apps/converter/source.hpp>
 #include <didpix/apps/converter/detect.hpp>
 #include <didpix/apps/converter/plan.hpp>
+#include <didpix/apps/converter/stage.hpp>

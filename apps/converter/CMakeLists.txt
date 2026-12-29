@@ -7,10 +7,12 @@ didpix_library(apps.converter
         fmt.profile fmt.coco fmt.yolo
         fmt.ids fmt.loss data.sample ann.schema ann.object
         geo.boxes fmt.layout fmt.rle
+        fmt.yolo_txt
     PRIVATE
         mask.measure geo.polys
         fmt.voc fmt.cvat fmt.oid fmt.labelme fmt.openlabel fmt.kitti fmt.nus
     HEADERS
+        include/didpix/apps/converter/stage.hpp
         include/didpix/apps/converter/plan.hpp
         include/didpix/apps/converter/detect.hpp
         include/didpix/apps/converter/source.hpp
@@ -18,6 +20,7 @@ didpix_library(apps.converter
         include/didpix/apps/converter.hpp
         include/didpix/apps/converter/profile.hpp
     SOURCES
+        src/stage.cpp
         src/plan.cpp
         src/detect.cpp
         tests/fixture.hpp
@@ -25,6 +28,7 @@ didpix_library(apps.converter
         src/mapping.cpp
         src/profile.cpp
     TESTS
+        tests/stage.cpp
         tests/plan.cpp
         tests/detect.cpp
         tests/source.cpp
