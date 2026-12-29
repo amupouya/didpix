@@ -7,6 +7,22 @@ function(didpix_declare name)
     if(name IN_LIST known)
         message(FATAL_ERROR "Duplicate component: ${name}")
     endif()
+    # Optional app targets can narrow their immediate parent's permission list.
+    # A domain permission admits its families. A family never grants its domain.
+    if(name MATCHES "^apps[.].+[.][^.]+$")
+        string(REGEX REPLACE "[.][^.]+$" "" parent_app "${name}")
+        if(NOT parent_app IN_LIST known)
+            message(FATAL_ERROR "Missing app parent: ${parent_app}")
+        endif()
+        get_property(ceiling GLOBAL PROPERTY "${parent_app}_allowed")
+        foreach(dep IN LISTS ARGN)
+            string(REGEX REPLACE "[.].*$" "" domain "${dep}")
+            if(NOT dep IN_LIST ceiling AND NOT domain IN_LIST ceiling)
+                message(FATAL_ERROR "Outside app permissions: ${name} -> ${dep}")
+            endif()
+        endforeach()
+    endif()
+
     # Model execution stays independent of pipelines, annotations and prediction.
     if(name MATCHES "^model($|[.])")
         set(edges_model io tensor)
