@@ -6,8 +6,8 @@ the result through a terminal, an API or an editor. The host application owns
 project persistence, including autosave, conflict checks against saved revisions
 and recovery after a restart. Workflows accept inputs in memory.
 
-**Status · dev** — Explorer, Doctor and Converter are C++20 libraries.
-The other 13 tools have dependency declarations only.
+**Status · dev** — Explorer, Doctor, Converter and Splitter are C++20 libraries.
+The other 12 tools have dependency declarations only.
 
 ## Explorer
 
@@ -122,6 +122,53 @@ or failed verification. Recheck persisted versions before publishing.
 The label route leaves category definitions, licenses and dataset metadata
 in the original document. The sidecar keeps the source reference, image
 attributes, license ID and per-row source and destination IDs.
+
+## Splitter
+
+Link `didpix::apps.splitter` and include `<didpix/apps/splitter.hpp>`.
+For an independent build set `DIDPIX_COMPONENTS=apps.splitter`.
+This example requests 80/10/10, balances class support and keeps frames
+from each video and synchronized camera views together.
+
+```cpp
+#include <didpix/apps/splitter.hpp>
+
+namespace split = didpix::apps::splitter;
+
+split::Allocation partition(std::span<const didpix::data::Assignment> rows,
+                            std::span<const didpix::data::Membership> links,
+                            std::span<const didpix::data::Support> labels) {
+    namespace data = didpix::data;
+    data::Partition parts[] = {{0}, {1}, {2}};
+    split::Weight weights[] = {{0, 8}, {1, 1}, {2, 1}};
+    data::Relation hard[] = {data::Relation::video, data::Relation::views};
+    data::Rules rules{parts, hard, {}, labels};
+    return split::allocate({rows, weights, rules, links},
+                           {.seed = 42, .stratified = true});
+}
+```
+
+Use the full candidate selection, including previous holdout members. Supply
+exact sample revisions. The host checks the persisted selection and versions
+before saving a proposal. Splitter never changes input records.
+
+| Step | Contract |
+| --- | --- |
+| [Targets](splitter/include/didpix/apps/splitter/targets.hpp) | Provide one integer weight per partition. Largest remainders conserve the sample count. Use capacity or explicit bans for hard limits. |
+| [Groups](splitter/include/didpix/apps/splitter/groups.hpp) | Choose hard relations such as video, drive, scene, location, subject or ancestry. Supply synchronized views or adjacent sweeps as shared memberships. A similarity threshold selects confirmed duplicate memberships at or above the cutoff. Unconfirmed links stay advisory. |
+| [Locks](splitter/include/didpix/apps/splitter/locks.hpp) | Populate `previous` for incremental splits. The proposal replaces `assigned`. Default preservation pins prior destinations. With `preserve=false`, explicit locks and closed holdouts still apply. A closed holdout permits no arrivals or departures. |
+| [Random](splitter/include/didpix/apps/splitter/random.hpp) | Use a seed to shuffle canonical units. Identical constraints and evidence are repeatable under row reordering. |
+| [Balance](splitter/include/didpix/apps/splitter/balance.hpp) | Supply counts per sample and class in a consistent unit. Stratification favors rare labels. Explicit minimum and maximum quotas are hard constraints. |
+| [Time](splitter/include/didpix/apps/splitter/time.hpp) | Set `chronological`, give partitions increasing `order` values and supply half-open windows on one clock. Equal ranks allow overlap. The gap uses the same ticks as the windows. |
+| [Allocation](splitter/include/didpix/apps/splitter/allocate.hpp) | Search whole units under a placement budget. Inspect `constraints` for proven class or capacity conflicts and counts of rejected choices. |
+| [Report](splitter/include/didpix/apps/splitter/report.hpp) | Call `split::report(result)` for achieved shares, class counts and overlapping groups. Inspect `result.check.report()` for violations and changed members. Follow `result.check.components().path(a, b)` for a chain of evidence. |
+
+Check `result.valid()` before applying assignments. `matched` meets integer
+sample counts. `approximate` satisfies hard constraints but misses a preferred
+share. Class balance is heuristic. `limited` means the placement budget stopped
+further search. With no valid proposal, `exhausted` leaves feasibility open,
+`infeasible` indicates a proven conflict and `incomplete` indicates missing
+time or ancestry evidence. Failed proposals are for diagnosis only.
 
 ## Tool catalog
 
