@@ -13,3 +13,4 @@
 #include <didpix/apps/annotator/brush.hpp>
 #include <didpix/apps/annotator/tiles.hpp>
 #include <didpix/apps/annotator/track.hpp>
+#include <didpix/apps/annotator/spatial.hpp>
