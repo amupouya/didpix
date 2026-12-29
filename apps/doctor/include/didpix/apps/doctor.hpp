@@ -10,3 +10,4 @@
 #include <didpix/apps/doctor/spatial.hpp>
 #include <didpix/apps/doctor/leaks.hpp>
 #include <didpix/apps/doctor/baseline.hpp>
+#include <didpix/apps/doctor/repair.hpp>
