@@ -12,6 +12,7 @@ function(didpix_declare name)
         set(edges_model io tensor)
         set(edges_model.signature tensor.layout)
         set(edges_model.meta io.reader io.range)
+        set(edges_model.graph model.signature model.meta tensor.layout io.reader)
         set(allowed_model_edges ${edges_${name}})
     endif()
     # Keep dataset consumers independent of application and storage targets.

@@ -1,0 +1,20 @@
+# Generate the private reader in the build tree. No runtime is needed to inspect a file.
+set(DIDPIX_MODEL_ROOT "$ENV{VIRTUAL_ENV}/opt/model" CACHE PATH "Model SDK prefix")
+list(PREPEND CMAKE_PREFIX_PATH "${DIDPIX_MODEL_ROOT}" "$ENV{VIRTUAL_ENV}/opt/fmt")
+find_package(Protobuf CONFIG REQUIRED)
+list(POP_FRONT CMAKE_PREFIX_PATH)
+list(POP_FRONT CMAKE_PREFIX_PATH)
+find_file(DIDPIX_ONNX_PROTO onnx.proto HINTS "${DIDPIX_MODEL_ROOT}/include" REQUIRED)
+file(SHA256 "${DIDPIX_ONNX_PROTO}" hash)
+if(NOT hash STREQUAL "1fcbd4d5879b352d891a04656a76755114f1ff0a10de77cf2c53a65310132a13")
+    message(FATAL_ERROR "Expected the original ONNX 1.19.1 onnx.proto")
+endif()
+get_filename_component(schema_dir "${DIDPIX_ONNX_PROTO}" DIRECTORY)
+set(generated "${CMAKE_CURRENT_BINARY_DIR}/onnx")
+file(MAKE_DIRECTORY "${generated}")
+add_custom_command(OUTPUT "${generated}/onnx.pb.cc" "${generated}/onnx.pb.h"
+    COMMAND protobuf::protoc "--cpp_out=${generated}" "-I${schema_dir}" "${DIDPIX_ONNX_PROTO}"
+    DEPENDS "${DIDPIX_ONNX_PROTO}" protobuf::protoc VERBATIM)
+target_sources(didpix_${name} PRIVATE "${generated}/onnx.pb.cc")
+target_include_directories(didpix_${name} SYSTEM PRIVATE "${generated}")
+target_link_libraries(didpix_${name} PRIVATE protobuf::libprotobuf-lite)

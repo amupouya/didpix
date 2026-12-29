@@ -18,3 +18,13 @@ didpix_library(model.meta
     SOURCES src/meta.cpp
     TESTS tests/meta.cpp
 )
+
+didpix_declare(model.graph model.signature model.meta tensor.layout io.reader)
+didpix_library(model.graph
+    BACKEND cmake/onnx.cmake
+    PUBLIC model.signature model.meta tensor.layout
+    PRIVATE io.reader
+    HEADERS include/didpix/model/graph.hpp
+    SOURCES src/graph.cpp src/graph_weights.cpp src/graph.hpp
+    TESTS tests/graph.cpp
+)
