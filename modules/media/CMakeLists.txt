@@ -53,3 +53,11 @@ didpix_library(media.time
     SOURCES src/time.cpp
     TESTS tests/time.cpp
 )
+
+didpix_declare(media.seq media.image media.time media.probe io.reader)
+didpix_library(media.seq
+    PUBLIC media.image media.time media.probe io.reader
+    HEADERS include/didpix/media/seq.hpp
+    SOURCES src/seq.cpp
+    TESTS tests/seq.cpp
+)
