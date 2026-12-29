@@ -10,6 +10,7 @@ didpix_library(apps.annotator
     PRIVATE
         mask.ops raster.fill raster.contours
     HEADERS
+        include/didpix/apps/annotator/edit.hpp
         include/didpix/apps/annotator/spatial.hpp
         include/didpix/apps/annotator/track.hpp
         include/didpix/apps/annotator/tiles.hpp
@@ -23,6 +24,7 @@ didpix_library(apps.annotator
         include/didpix/apps/annotator.hpp
         include/didpix/apps/annotator/view.hpp
     SOURCES
+        src/edit.cpp
         src/spatial.cpp
         src/track.cpp
         src/tiles.cpp
@@ -35,6 +37,7 @@ didpix_library(apps.annotator
         src/gallery.cpp
         src/view.cpp
     TESTS
+        tests/edit.cpp
         tests/spatial.cpp
         tests/track.cpp
         tests/tiles.cpp
