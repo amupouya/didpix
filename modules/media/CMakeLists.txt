@@ -35,3 +35,13 @@ didpix_library(media.tiff
     SOURCES src/tiff.cpp
     TESTS tests/tiff.cpp
 )
+
+didpix_declare(media.array media.probe io.reader tensor.view tensor.copy)
+didpix_library(media.array
+    PUBLIC media.probe io.reader tensor.view
+    PRIVATE tensor.copy
+    BACKEND cmake/codecs.cmake
+    HEADERS include/didpix/media/array.hpp
+    SOURCES src/array.cpp src/array_zip.cpp
+    TESTS tests/array.cpp
+)
