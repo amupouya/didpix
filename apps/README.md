@@ -6,8 +6,8 @@ the result through a terminal, an API or an editor. The host application owns
 project persistence, including autosave, conflict checks against saved revisions
 and recovery after a restart. Workflows accept inputs in memory.
 
-**Status · dev** — Explorer, Doctor, Converter and Splitter are C++20 libraries.
-The other 12 tools have dependency declarations only.
+**Status · dev** — Explorer, Doctor, Converter, Splitter and Cleaner are C++20 libraries.
+The other 11 tools have dependency declarations only.
 
 ## Explorer
 
@@ -169,6 +169,54 @@ share. Class balance is heuristic. `limited` means the placement budget stopped
 further search. With no valid proposal, `exhausted` leaves feasibility open,
 `infeasible` indicates a proven conflict and `incomplete` indicates missing
 time or ancestry evidence. Failed proposals are for diagnosis only.
+
+## Cleaner
+
+Link `didpix::apps.cleaner` and include `<didpix/apps/cleaner.hpp>`.
+Select `DIDPIX_COMPONENTS=apps.cleaner` to build this workflow on its own.
+
+The example rotates a three-column image clockwise. The bright pixel and its
+unit box move together from the upper left to the upper right. Pass a decoded
+image by move to reuse its storage when no correction is needed.
+
+```cpp
+#include <didpix/apps/cleaner.hpp>
+
+int main() {
+    namespace clean = didpix::apps::cleaner;
+    using namespace didpix;
+    media::Image image{{3, 2, img::Format::gray, img::DType::u8},
+                       {img::DType::u8, {2, 3}, 6}};
+    image.pixels.write().flat()[0] = std::byte{255};
+    ann::Attachment box{7, {1, 2}, 3, {9}, geo::XYXY{0, 0, 1, 1}};
+    pipe::Label label{{9, 1}, box, 5};
+    auto result = clean::correct({9, 1}, std::move(image), {&label, 1}, {6});
+    auto png = clean::encode(result.image.view());
+    auto reopened = media::decode_image(io::Reader(png));
+    auto bounds = std::get<geo::XYXY>(result.labels.at(0).geometry.value());
+    return reopened.view().row(0)[1] == std::byte{255} &&
+                   bounds == geo::XYXY{1, 0, 2, 1}
+               ? 0
+               : 1;
+}
+```
+
+| API | Use |
+| --- | --- |
+| [Quality](cleaner/include/didpix/apps/cleaner/quality.hpp) | Calibrate blur and dark or bright pixel fractions on gray u8 images. Inspect the measurements alongside each flag. |
+| [Duplicates](cleaner/include/didpix/apps/cleaner/duplicates.hpp) | Compute perceptual fingerprints with one gray conversion. Search by Hamming radius, then compare aligned integer images of matching shape, type and channel order. Exact matches have identical decoded pixels. Near matches are review candidates. |
+| [Keep](cleaner/include/didpix/apps/cleaner/keep.hpp) | Supply complete document-scoped reviewed identities. Inspect the sharpest image, missing objects and optional protected representative. No annotation is merged automatically. |
+| [Quarantine](cleaner/include/didpix/apps/cleaner/quarantine.hpp) | Inspect a versioned exclusion preview. Preserve it for compensation under a fresh revision. Supply updated side tables when referenced versions change. |
+| [Spatial](cleaner/include/didpix/apps/cleaner/spatial.hpp) | Inspect coincident and isolated points in one frame. Check aligned depth readings and signed residuals in meters. Findings refer to original elements without resampling. |
+| [Correct](cleaner/include/didpix/apps/cleaner/correct.hpp) | Apply EXIF orientation and optional resize to pixels and stored edge coordinates. Inspect the composite placement and derived shapes. |
+| [Encode](cleaner/include/didpix/apps/cleaner/encode.hpp) | Write fresh PNG, JPEG or WebP from pixels. No color profile is copied. Convert colors first if needed. Specify a PSNR floor for lossy output. |
+| [Verify](cleaner/include/didpix/apps/cleaner/verify.hpp) | Check the staged stream against the encoder output. Decode again, measure pixel fidelity and compare ordered planar labels and witnesses exactly. |
+| [Batch](cleaner/include/didpix/apps/cleaner/batch.hpp) | Call `run` with immutable inputs, a temporary sink and an independent reader. Each destination pair must stay immutable after staging. |
+
+Check `Batch::passed()` and recheck source revisions before publishing. The
+host owns the complete review evidence, durable undo history and output
+namespace. Discard the whole temporary batch on a failed check or exception.
+Original media and labels are never overwritten.
 
 ## Tool catalog
 
