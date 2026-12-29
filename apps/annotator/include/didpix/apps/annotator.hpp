@@ -15,3 +15,4 @@
 #include <didpix/apps/annotator/track.hpp>
 #include <didpix/apps/annotator/spatial.hpp>
 #include <didpix/apps/annotator/edit.hpp>
+#include <didpix/apps/annotator/draft.hpp>
