@@ -8,3 +8,11 @@ didpix_library(fmt.profile
     SOURCES src/profile.cpp
     TESTS tests/profile.cpp
 )
+
+didpix_declare(fmt.layout io.range io.reader)
+didpix_library(fmt.layout
+    PUBLIC io.range io.reader
+    HEADERS include/didpix/fmt/layout.hpp
+    SOURCES src/layout.cpp
+    TESTS tests/layout.cpp
+)
