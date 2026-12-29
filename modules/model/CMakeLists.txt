@@ -36,3 +36,11 @@ didpix_library(model.inspect
     SOURCES src/inspect.cpp
     TESTS tests/inspect.cpp
 )
+
+didpix_declare(model.compat model.graph model.meta model.signature tensor.layout)
+didpix_library(model.compat
+    PUBLIC model.graph model.meta model.signature tensor.layout
+    HEADERS include/didpix/model/compat.hpp
+    SOURCES src/compat.cpp
+    TESTS tests/compat.cpp
+)
