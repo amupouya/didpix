@@ -3,10 +3,9 @@
 #include <cmath>
 
 namespace didpix::apps::converter {
-namespace {
 
-fmt::Report preflight(std::span<const Plan> plans, std::span<const Request> manifest,
-                      const Mapping &mapping, const BatchOptions &options) {
+Preflight preflight(std::span<const Plan> plans, std::span<const Request> manifest,
+                    const Mapping &mapping, const BatchOptions &options) {
     auto limits = options.limits;
     limits.check(plans.size());
     limits.emit(plans.size());
@@ -18,6 +17,9 @@ fmt::Report preflight(std::span<const Plan> plans, std::span<const Request> mani
     const auto &key = manifest.front().key;
     fmt::Audit audit(key.target, options.examples, limits);
     size_t used = 0;
+    size_t blocked = 0;
+    std::optional<size_t> first;
+    bool complete = true;
     limits.charge(used, plans.size(), sizeof(data::Key) + sizeof(fmt::Entry) + 2 * sizeof(size_t));
     std::vector<data::Key> samples;
     std::vector<fmt::Entry> paths;
@@ -26,7 +28,16 @@ fmt::Report preflight(std::span<const Plan> plans, std::span<const Request> mani
     for (size_t i = 0; i < plans.size(); ++i) {
         limits.check();
         const auto &request = manifest[i];
-        plans[i].require(request);
+        if (plans[i].preview().identity().request != request) {
+            throw std::invalid_argument("Stale conversion request");
+        }
+        if (!plans[i].ready()) {
+            if (!first) {
+                first = i;
+            }
+            ++blocked;
+        }
+        complete = complete && plans[i].report().complete;
         const auto &current = request.key;
         if (current.source != key.source || current.selection != key.selection ||
             current.mapping != mapping.revision() || current.resources != key.resources ||
@@ -36,8 +47,8 @@ fmt::Report preflight(std::span<const Plan> plans, std::span<const Request> mani
         }
         const auto &preview = plans[i].preview();
         for (const auto &link : preview.identity().rows) {
-            if (!link.index || !link.target ||
-                mapping.classes().decode(*link.index) != link.target) {
+            limits.check();
+            if (link.index && mapping.classes().decode(*link.index) != link.target) {
                 throw std::invalid_argument("Inconsistent class vocabulary");
             }
         }
@@ -57,17 +68,19 @@ fmt::Report preflight(std::span<const Plan> plans, std::span<const Request> mani
     if (!layout.conflicts(budget).empty()) {
         throw std::invalid_argument("Conflicting output paths or images");
     }
-    return std::move(audit).finish(true);
+    return {std::move(audit).finish(complete), blocked, first};
 }
-
-} // namespace
 
 Batch run(std::span<const Plan> plans, std::span<const Request> manifest, const Mapping &mapping,
           const Store &store, const Reopen &reopen, const BatchOptions &options) {
     if (!store || !reopen) {
         throw std::invalid_argument("Missing batch storage or reader");
     }
-    Batch result{preflight(plans, manifest, mapping, options)};
+    auto review = preflight(plans, manifest, mapping, options);
+    if (!review.ready()) {
+        throw std::logic_error("Unapproved or incomplete selection");
+    }
+    Batch result{std::move(review.losses)};
     auto &limits = options.limits;
     fmt::yolo_txt::Limits codec{.rows = limits.rows,
                                 .bytes = limits.bytes,

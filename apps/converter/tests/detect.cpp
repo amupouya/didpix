@@ -48,4 +48,23 @@ TEST(ConverterDetect, PreserveFieldLossesAndRejectEmptyRegions) {
                                     [](auto &f) { return f.severity() == fmt::Severity::blocker; }),
               1);
 }
+
+TEST(ConverterDetect, CombineSchemaAndMaskEvidenceForTheSameObject) {
+    ann::Schema from(1, {{11, "van"}, {91, "car"}});
+    ann::Schema to(2, {{9, "vehicle"}});
+    ann::ClassMap links[] = {{11, 9}, {91, 9}};
+    Mapping mapping({3, 1}, {9}, from, to, links);
+    auto preview = detect(test::source(), mapping, test::request());
+    auto facts = preview.findings();
+    ASSERT_EQ(facts.size(), 4u);
+    EXPECT_EQ(facts[0].field.path, "class");
+    EXPECT_EQ(facts[0].severity(), fmt::Severity::decision);
+    EXPECT_EQ(facts[1].field.path, "mask");
+    EXPECT_EQ(preview.identity().rows[0], (Link{{85, 7}, 91, 9, 0}));
+    std::stop_source stop;
+    stop.request_stop();
+    EXPECT_THROW((void)detect(test::source(), mapping, test::request(),
+                              {.mask = {.stop = stop.get_token()}}),
+                 data::Cancelled);
+}
 } // namespace didpix::apps::converter

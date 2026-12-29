@@ -27,6 +27,11 @@ public:
 
     [[nodiscard]] fmt::coco::Image image(fmt::coco::Id id) const;
 
+    /// Borrow indexed identifiers and byte ranges without decoding geometry.
+    [[nodiscard]] const fmt::coco::Index &index() const & noexcept { return index_; }
+
+    const fmt::coco::Index &index() const && = delete;
+
     /// Return annotation row positions in file order. Unknown images throw.
     [[nodiscard]] std::span<const size_t> rows(fmt::coco::Id id) const &;
     std::span<const size_t> rows(fmt::coco::Id) const && = delete;

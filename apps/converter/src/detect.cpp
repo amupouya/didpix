@@ -3,7 +3,7 @@
 #include <didpix/geo/polys.hpp>
 #include <didpix/fmt/layout.hpp>
 #include <charconv>
-#include <algorithm>
+#include <stdexcept>
 
 namespace didpix::apps::converter {
 namespace {
@@ -33,8 +33,8 @@ struct Prepared {
 struct Preview {
     const Request &request;
     const Options &options;
+    std::span<fmt::Finding> mappings;
     size_t used = 0;
-    std::vector<Label> labels;
     std::vector<Prepared> objects;
     std::vector<fmt::Finding> losses;
 
@@ -100,12 +100,13 @@ struct Preview {
     }
 
     void append(const fmt::coco::Annotation &a) {
-        const auto i = labels.size();
-        auto choice = options.choices.empty() ? std::nullopt : options.choices[i];
         ann::ObjectKey object{*a.id, request.key.source.revision};
-        labels.push_back({object, {a.category, choice}});
         fmt::Subject who{request.image.sample, request.key.source, object, fmt::Entity::object};
         const auto first = losses.size();
+        if (!mappings.empty() && mappings.front().field.subject == who) {
+            add(std::move(mappings.front()));
+            mappings = mappings.subspan(1);
+        }
         auto box = substitute(a, who);
         if (a.area) {
             add({{who, "area"},
@@ -129,7 +130,13 @@ struct Preview {
 } // namespace
 
 Detection detect(const Source &source, const Mapping &mapping, Request request,
-                 const Options &options) {
+                 const Options &settings) {
+    auto options = settings;
+    std::stop_source combined;
+    auto cancel = [&] { combined.request_stop(); };
+    std::stop_callback request_stop(settings.limits.stop, cancel),
+        mask_stop(settings.mask.stop, cancel);
+    options.limits.stop = combined.get_token();
     const auto &limits = options.limits;
     limits.check();
     const auto &key = request.key;
@@ -140,18 +147,32 @@ Detection detect(const Source &source, const Mapping &mapping, Request request,
     }
     auto id = request.image.id;
     auto image = source.image(id);
-    auto count = source.rows(id).size();
+    auto selected = source.rows(id);
+    auto count = selected.size();
     limits.check(count);
     limits.emit(count);
     if (!options.choices.empty() && options.choices.size() != count) {
         throw std::invalid_argument("Expected one split choice per annotation");
     }
 
-    Preview preview{request, options};
-    limits.charge(preview.used, count,
+    size_t used = 0;
+    limits.charge(used, count,
                   sizeof(Label) + sizeof(Prepared) + sizeof(geo::XYXY) + sizeof(fmt::yolo::Object) +
                       sizeof(Link) + sizeof(fmt::Finding));
-    preview.labels.reserve(count);
+    // Resolve classes from indexed IDs before opening any annotation geometry.
+    // Mapping and geometry losses can then share one stable, ordered pool.
+    auto bound = [&] {
+        std::vector<Label> labels;
+        labels.reserve(count);
+        for (auto position : selected) {
+            limits.check();
+            const auto &row = source.index().rows()[position];
+            auto choice = options.choices.empty() ? std::nullopt : options.choices[labels.size()];
+            labels.push_back({{*row.id, key.source.revision}, {*row.category, choice}});
+        }
+        return mapping.bind(request.image.sample, key.source, labels, limits);
+    }();
+    Preview preview{request, options, bound.findings, used};
     preview.objects.reserve(count);
     source.scan(
         id,
@@ -162,28 +183,18 @@ Detection detect(const Source &source, const Mapping &mapping, Request request,
         },
         256, limits.stop);
 
-    auto bound = mapping.bind(request.image.sample, key.source, preview.labels, limits);
+    if (!preview.mappings.empty() || preview.objects.size() != count) {
+        throw std::logic_error("Incomplete annotation evidence");
+    }
     std::vector<geo::XYXY> boxes;
     std::vector<fmt::yolo::Object> rows;
     boxes.reserve(count);
     rows.reserve(count);
-    // Append mapping evidence to the corresponding object's loss span.
-    // Allocate the final pool once so the borrowed spans cannot move.
-    std::vector<fmt::Finding> pool;
-    pool.reserve(preview.losses.size() + bound.findings.size());
-    auto next = bound.findings.begin();
     for (size_t i = 0; i < count; ++i) {
         limits.check();
         auto &row = preview.objects[i];
         auto &link = bound.rows[i];
         fmt::Subject who{request.image.sample, key.source, link.object, fmt::Entity::object};
-        auto start = pool.size();
-        for (size_t j = 0; j < row.count; ++j) {
-            pool.push_back(std::move(preview.losses[row.first + j]));
-        }
-        if (next != bound.findings.end() && next->field.subject == who) {
-            pool.push_back(std::move(*next++));
-        }
         boxes.push_back(std::get<geo::XYXY>(row.geometry));
         rows.push_back({who,
                         link.target.value_or(link.source),
@@ -193,7 +204,7 @@ Detection detect(const Source &source, const Mapping &mapping, Request request,
                         row.score,
                         row.crowd,
                         key.sidecars.front(),
-                        std::span(pool).subspan(start)});
+                        std::span(preview.losses).subspan(row.first, row.count)});
     }
     auto extent = geo::Size2{double(image.shape.width), double(image.shape.height)};
     auto output =

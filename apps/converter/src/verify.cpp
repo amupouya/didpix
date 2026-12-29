@@ -71,6 +71,9 @@ Verification verify(const Plan &plan, const Mapping &mapping, const Artifact &ac
     // A rejected row can shift every subsequent association. Do not retain
     // object-level witnesses from a positional join that cannot be trusted.
     if (result.syntax.rejected || result.missing || result.extra) {
+        result.classes = 0;
+        result.outside_tolerance = 0;
+        result.max_pixels = 0;
         result.examples.clear();
         result.worst.reset();
     }

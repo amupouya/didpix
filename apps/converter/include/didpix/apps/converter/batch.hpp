@@ -20,6 +20,19 @@ struct BatchOptions {
     data::Limits limits = {.rows = 1u << 22, .bytes = 256u << 20, .output = 1u << 20};
 };
 
+struct Preflight {
+    fmt::Report losses;
+    size_t blocked = 0;
+    std::optional<size_t> first_blocked;
+
+    [[nodiscard]] bool ready() const noexcept { return !blocked && losses.complete; }
+};
+
+/// Aggregate every preview, including unresolved or unapproved objects.
+/// A stale manifest or conflicting destination is a caller error.
+[[nodiscard]] Preflight preflight(std::span<const Plan> plans, std::span<const Request> manifest,
+                                  const Mapping &mapping, const BatchOptions &options = {});
+
 struct Batch {
     fmt::Report losses;
     size_t staged = 0, verified = 0;
