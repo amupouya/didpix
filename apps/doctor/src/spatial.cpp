@@ -1,4 +1,5 @@
 #include <didpix/apps/doctor/spatial.hpp>
+#include "inspection.hpp"
 #include <didpix/scene/clock.hpp>
 #include <algorithm>
 #include <array>
@@ -14,7 +15,7 @@ void points(Report &r, data::Ref sample, const scene::Attributes &attributes,
         (!present.empty() && present.size() != coordinates.size())) {
         throw std::invalid_argument("Point evidence size mismatch");
     }
-    r.begin(Check::spatial, coordinates.size());
+    Inspection check_run(r, Check::points, coordinates.size());
     std::array<geo::PointStatus, 256> status;
     for (std::size_t offset = 0; offset < coordinates.size();) {
         r.limits().check();
@@ -33,7 +34,7 @@ void points(Report &r, data::Ref sample, const scene::Attributes &attributes,
 
 void observations(Report &r, std::span<const Observation> rows, const scene::History &history,
                   const scene::Trajectory *motion, std::uint64_t max_gap_ns) {
-    r.begin(Check::spatial, rows.size());
+    Inspection check_run(r, Check::observations, rows.size());
     const auto sensor = history.sensor();
     if (motion && motion->scene() != sensor.scene) {
         throw std::invalid_argument("Foreign trajectory");
@@ -85,7 +86,7 @@ void observations(Report &r, std::span<const Observation> rows, const scene::His
 void track(Report &r, data::Ref sample, ann::TrackId id, ann::ObjectId object,
            std::span<const ann::Keyframe> frames, std::uint64_t max_gap_ns) {
     r.require(sample);
-    r.begin(Check::spatial, frames.size());
+    Inspection check_run(r, Check::track, frames.size());
     if (frames.empty()) {
         r.add(Rule::broken_track, {sample, id});
     }

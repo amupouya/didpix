@@ -1,4 +1,5 @@
 #include <didpix/apps/doctor/shapes.hpp>
+#include "inspection.hpp"
 #include <didpix/geo/obb.hpp>
 #include <didpix/geo/polys.hpp>
 #include <didpix/geo/cuboids.hpp>
@@ -52,7 +53,7 @@ void boxes(Report &r, data::Ref sample, std::span<const Box> items, geo::XYXY bo
     if (geo::validate(bounds).issue != geo::BoxIssue::none) {
         throw std::invalid_argument("Invalid box window");
     }
-    r.begin(Check::shapes, items.size());
+    Inspection check_run(r, Check::boxes, items.size());
     std::size_t bytes = 0;
     r.limits().charge(bytes, items.size(), sizeof(std::size_t));
     std::vector<std::size_t> order;
@@ -97,7 +98,7 @@ void shapes(Report &r, data::Ref sample, data::Id document, std::span<const ann:
     r.require(sample);
     threshold(minimum.area);
     threshold(minimum.volume);
-    r.begin(Check::shapes, items.size());
+    Inspection check_run(r, Check::shapes, items.size());
     for (const auto &item : items) {
         r.limits().check();
         Location where{sample, item.id, {}, data::Focus{document, item.object}};

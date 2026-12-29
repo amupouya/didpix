@@ -10,7 +10,21 @@
 namespace didpix::apps::doctor {
 
 enum class Severity { info, warning, error };
-enum class Check { files, labels, shapes, spatial, leaks, count };
+enum class Check {
+    files,
+    sidecars,
+    format,
+    labels,
+    coverage,
+    boxes,
+    shapes,
+    points,
+    observations,
+    track,
+    copies,
+    leaks,
+    count
+};
 enum class Rule {
     missing_media,
     unreadable,
@@ -67,6 +81,7 @@ struct Location {
 };
 
 struct Finding {
+    Check check;
     Rule rule;
     Severity severity;
     Location where;
@@ -117,6 +132,7 @@ private:
     std::bitset<static_cast<std::size_t>(Check::count)> checks_;
     std::array<std::size_t, 3> counts_{};
     std::size_t total_ = 0;
+    Check current_ = Check::count;
     bool incomplete_ = false;
     std::vector<Finding> items_;
 };

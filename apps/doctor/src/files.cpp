@@ -1,4 +1,5 @@
 #include <didpix/apps/doctor/files.hpp>
+#include "inspection.hpp"
 #include <didpix/media/image.hpp>
 #include <didpix/media/tiff.hpp>
 #include <system_error>
@@ -31,7 +32,7 @@ Rule problem(fmt::State state) {
 
 void files(Report &report, std::span<const Asset> assets, const media::OpenFrame &open,
            media::Limits limits) {
-    report.begin(Check::files, assets.size());
+    Inspection check_run(report, Check::files, assets.size());
     limits.stop = report.limits().stop;
     for (std::size_t i = 0; i < assets.size(); ++i) {
         const auto &asset = assets[i];
@@ -86,7 +87,7 @@ void files(Report &report, std::span<const Asset> assets, const media::OpenFrame
 void sidecars(Report &report, const fmt::Layout &layout, const fmt::PairRule &rule,
               std::span<const std::optional<data::Ref>> samples) {
     auto entries = layout.entries();
-    report.begin(Check::files, entries.size());
+    Inspection check_run(report, Check::sidecars, entries.size());
     if (entries.size() != samples.size()) {
         throw std::invalid_argument("Inventory binding count");
     }
@@ -129,7 +130,7 @@ void sidecars(Report &report, const fmt::Layout &layout, const fmt::PairRule &ru
 
 void format(Report &report, Location where, const fmt::ProfileKey &expected,
             const fmt::Match &match) {
-    report.begin(Check::files, match.candidates.size());
+    Inspection check_run(report, Check::format, match.candidates.size());
     if (where.sample) {
         report.require(*where.sample);
     }

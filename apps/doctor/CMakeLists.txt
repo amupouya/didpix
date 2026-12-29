@@ -12,6 +12,7 @@ didpix_library(apps.doctor
         data.split data.group
     PRIVATE media.image media.tiff geo.obb geo.polys geo.cuboids mask.measure
     HEADERS
+        include/didpix/apps/doctor/baseline.hpp
         include/didpix/apps/doctor/leaks.hpp
         include/didpix/apps/doctor/spatial.hpp
         include/didpix/apps/doctor/shapes.hpp
@@ -20,6 +21,8 @@ didpix_library(apps.doctor
         include/didpix/apps/doctor.hpp
         include/didpix/apps/doctor/report.hpp
     SOURCES
+        src/inspection.hpp
+        src/baseline.cpp
         src/leaks.cpp
         src/spatial.cpp
         src/shapes.cpp
@@ -27,6 +30,7 @@ didpix_library(apps.doctor
         src/files.cpp
         src/report.cpp
     TESTS
+        tests/baseline.cpp
         tests/leaks.cpp
         tests/spatial.cpp
         tests/shapes.cpp

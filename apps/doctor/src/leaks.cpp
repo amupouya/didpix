@@ -1,4 +1,5 @@
 #include <didpix/apps/doctor/leaks.hpp>
+#include "inspection.hpp"
 #include <algorithm>
 #include <numeric>
 #include <tuple>
@@ -30,7 +31,7 @@ void witnesses(Report &r, std::span<const Copy> rows, std::span<const std::size_
 } // namespace
 
 void copies(Report &r, std::span<const Copy> rows) {
-    r.begin(Check::leaks, rows.size());
+    Inspection check_run(r, Check::copies, rows.size());
     std::size_t bytes = 0;
     r.limits().charge(bytes, rows.size(), sizeof(std::size_t));
     std::vector<std::size_t> order(rows.size());
@@ -86,7 +87,7 @@ void copies(Report &r, std::span<const Copy> rows) {
 void leaks(Report &r, const data::Split &split) {
     const auto &audit = split.report();
     const auto units = split.components().units();
-    r.begin(Check::leaks, units.size());
+    Inspection check_run(r, Check::leaks, units.size());
     for (const auto &u : units) {
         r.require(u.member);
     }

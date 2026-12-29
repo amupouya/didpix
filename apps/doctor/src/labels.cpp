@@ -1,4 +1,5 @@
 #include <didpix/apps/doctor/labels.hpp>
+#include "inspection.hpp"
 #include <algorithm>
 #include <tuple>
 
@@ -73,7 +74,7 @@ void labels(Report &report, const data::Snapshot &snapshot, const ann::Schema &s
         throw std::invalid_argument("Stale label snapshot");
     }
     auto limits = report.limits();
-    report.begin(Check::labels, snapshot.size());
+    Inspection check_run(report, Check::labels, snapshot.size());
     if (!snapshot.manifest().complete) {
         report.incomplete();
     }
@@ -121,7 +122,7 @@ void coverage(Report &report, data::Ref sample, data::Id document, const ann::Co
     if (scope.scope.sample != sample.key.id) {
         throw std::invalid_argument("Foreign coverage scope");
     }
-    report.begin(Check::labels, facts.size());
+    Inspection check_run(report, Check::coverage, facts.size());
     const auto state = ann::assess(scope, schema, facts, exhaustive, report.limits().stop);
     Location where{sample, document, state.witness};
     if (scope.file == ann::LabelFile::missing) {
