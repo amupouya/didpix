@@ -36,9 +36,20 @@ TEST(Array, SelectOneMemberAndCheckBudget) {
     NamedArray entries[]{{"red", t.read()}, {"blue", t.read()}};
     auto file = encode_npz(entries);
     EXPECT_EQ(members(io::Reader(file)).size(), 2u);
+    auto all = read_npz(io::Reader(file), {.decoded = 6});
+    EXPECT_EQ(all.at("red").read().flat()[2], std::byte{42});
+    EXPECT_THROW((void)read_npz(io::Reader(file), {.decoded = 5}), std::length_error);
     auto out = npz(io::Reader(file), "blue");
     EXPECT_EQ(out.read().flat()[2], std::byte{42});
     EXPECT_THROW((void)npz(io::Reader(file), "x"), std::out_of_range);
     EXPECT_THROW((void)npz(io::Reader(file), "red", {.decoded = 2}), std::length_error);
+}
+TEST(Array, MetadataKeepsExactIds) {
+    std::array<uint64_t, 2> ids{UINT64_MAX, 1};
+    std::array values{field("ids", ids)};
+    auto b = encode_npz(values);
+    auto loaded = read_npz(io::Reader(b));
+    EXPECT_EQ((field<uint64_t, 2>(loaded, "ids")), ids);
+    EXPECT_THROW((void)(field<double, 2>(loaded, "ids")), Corrupt);
 }
 } // namespace didpix::media

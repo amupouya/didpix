@@ -55,20 +55,15 @@ struct Directory {
         }
     }
 };
-} // namespace
-std::vector<std::string> members(io::Reader r, const Limits &l) {
-    return Directory(r, l).names;
-}
-
-tensor::Tensor npz(io::Reader r, std::string_view name, const Limits &l) {
-    Directory d(r, l);
-    auto it = std::find(d.names.begin(), d.names.end(), name);
-    if (it == d.names.end()) {
-        throw std::out_of_range("Unknown NPZ member");
-    }
+tensor::Tensor unpack(const Directory &d, size_t id, const Limits &l) {
     zip_stat_t st{};
-    auto id = it - d.names.begin();
+
     valid(zip_stat_index(d.file.get(), id, 0, &st) == 0 && (st.valid & ZIP_STAT_SIZE));
+    // Bound even the temporary inflated NPY before allocating it.
+    if (st.size > l.decoded && st.size - l.decoded > l.header &&
+        st.size - l.decoded - l.header > 12) {
+        throw std::length_error("NPZ member exceeds decoded limit");
+    }
     Bytes bytes(l.check(st.size, 1, l.encoded));
     std::unique_ptr<zip_file_t, decltype(&zip_fclose)> member(zip_fopen_index(d.file.get(), id, 0),
                                                               zip_fclose);
@@ -83,6 +78,32 @@ tensor::Tensor npz(io::Reader r, std::string_view name, const Limits &l) {
     char extra;
     valid(zip_fread(member.get(), &extra, 1) == 0);
     return npy(io::Reader(bytes), l);
+}
+
+} // namespace
+std::vector<std::string> members(io::Reader r, const Limits &l) {
+    return Directory(r, l).names;
+}
+
+tensor::Tensor npz(io::Reader r, std::string_view name, const Limits &l) {
+    Directory d(r, l);
+    auto it = std::find(d.names.begin(), d.names.end(), name);
+    if (it == d.names.end()) {
+        throw std::out_of_range("Unknown NPZ member");
+    }
+    return unpack(d, it - d.names.begin(), l);
+}
+
+Arrays read_npz(io::Reader r, const Limits &l) {
+    Directory d(r, l);
+    Arrays result;
+    auto rest = l;
+    for (size_t i = 0; i < d.names.size(); ++i) {
+        auto data = unpack(d, i, rest);
+        rest.decoded -= data.read().storage().size();
+        result.emplace(std::move(d.names[i]), std::move(data));
+    }
+    return result;
 }
 
 Bytes encode_npz(std::span<const NamedArray> arrays, const Limits &l) {

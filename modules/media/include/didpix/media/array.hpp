@@ -6,6 +6,10 @@
 #include <didpix/media/probe.hpp>
 #include <didpix/tensor/view.hpp>
 #include <bit>
+#include <map>
+#include <array>
+#include <cstring>
+#include <type_traits>
 #include <string>
 
 namespace didpix::media {
@@ -35,5 +39,38 @@ struct NamedArray {
 [[nodiscard]] std::vector<std::string> members(io::Reader input, const Limits &limits = {});
 [[nodiscard]] tensor::Tensor npz(io::Reader input, std::string_view name,
                                  const Limits &limits = {});
+/// Decode a complete flat archive once, sharing one aggregate payload budget.
+/// Unknown keys can be rejected by the caller before interpreting their data.
+using Arrays = std::map<std::string, tensor::Tensor, std::less<>>;
+[[nodiscard]] Arrays read_npz(io::Reader input, const Limits &limits = {});
 [[nodiscard]] Bytes encode_npz(std::span<const NamedArray> arrays, const Limits &limits = {});
+/// Borrow a fixed-size identity or measurement vector for an NPZ entry.
+template <class T, std::size_t N>
+    requires(std::is_same_v<T, std::uint64_t> || std::is_same_v<T, double>)
+[[nodiscard]] NamedArray field(std::string name, std::array<T, N> &data) {
+    return {std::move(name),
+            {std::as_bytes(std::span(data)),
+             std::is_same_v<T, double> ? tensor::DType::f64 : tensor::DType::u64,
+             tensor::Layout({N})}};
+}
+
+/// Require a named vector with exact dimensions and dtype before copying.
+template <class T, std::size_t N>
+    requires(std::is_same_v<T, std::uint64_t> || std::is_same_v<T, double>)
+[[nodiscard]] std::array<T, N> field(const Arrays &arrays, std::string_view key) {
+    auto it = arrays.find(key);
+    if (it == arrays.end()) {
+        throw Corrupt("Missing NPZ vector");
+    }
+    auto v = it->second.read();
+    if (v.dtype() != (std::is_same_v<T, double> ? tensor::DType::f64 : tensor::DType::u64) ||
+        v.layout().shape() != tensor::Shape{N}) {
+        throw Corrupt("Invalid NPZ vector");
+    }
+    std::array<T, N> data{};
+    if constexpr (N > 0) {
+        std::memcpy(data.data(), v.flat().data(), N * sizeof(T));
+    }
+    return data;
+}
 } // namespace didpix::media
