@@ -1,0 +1,6 @@
+#pragma once
+
+/// @file
+/// @brief Read-only dataset diagnostics and evidence for repair or human review.
+
+#include <didpix/apps/doctor/report.hpp>
