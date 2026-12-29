@@ -4,3 +4,4 @@
 /// @brief Versioned label conversion, staging and independent verification.
 
 #include <didpix/apps/converter/profile.hpp>
+#include <didpix/apps/converter/mapping.hpp>
