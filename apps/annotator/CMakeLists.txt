@@ -10,6 +10,7 @@ didpix_library(apps.annotator
     PRIVATE
         mask.ops raster.fill raster.contours
     HEADERS
+        include/didpix/apps/annotator/pose.hpp
         include/didpix/apps/annotator/polys.hpp
         include/didpix/apps/annotator/boxes.hpp
         include/didpix/apps/annotator/labels.hpp
@@ -18,6 +19,7 @@ didpix_library(apps.annotator
         include/didpix/apps/annotator.hpp
         include/didpix/apps/annotator/view.hpp
     SOURCES
+        src/pose.cpp
         src/polys.cpp
         src/boxes.cpp
         src/labels.cpp
@@ -25,6 +27,7 @@ didpix_library(apps.annotator
         src/gallery.cpp
         src/view.cpp
     TESTS
+        tests/pose.cpp
         tests/polys.cpp
         tests/boxes.cpp
         tests/labels.cpp
