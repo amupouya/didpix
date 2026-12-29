@@ -15,3 +15,11 @@ didpix_library(pipe.sample
     SOURCES src/sample.cpp
     TESTS tests/sample.cpp
 )
+
+didpix_declare(pipe.map geo.coords geo.maps geo.frames geo.boxes)
+didpix_library(pipe.map
+    PUBLIC geo.coords geo.maps geo.frames geo.boxes
+    HEADERS include/didpix/pipe/map.hpp
+    SOURCES src/map.cpp
+    TESTS tests/map.cpp
+)
