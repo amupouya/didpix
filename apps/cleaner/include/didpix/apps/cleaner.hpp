@@ -5,3 +5,4 @@
 
 #include <didpix/apps/cleaner/quality.hpp>
 #include <didpix/apps/cleaner/duplicates.hpp>
+#include <didpix/apps/cleaner/keep.hpp>
