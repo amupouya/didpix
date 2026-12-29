@@ -10,15 +10,18 @@ didpix_library(apps.annotator
     PRIVATE
         mask.ops raster.fill raster.contours
     HEADERS
+        include/didpix/apps/annotator/labels.hpp
         include/didpix/apps/annotator/schema.hpp
         include/didpix/apps/annotator/gallery.hpp
         include/didpix/apps/annotator.hpp
         include/didpix/apps/annotator/view.hpp
     SOURCES
+        src/labels.cpp
         src/schema.cpp
         src/gallery.cpp
         src/view.cpp
     TESTS
+        tests/labels.cpp
         tests/schema.cpp
         tests/gallery.cpp
         tests/view.cpp
