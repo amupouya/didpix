@@ -9,17 +9,20 @@ didpix_library(apps.splitter
         data.split data.lineage
     PRIVATE
     HEADERS
+        include/didpix/apps/splitter/balance.hpp
         include/didpix/apps/splitter/random.hpp
         include/didpix/apps/splitter/locks.hpp
         include/didpix/apps/splitter/groups.hpp
         include/didpix/apps/splitter.hpp
         include/didpix/apps/splitter/targets.hpp
     SOURCES
+        src/balance.cpp
         src/random.cpp
         src/locks.cpp
         src/groups.cpp
         src/targets.cpp
     TESTS
+        tests/balance.cpp
         tests/random.cpp
         tests/locks.cpp
         tests/groups.cpp

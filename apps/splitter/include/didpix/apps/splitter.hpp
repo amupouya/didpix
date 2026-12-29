@@ -7,3 +7,4 @@
 #include <didpix/apps/splitter/groups.hpp>
 #include <didpix/apps/splitter/locks.hpp>
 #include <didpix/apps/splitter/random.hpp>
+#include <didpix/apps/splitter/balance.hpp>
