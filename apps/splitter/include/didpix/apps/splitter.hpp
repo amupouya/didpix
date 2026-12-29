@@ -6,3 +6,4 @@
 #include <didpix/apps/splitter/targets.hpp>
 #include <didpix/apps/splitter/groups.hpp>
 #include <didpix/apps/splitter/locks.hpp>
+#include <didpix/apps/splitter/random.hpp>
