@@ -57,3 +57,11 @@ didpix_library(pipe.plan
     SOURCES src/plan.cpp
     TESTS tests/plan.cpp
 )
+
+didpix_declare(pipe.trace pipe.graph pipe.map)
+didpix_library(pipe.trace
+    PUBLIC pipe.graph pipe.map
+    HEADERS include/didpix/pipe/trace.hpp
+    SOURCES src/trace.cpp
+    TESTS tests/trace.cpp
+)
