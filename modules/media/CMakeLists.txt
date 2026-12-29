@@ -45,3 +45,11 @@ didpix_library(media.array
     SOURCES src/array.cpp src/array_zip.cpp
     TESTS tests/array.cpp
 )
+
+didpix_declare(media.time media.probe scene.clock)
+didpix_library(media.time
+    PUBLIC media.probe scene.clock
+    HEADERS include/didpix/media/time.hpp
+    SOURCES src/time.cpp
+    TESTS tests/time.cpp
+)
