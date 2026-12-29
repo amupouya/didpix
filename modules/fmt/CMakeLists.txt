@@ -108,7 +108,7 @@ didpix_library(fmt.oid
     PUBLIC fmt.profile fmt.layout fmt.ids fmt.loss io.reader io.stream ann.coverage ann.schema ann.object geo.coords geo.boxes
     BACKEND cmake/parsers.cmake
     HEADERS include/didpix/fmt/oid.hpp
-    SOURCES src/oid.cpp src/oid_csv.cpp src/oid_join.cpp src/oid_tree.cpp src/delimited.hpp
+    SOURCES src/oid.cpp src/oid_csv.cpp src/oid_join.cpp src/oid_tree.cpp
     TESTS tests/oid.cpp
 )
 
@@ -119,4 +119,13 @@ didpix_library(fmt.tf
     HEADERS include/didpix/fmt/tf.hpp
     SOURCES src/tf.cpp src/tf_wire.cpp src/tf_schema.cpp src/tf.hpp
     TESTS tests/tf.cpp
+)
+
+didpix_declare(fmt.custom fmt.profile fmt.loss io.reader io.stream data.sample geo.boxes)
+didpix_library(fmt.custom
+    PUBLIC fmt.profile fmt.loss io.reader io.stream data.sample geo.boxes
+    BACKEND cmake/parsers.cmake
+    HEADERS include/didpix/fmt/custom.hpp
+    SOURCES src/custom.cpp src/custom.hpp src/custom_json.cpp src/custom_csv.cpp src/custom_rows.cpp
+    TESTS tests/custom.cpp tests/custom_rows.cpp
 )
