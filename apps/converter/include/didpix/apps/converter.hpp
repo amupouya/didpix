@@ -1,0 +1,6 @@
+#pragma once
+
+/// @file
+/// @brief Versioned label conversion, staging and independent verification.
+
+#include <didpix/apps/converter/profile.hpp>
