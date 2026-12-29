@@ -105,3 +105,17 @@ didpix_library(model.batch
     SOURCES src/batch.cpp
     TESTS tests/batch.cpp
 )
+
+if(DIDPIX_WITH_CUDA)
+    didpix_declare(model.cuda
+        model.session model.backend model.bind tensor.cuda model.signature tensor.layout
+        tensor.view model.graph model.meta io.reader
+    )
+    didpix_library(model.cuda
+        PUBLIC model.session model.backend model.bind tensor.cuda
+        PRIVATE model.signature tensor.layout tensor.view model.graph model.meta io.reader
+        HEADERS include/didpix/model/cuda.hpp
+        SOURCES src/cuda.cpp
+        TESTS tests/cuda.cpp
+    )
+endif()

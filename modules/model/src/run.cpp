@@ -11,6 +11,12 @@ tensor::View Product::read() const & {
 Result run(Session &session, std::span<const Input> inputs, std::span<const Output> outputs,
            Limits limits, Phase phase) {
     auto plan = prepare(session.signature(), inputs, outputs, limits);
+    // Enforce the worker's combined limit before allocating host outputs.
+    if (const auto &gpu = session.identity().cuda;
+        gpu && (plan.input_bytes > gpu->io_bytes ||
+                plan.output_bytes > gpu->io_bytes - plan.input_bytes)) {
+        throw std::length_error("CUDA I/O budget exceeded");
+    }
     Result result{{}, plan.input_bytes, plan.output_bytes, plan.owned_bytes, phase, false};
     // Keep owners stable while the backend borrows their buffers.
     result.outputs.reserve(plan.outputs.size());

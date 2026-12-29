@@ -24,6 +24,16 @@ struct Limits {
     std::stop_token stop = {};
 };
 
+/// A half-open address range in a single address space. Read-only ranges
+/// may overlap. Every writer must be disjoint from all other bindings.
+struct Interval {
+    std::uintptr_t first, last;
+    bool writer;
+};
+
+/// Sort in place and reject intersecting destinations before dispatch.
+void check_ranges(std::span<Interval> ranges);
+
 struct Slot {
     std::size_t index;
     tensor::DType type;

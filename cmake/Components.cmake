@@ -26,6 +26,9 @@ function(didpix_declare name)
         set(edges_model.batch
             model.run model.bind model.session tensor.view tensor.slice tensor.layout model.graph
             model.meta model.backend io.reader)
+        set(edges_model.cuda
+            model.session model.backend model.bind tensor.cuda model.signature tensor.layout
+            tensor.view model.graph model.meta io.reader)
         set(allowed_model_edges ${edges_${name}})
     endif()
     # Keep dataset consumers independent of application and storage targets.

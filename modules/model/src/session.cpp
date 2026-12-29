@@ -26,6 +26,7 @@ Session::Session(const Backend &backend, const Graph &graph, const Artifact &art
                                                     std::move(roles),
                                                     options},
       kernel_(backend.compile(graph, artifact, identity_.roles, files, options, stop)) {
+    identity_.cuda = kernel_->cuda();
     for (const auto &part : graph.info().manifest) {
         identity_.files.try_emplace(part.location, files.at(part.location).digest());
     }
@@ -38,6 +39,16 @@ History Session::history() const {
 
 bool Session::dispatch(std::span<const tensor::View> inputs, std::span<const Destination> outputs,
                        Phase phase, std::stop_token stop) {
+    return invoke(phase, stop, [&] { kernel_->execute(inputs, outputs, stop); });
+}
+
+bool Session::dispatch_device(std::span<const DevicePort> inputs,
+                              std::span<const DevicePort> outputs, Phase phase,
+                              std::stop_token stop) {
+    return invoke(phase, stop, [&] { kernel_->execute_device(inputs, outputs, stop); });
+}
+
+bool Session::invoke(Phase phase, std::stop_token stop, auto &&execute) {
     Active active(busy_);
     if (phase != Phase::warmup && phase != Phase::inference) {
         throw std::invalid_argument("Invalid execution phase");
@@ -46,7 +57,7 @@ bool Session::dispatch(std::span<const tensor::View> inputs, std::span<const Des
     try {
         tensor::checkpoint(stop);
         cold_ = false;
-        kernel_->execute(inputs, outputs, stop);
+        execute();
         tensor::checkpoint(stop);
     } catch (...) {
         if (stop.stop_requested()) {

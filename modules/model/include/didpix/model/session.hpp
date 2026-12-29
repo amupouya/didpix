@@ -17,6 +17,7 @@ struct Identity {
     std::string digest, engine, version, device;
     Properties files, roles;
     Options options;
+    std::optional<CudaOptions> cuda = {};
 };
 
 class Session {
@@ -41,7 +42,13 @@ public:
                                 std::span<const Destination> outputs, Phase phase,
                                 std::stop_token stop = {});
 
+    /// Low-level synchronous dispatch. Call run_device for checked bindings.
+    [[nodiscard]] bool dispatch_device(std::span<const DevicePort> inputs,
+                                       std::span<const DevicePort> outputs, Phase phase,
+                                       std::stop_token stop = {});
+
 private:
+    bool invoke(Phase phase, std::stop_token stop, auto &&execute);
     Signature signature_;
     Identity identity_;
     std::unique_ptr<Kernel> kernel_;

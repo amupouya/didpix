@@ -12,11 +12,6 @@ void charge(size_t &total, size_t n, size_t limit) {
     total += n;
 }
 
-struct Interval {
-    const std::byte *first, *last;
-    bool writer;
-};
-
 void add(std::vector<Interval> &ranges, const auto &view, bool writer) {
     const auto bytes = view.flat();
     if (bytes.empty()) {
@@ -25,27 +20,32 @@ void add(std::vector<Interval> &ranges, const auto &view, bool writer) {
     if (reinterpret_cast<uintptr_t>(bytes.data()) % tensor::width(view.dtype())) {
         throw std::invalid_argument("Unaligned model storage");
     }
-    ranges.push_back({bytes.data(), bytes.data() + bytes.size(), writer});
+    const auto first = reinterpret_cast<uintptr_t>(bytes.data());
+    ranges.push_back({first, first + bytes.size(), writer});
 }
 
-// Track the farthest read and write separately. Nested read-only views
-// may overlap one another without hiding a conflict with a later writer.
-void check_ranges(std::vector<Interval> &ranges) {
-    const std::less<const std::byte *> before;
-    std::ranges::sort(ranges, before, &Interval::first);
-    const std::byte *read = nullptr, *write = nullptr;
+} // namespace
+
+// Keeping the farthest read and write handles nested read-only windows.
+void check_ranges(std::span<Interval> ranges) {
+    std::ranges::sort(ranges, {}, &Interval::first);
+    uintptr_t read = 0, write = 0;
     for (const auto &range : ranges) {
-        if ((write && before(range.first, write)) ||
-            (range.writer && read && before(range.first, read))) {
+        if (range.first > range.last) {
+            throw std::invalid_argument("Reversed model interval");
+        }
+        if (range.first == range.last) {
+            continue;
+        }
+        if (range.first < write || (range.writer && range.first < read)) {
             throw std::invalid_argument("Aliased model destination");
         }
         auto &end = range.writer ? write : read;
-        if (!end || before(end, range.last)) {
-            end = range.last;
-        }
+        end = std::max(end, range.last);
     }
 }
 
+namespace {
 std::vector<size_t> selection(const Signature &signature, std::span<const Output> outputs,
                               Symbols &symbols) {
     const auto ports = signature.outputs();
