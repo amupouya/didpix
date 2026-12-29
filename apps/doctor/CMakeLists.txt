@@ -9,8 +9,10 @@ didpix_library(apps.doctor
         ann.schema ann.coverage data.snapshot
         ann.shape geo.boxes
         scene.attr scene.calib scene.sensor scene.clock geo.coords ann.track
+        data.split data.group
     PRIVATE media.image media.tiff geo.obb geo.polys geo.cuboids mask.measure
     HEADERS
+        include/didpix/apps/doctor/leaks.hpp
         include/didpix/apps/doctor/spatial.hpp
         include/didpix/apps/doctor/shapes.hpp
         include/didpix/apps/doctor/labels.hpp
@@ -18,12 +20,14 @@ didpix_library(apps.doctor
         include/didpix/apps/doctor.hpp
         include/didpix/apps/doctor/report.hpp
     SOURCES
+        src/leaks.cpp
         src/spatial.cpp
         src/shapes.cpp
         src/labels.cpp
         src/files.cpp
         src/report.cpp
     TESTS
+        tests/leaks.cpp
         tests/spatial.cpp
         tests/shapes.cpp
         tests/labels.cpp
