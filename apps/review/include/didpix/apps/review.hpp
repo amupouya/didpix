@@ -4,3 +4,4 @@
 /// @brief Independent review queues, evidence and adjudication.
 
 #include <didpix/apps/review/scope.hpp>
+#include <didpix/apps/review/budget.hpp>
