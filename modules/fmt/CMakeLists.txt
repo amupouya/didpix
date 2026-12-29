@@ -75,3 +75,12 @@ didpix_library(fmt.coco
     SOURCES src/coco.cpp src/coco.hpp src/coco_panoptic.cpp src/coco_index.cpp src/coco_json.hpp src/coco_read.cpp src/coco_scan.cpp src/coco_attach.cpp src/coco_check.cpp src/coco_write.cpp
     TESTS tests/coco.cpp tests/coco_write.cpp
 )
+
+didpix_declare(fmt.voc fmt.profile fmt.layout fmt.ids fmt.loss io.reader io.stream ann.object ann.schema ann.shape geo.boxes mask.dense mask.runs)
+didpix_library(fmt.voc
+    PUBLIC fmt.profile fmt.layout fmt.ids fmt.loss io.reader io.stream ann.object ann.schema ann.shape geo.boxes mask.dense mask.runs
+    BACKEND cmake/parsers.cmake
+    HEADERS include/didpix/fmt/voc.hpp
+    SOURCES src/voc.cpp src/voc.hpp src/voc_lists.cpp src/voc_mask.cpp src/voc_xml.cpp src/voc_reader.hpp src/voc_write.cpp
+    TESTS tests/voc.cpp tests/voc_mask.cpp tests/voc_lists.cpp
+)
