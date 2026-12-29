@@ -32,3 +32,12 @@ didpix_library(pipe.image
     SOURCES src/image.cpp src/image_effect.cpp src/image_tensor.cpp
     TESTS tests/image.cpp tests/image_tensor.cpp
 )
+
+didpix_declare(pipe.spatial buf pipe.map scene.clock scene.sensor scene.attr scene.sync scene.calib scene.cloud scene.depth scene.mesh scene.volume geo.frames geo.coords geo.grid geo.mesh geo.cuboids geo.warp geo.maps geo.camera mask.dense tensor.view tensor.layout)
+didpix_library(pipe.spatial
+    PRIVATE buf
+    PUBLIC pipe.map scene.clock scene.sensor scene.attr scene.sync scene.calib scene.cloud scene.depth scene.mesh scene.volume geo.frames geo.coords geo.grid geo.mesh geo.cuboids geo.warp geo.maps geo.camera mask.dense tensor.view tensor.layout
+    HEADERS include/didpix/pipe/spatial.hpp
+    SOURCES src/spatial.cpp src/spatial_cloud.cpp src/spatial_sensor.cpp
+    TESTS tests/spatial.cpp tests/spatial_sensor.cpp
+)
