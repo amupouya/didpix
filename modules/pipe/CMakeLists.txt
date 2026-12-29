@@ -23,3 +23,12 @@ didpix_library(pipe.map
     SOURCES src/map.cpp
     TESTS tests/map.cpp
 )
+
+didpix_declare(pipe.image pipe.map img.view img.warp img.color img.tone img.filter img.edge img.morph img.hist img.blend img.prep tensor.layout tensor.view tensor.cast tensor.quant mask.runs geo.maps geo.boxes)
+didpix_library(pipe.image
+    PUBLIC pipe.map img.view img.warp img.tone img.morph img.hist img.blend img.prep tensor.layout tensor.view tensor.cast tensor.quant mask.runs geo.maps geo.boxes
+    PRIVATE img.color img.filter img.edge
+    HEADERS include/didpix/pipe/image.hpp
+    SOURCES src/image.cpp src/image_effect.cpp src/image_tensor.cpp
+    TESTS tests/image.cpp tests/image_tensor.cpp
+)
