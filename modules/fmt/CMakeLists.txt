@@ -57,3 +57,12 @@ didpix_library(fmt.yolo_txt
     SOURCES src/yolo_txt.cpp src/yolo_txt_write.cpp src/yolo_txt.hpp
     TESTS tests/yolo_txt.cpp
 )
+
+didpix_declare(fmt.yolo fmt.profile fmt.layout fmt.ids fmt.loss fmt.yolo_txt io.reader io.stream data.sample ann.schema ann.object ann.shape geo.boxes geo.coords geo.obb geo.polys mask.runs)
+didpix_library(fmt.yolo
+    PUBLIC fmt.profile fmt.layout fmt.ids fmt.loss fmt.yolo_txt io.reader io.stream data.sample ann.schema ann.object ann.shape geo.boxes geo.coords geo.obb geo.polys mask.runs
+    BACKEND cmake/parsers.cmake
+    HEADERS include/didpix/fmt/yolo.hpp
+    SOURCES src/yolo.cpp src/yolo_manifest.cpp src/yolo_bind.cpp src/yolo_attach.cpp src/yolo.hpp
+    TESTS tests/yolo.cpp
+)
