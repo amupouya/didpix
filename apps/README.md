@@ -6,8 +6,8 @@ the result through a terminal, an API or an editor. The host application owns
 project persistence, including autosave, conflict checks against saved revisions
 and recovery after a restart. Workflows accept inputs in memory.
 
-**Status · dev** — Explorer, Doctor, Converter, Splitter and Cleaner are C++20 libraries.
-The other 11 tools have dependency declarations only.
+**Status · dev** — Explorer, Doctor, Converter, Splitter, Cleaner and Annotator are C++20 libraries.
+The other 10 tools have dependency declarations only.
 
 ## Explorer
 
@@ -217,6 +217,52 @@ Check `Batch::passed()` and recheck source revisions before publishing. The
 host owns the complete review evidence, durable undo history and output
 namespace. Discard the whole temporary batch on a failed check or exception.
 Original media and labels are never overwritten.
+
+## Annotator
+
+Link `didpix::apps.annotator` and include `<didpix/apps/annotator.hpp>`.
+Select `DIDPIX_COMPONENTS=apps.annotator` for an independent C++20 build.
+Manual editing works offline without a model or another app.
+
+The example draws at 400% zoom and nudges the box one **source** pixel to
+the right. Subtract the current page offset before passing pointer positions.
+
+```cpp
+#include <didpix/apps/annotator.hpp>
+
+int main() {
+    namespace editor = didpix::apps::annotator;
+    editor::View view(4, {8, 12});
+    auto start = view.source({12, 20});
+    auto end = view.source({32, 40});
+    auto drawn = editor::box(start, end);
+    auto nudged = editor::drag(drawn, {1, 0});
+    return nudged == didpix::geo::XYXY{2, 2, 7, 7} ? 0 : 1;
+}
+```
+
+| API | Use |
+| --- | --- |
+| [View](annotator/include/didpix/apps/annotator/view.hpp) | Zoom around the cursor, fit an object, pan and capture a drag in source coordinates. Convert screen handle sizes with `radius`. |
+| [Gallery](annotator/include/didpix/apps/annotator/gallery.hpp) | Filter by class, area or issue. Resume using queue, sample, document and object identity. Reconcile changed revisions before editing. |
+| [Schema](annotator/include/didpix/apps/annotator/schema.hpp) | Compare pinned vocabularies and inspect affected assignments across splits. A rename keeps class IDs. Ambiguous mappings need a decision. |
+| [Labels](annotator/include/didpix/apps/annotator/labels.hpp) | Validate class assignments, required attributes and aliases. Keep uncertainty, ignored scopes and file presence distinct from negative intent. |
+| [Boxes](annotator/include/didpix/apps/annotator/boxes.hpp) | Draw, nudge, resize by handle and rotate. Drag deltas use source pixels even for rotated boxes. |
+| [Polys](annotator/include/didpix/apps/annotator/polys.hpp) | Edit shells and holes with whole-region topology checks. Snap to nonzero pixel centers in a supplied edge crop. |
+| [Pose](annotator/include/didpix/apps/annotator/pose.hpp) | Mirror landmark identities with their visibility and report missing required locations. |
+| [Brush](annotator/include/didpix/apps/annotator/brush.hpp) | Interpolate disk or sphere stamps. Rasterize polygon windows, isolate connected components and merge selected masks. |
+| [Tiles](annotator/include/didpix/apps/annotator/tiles.hpp) | Stream a bounded TIFF viewport, trace an overlay and preview paint or erase across multiple tiles as one gesture. |
+| [Track](annotator/include/didpix/apps/annotator/track.hpp) | Pin the frame ordinal, segment, raw PTS and time. Preview supplied candidates on both sides of a keyframe. Split and rejoin tracks with protected anchors. |
+| [Spatial](annotator/include/didpix/apps/annotator/spatial.hpp) | Select original point and mesh IDs. Correct a cuboid from a calibrated pixel and inspect its center and corners in linked cameras. Keep authored visibility through missing observations. |
+| [Edit](annotator/include/didpix/apps/annotator/edit.hpp) | Bind geometry to its source, including depth and voxel regions. Preview a compound change across samples in one document. Inspect the differences before applying. |
+| [Draft](annotator/include/didpix/apps/annotator/draft.hpp) | Bound history, undo or redo whole gestures, issue conditional saves and replay a host journal after reopening. |
+
+The host supplies rendering, shortcuts, accessible controls and durable storage.
+Assign a unique writer ID to each session. Persist the original snapshot and
+ordered commands needed for recovery, including undo dependencies. When a
+save starts, write through the ticket's head only if its expected version is
+still current. Pass the host outcome back to `finish`. A conflicting save
+retains local work. Resolve it against a fresh snapshot before retrying.
 
 ## Tool catalog
 
