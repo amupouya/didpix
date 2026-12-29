@@ -8,3 +8,10 @@ didpix_library(pipe.graph
     SOURCES src/graph.cpp
     TESTS tests/graph.cpp
 )
+
+didpix_declare(pipe.sample)
+didpix_library(pipe.sample
+    HEADERS include/didpix/pipe/sample.hpp
+    SOURCES src/sample.cpp
+    TESTS tests/sample.cpp
+)
