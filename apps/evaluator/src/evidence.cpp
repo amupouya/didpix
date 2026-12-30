@@ -95,12 +95,25 @@ std::vector<Row> prepare(const Roster &roster, const Protocol &policy, const Sav
         if (!policy.accepts(o.label) || (o.size && (!std::isfinite(*o.size) || *o.size < 0))) {
             throw std::invalid_argument("Unknown class or invalid size");
         }
+        if (auto mask = std::get_if<mask::Runs>(&o.region)) {
+            limits.charge(bytes, mask->spans().size(), sizeof(mask::Run));
+        } else if (auto polygons = std::get_if<geo::Polys>(&o.region)) {
+            for (auto &poly : *polygons) {
+                limits.check();
+                limits.charge(bytes, poly.shell.size(), sizeof(geo::Point2));
+                for (auto &hole : poly.holes) {
+                    limits.charge(bytes, hole.size(), sizeof(geo::Point2));
+                }
+            }
+        }
         check_region(o.region, policy);
         auto key = eval::Key{roster.id(o.sample), o.id};
         keys.push_back(key);
         rows.push_back(make_row(key, item));
     }
-    std::ranges::sort(keys);
+    if (!std::ranges::is_sorted(keys)) {
+        std::ranges::sort(keys);
+    }
     if (std::ranges::adjacent_find(keys) != keys.end()) {
         throw std::invalid_argument("Duplicate evaluation object");
     }

@@ -14,6 +14,8 @@ namespace didpix::apps::evaluator {
 struct Source {
     data::Ref ref;
     data::Id scene, source;
+    std::optional<data::Version> calibration = {};
+    std::optional<scene::Time> time = {};
     bool operator==(const Source &) const = default;
 };
 

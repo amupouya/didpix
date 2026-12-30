@@ -19,7 +19,23 @@ eval::Grid curves(const Evidence &e, std::span<const double> levels, data::Limit
     limits.charge(bytes, levels.size(), sizeof(eval::Level) + sizeof(eval::Metric));
     limits.charge(bytes, e.predictions().size(), sizeof(eval::Event));
     limits.charge(bytes, e.references().size(), sizeof(eval::Event));
-    cache_pairs = std::min(cache_pairs, (limits.bytes - bytes) / sizeof(double));
+    // Keep room for every possible score point and class before borrowing
+    // spare bytes for the optional cross-level similarity cache.
+    if (limits.bytes != data::Limits::unlimited) {
+        auto available = limits.bytes - bytes;
+        auto per_level = available / levels.size();
+        auto classes =
+            std::min(e.protocol().classes.size(), e.predictions().size() + e.references().size());
+        constexpr auto entry = sizeof(eval::Id) + sizeof(eval::Curve);
+        if (classes > per_level / entry ||
+            e.predictions().size() > (per_level - classes * entry) / sizeof(eval::Point)) {
+            cache_pairs = 0;
+        } else {
+            auto reserve =
+                levels.size() * (classes * entry + e.predictions().size() * sizeof(eval::Point));
+            cache_pairs = std::min(cache_pairs, (available - reserve) / sizeof(double));
+        }
+    }
     base.confidence = 0;
     eval::Grid grid{e.protocol().interpolation, e.roster().size(), {}, {}};
     std::vector<eval::Metric> aps;

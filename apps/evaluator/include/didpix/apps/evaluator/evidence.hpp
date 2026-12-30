@@ -16,7 +16,8 @@ struct Object {
     data::Ref sample;
     eval::Id id, label;
     Region region;
-    /// Optional size for slicing in one declared unit across both sides.
+    /// Optional size for slicing. Use pixel area for image regions, cells for
+    /// masks, squared frame units for bird-eye and cubic units for volume.
     std::optional<double> size = {};
 };
 
@@ -54,11 +55,17 @@ public:
     [[nodiscard]] Evidence relabel(Labels labels, data::Limits limits = {}) const;
     [[nodiscard]] Evidence repredict(Predictions predictions, data::Limits limits = {}) const;
     [[nodiscard]] const Roster &roster() const & noexcept;
+    const Roster &roster() const && = delete;
     [[nodiscard]] const Protocol &protocol() const & noexcept;
+    const Protocol &protocol() const && = delete;
     [[nodiscard]] const Predictions &model() const & noexcept;
+    const Predictions &model() const && = delete;
     [[nodiscard]] const Labels &labels() const & noexcept;
+    const Labels &labels() const && = delete;
     [[nodiscard]] std::span<const eval::Prediction> predictions() const & noexcept;
+    std::span<const eval::Prediction> predictions() const && = delete;
     [[nodiscard]] std::span<const eval::Truth> references() const & noexcept;
+    std::span<const eval::Truth> references() const && = delete;
     /// Evaluate only requested candidate pairs. Indices refer to original storage.
     [[nodiscard]] double similarity(size_t prediction, size_t reference,
                                     std::stop_token stop = {}) const;

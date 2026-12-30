@@ -24,4 +24,18 @@ TEST(Confusion, RejectDuplicateOrForeignElements) {
     EXPECT_THROW((void)Matrix(r, Element::face, {{1, 1, 1, 2}}), std::out_of_range);
 }
 
+TEST(Confusion, PaginateLargeCellsAndRequireExplicitSampleAbsence) {
+    Roster roster({}, eval::Split::test, {{{{2, 7}, 1}, 1, 1}});
+    std::vector<eval::Observation> rows;
+    for (unsigned i = 0; i < 4097; ++i) {
+        rows.push_back({0, i, 0, i % 2});
+    }
+    Matrix matrix(roster, Element::pixel, std::move(rows), 0);
+    EXPECT_EQ(matrix.page({0, 0}, 2048, 5).at(0).element, 4096u);
+    EXPECT_EQ(matrix.report().omitted, 2048u);
+    EXPECT_TRUE(matrix.page({1, 1}, 0, 10).empty());
+    EXPECT_THROW((void)Matrix(roster, Element::sample, {}), std::invalid_argument);
+    EXPECT_THROW((void)matrix.page({0, 0}, 0, 2, {.output = 1}), std::length_error);
+}
+
 } // namespace didpix::apps::evaluator

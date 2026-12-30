@@ -47,11 +47,15 @@ Thresholds::Thresholds(const Detection &run, eval::Costs costs, data::Limits lim
     if (validation_.split() != eval::Split::validation) {
         throw std::invalid_argument("Tune only on validation");
     }
+    size_t bytes = 0;
+    limits.charge(bytes, run.evidence().predictions().size(), sizeof(eval::Point));
     auto summary = eval::summarize(run.matches(), policy_.interpolation);
     if (summary.classes.empty()) {
         throw std::invalid_argument("Empty validation evidence");
     }
     limits.emit(summary.classes.size());
+    limits.charge(bytes, summary.classes.size(),
+                  sizeof(eval::Curve) + sizeof(eval::Id) + sizeof(eval::Decision));
     for (auto &[id, curve] : summary.classes) {
         limits.check();
         decisions_.emplace(id, eval::choose(curve, validation_.split(), costs_));
@@ -67,8 +71,12 @@ std::map<eval::Id, OperatingPoint> Thresholds::test(const Detection &run,
         throw std::invalid_argument(
             "Expected independent test samples under the frozen model and policy");
     }
+    size_t bytes = 0;
+    limits.charge(bytes, run.evidence().predictions().size(), sizeof(eval::Point));
     auto summary = eval::summarize(run.matches(), policy_.interpolation);
     limits.emit(summary.classes.size());
+    limits.charge(bytes, summary.classes.size(),
+                  sizeof(eval::Curve) + sizeof(eval::Id) + sizeof(eval::Decision));
     std::map<eval::Id, OperatingPoint> result;
     for (auto &[id, curve] : summary.classes) {
         limits.check();

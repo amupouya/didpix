@@ -31,4 +31,16 @@ TEST(Depth, RejectRelativeScaleAndTruncatedGrid) {
     EXPECT_THROW((void)depth(roster, {&pair, 1}), std::invalid_argument);
 }
 
+TEST(Depth, RequirePinnedCalibrationAndReportMissingDepth) {
+    data::Ref a{{1, 1}, 1};
+    Roster roster({}, eval::Split::test, {{a, 1, 1, data::Version{3, 1}}});
+    scene::Reading missing{};
+    DepthPair pair{a, {3, 2}, 1, 1, {&missing, 1}, {&missing, 1}};
+    EXPECT_THROW((void)depth(roster, {&pair, 1}), std::invalid_argument);
+    pair.calibration.revision = 1;
+    auto d = depth(roster, {&pair, 1});
+    EXPECT_EQ(d.rmse_m.reason, eval::Missing::no_matches);
+    EXPECT_EQ(d.coverage.reason, eval::Missing::no_references);
+}
+
 } // namespace didpix::apps::evaluator

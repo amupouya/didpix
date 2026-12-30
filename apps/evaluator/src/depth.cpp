@@ -20,8 +20,12 @@ Depth depth(const Roster &roster, std::span<const DepthPair> pairs, double facto
     for (auto &pair : pairs) {
         limits.check();
         auto n = pair.truth.size();
+        auto source = roster.source(out.samples.size());
+        if (source.calibration && *source.calibration != pair.calibration) {
+            throw std::invalid_argument("Changed depth calibration");
+        }
         if (!pair.width || !pair.height || n / pair.width != pair.height || n % pair.width ||
-            roster.source(out.samples.size()).ref != pair.sample) {
+            source.ref != pair.sample) {
             throw std::invalid_argument("Mismatched depth grid or source");
         }
         if (n > limits.rows - total) {
@@ -49,10 +53,8 @@ Depth depth(const Roster &roster, std::span<const DepthPair> pairs, double facto
         return eval::ratio(n, out.paired, eval::Missing::no_matches);
     };
     out.mae_m = mean(absolute);
-    out.rmse_m = mean(squared);
-    if (out.rmse_m.value) {
-        out.rmse_m.value = std::sqrt(*out.rmse_m.value);
-    }
+    out.rmse_m = eval::ratio(out.paired ? std::sqrt(squared / out.paired) : 0, out.paired ? 1 : 0,
+                             eval::Missing::no_matches);
     out.abs_relative = mean(relative);
     out.delta = mean(hits);
     return out;

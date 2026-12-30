@@ -37,4 +37,18 @@ TEST(Threshold, CalibrationUsesOnlyCompleteScores) {
                  std::invalid_argument);
 }
 
+TEST(Threshold, RejectAllRemainsDifferentFromScoreOne) {
+    data::Ref a{{1, 1}, 1}, b{{1, 2}, 1};
+    auto run = [](data::Ref ref, eval::Split split) {
+        Object o{ref, 1, 7, geo::XYXY{0, 0, 1, 1}};
+        return Detection(Evidence(Roster({}, split, {{ref, 1, 1}}), {{}, {7}},
+                                  {{}, {ref}, {{o, 1}}}, {{}, {ref}, {}}));
+    };
+    Thresholds policy(run(a, eval::Split::validation), {1, 1});
+    EXPECT_FALSE(policy.decisions().at(7).cutoff);
+    auto point = policy.test(run(b, eval::Split::test)).at(7);
+    EXPECT_EQ(point.counts.fp, 0u);
+    EXPECT_EQ(point.rates.precision.reason, eval::Missing::no_predictions);
+}
+
 } // namespace didpix::apps::evaluator

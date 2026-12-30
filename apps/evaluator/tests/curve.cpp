@@ -36,4 +36,14 @@ TEST(Curve, RefuseFilteredPredictionsAndUnorderedGrids) {
     EXPECT_THROW((void)curves(inputs(true), levels, {.output = 1}), std::length_error);
 }
 
+TEST(Curve, CancellationAndResourceLimits) {
+    auto evidence = inputs(true);
+    double levels[]{.5, .75};
+    std::stop_source stop;
+    stop.request_stop();
+    EXPECT_THROW((void)curves(evidence, levels, {.stop = stop.get_token()}), data::Cancelled);
+    EXPECT_THROW((void)curves(evidence, levels, {.bytes = 1}), std::length_error);
+    EXPECT_EQ(curves(evidence, levels, {.bytes = 4096}).map.value, .25);
+}
+
 } // namespace didpix::apps::evaluator

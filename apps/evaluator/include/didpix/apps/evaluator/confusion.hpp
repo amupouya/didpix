@@ -26,6 +26,7 @@ struct Location {
 /// rows are never selectable. Abstention remains distinct from class zero.
 class Matrix {
 public:
+    /// Sample classification requires one explicit row per source, including ignored rows.
     Matrix(Roster roster, Element element, std::vector<eval::Observation> rows,
            size_t preview = 4096, data::Limits limits = {});
 
@@ -41,15 +42,15 @@ public:
                                              data::Limits limits = {}) const;
 
 private:
-    struct Row {
-        Cell cell;
-        eval::Key key;
+    struct Range {
+        size_t begin, end;
     };
 
     Roster roster_;
     Element element_;
     eval::Confusion report_;
-    std::vector<Row> index_;
+    std::map<Cell, Range> ranges_;
+    std::vector<eval::Key> index_;
 };
 
 } // namespace didpix::apps::evaluator

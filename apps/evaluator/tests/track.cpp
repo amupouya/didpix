@@ -32,4 +32,13 @@ TEST(Track, RequireSceneBoundariesAndCompleteTimeline) {
     EXPECT_THROW((void)track(d, {frames, 1}), std::invalid_argument);
 }
 
+TEST(Track, MissingViewCannotContainAnIgnoredReference) {
+    data::Ref a{{1, 4}, 1};
+    Object o{a, 1, 7, geo::XYXY{0, 0, 1, 1}};
+    Detection run(Evidence(Roster({}, eval::Split::test, {{a, 1, 2}}), {{}, {7}}, {{}, {a}, {}},
+                           {{}, {a}, {{o, eval::Use::ignore}}}));
+    Instant view{a, 10, false, true};
+    EXPECT_THROW((void)track(run, {&view, 1}), std::invalid_argument);
+}
+
 } // namespace didpix::apps::evaluator

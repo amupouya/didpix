@@ -71,7 +71,7 @@ Causes attribute(const Slice &selected, std::span<const Finding> findings, data:
     for (auto &error : selected.errors) {
         index.push_back(&error);
     }
-    auto key = [](auto p) { return *p; };
+    auto key = [](const Error *p) -> const Error & { return *p; };
     std::ranges::sort(index, {}, key);
     std::vector<bool> seen(index.size());
     Causes out{0, 0, index.size()};
