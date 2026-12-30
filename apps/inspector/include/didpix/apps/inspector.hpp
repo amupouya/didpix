@@ -13,3 +13,4 @@
 #include <didpix/apps/inspector/spatial.hpp>
 #include <didpix/apps/inspector/compat.hpp>
 #include <didpix/apps/inspector/trial.hpp>
+#include <didpix/apps/inspector/parity.hpp>
