@@ -14,6 +14,7 @@ didpix_library(apps.debugger
         include/didpix/apps/debugger/filter.hpp
         include/didpix/apps/debugger/coords.hpp
         include/didpix/apps/debugger/spatial.hpp
+        include/didpix/apps/debugger/diff.hpp
     SOURCES
         src/session.cpp
         src/capture.cpp
@@ -22,6 +23,7 @@ didpix_library(apps.debugger
         src/filter.cpp
         src/coords.cpp
         src/spatial.cpp
+        src/diff.cpp
     TESTS
         tests/session.cpp
         tests/capture.cpp
@@ -30,4 +32,5 @@ didpix_library(apps.debugger
         tests/filter.cpp
         tests/coords.cpp
         tests/spatial.cpp
+        tests/diff.cpp
 )

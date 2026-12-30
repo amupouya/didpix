@@ -10,3 +10,4 @@
 #include <didpix/apps/debugger/filter.hpp>
 #include <didpix/apps/debugger/coords.hpp>
 #include <didpix/apps/debugger/spatial.hpp>
+#include <didpix/apps/debugger/diff.hpp>
