@@ -7,6 +7,7 @@ didpix_library(apps.review
         data.sample data.group ann.review ann.visibility scene.calib
         eval.match eval.overlap eval.confusion
     HEADERS
+        include/didpix/apps/review/match.hpp
         include/didpix/apps/review/resume.hpp
         include/didpix/apps/review/queue.hpp
         include/didpix/apps/review/rank.hpp
@@ -14,12 +15,14 @@ didpix_library(apps.review
         include/didpix/apps/review.hpp
         include/didpix/apps/review/scope.hpp
     SOURCES
+        src/match.cpp
         src/resume.cpp
         src/queue.cpp
         src/rank.cpp
         src/budget.cpp
         src/scope.cpp
     TESTS
+        tests/match.cpp
         tests/resume.cpp
         tests/queue.cpp
         tests/rank.cpp

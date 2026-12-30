@@ -1,0 +1,38 @@
+#include <didpix/apps/review/match.hpp>
+#include <gtest/gtest.h>
+
+namespace didpix::apps::review {
+
+TEST(Match, SameBoxDifferentClassReachesReview) {
+    Box a{{1, 2}, 3, {0, 0, 4, 4}, .2}, b{{7, 2}, 5, {0, 0, 4, 4}};
+    auto c = match({{1, 1}, 2}, {1, 1}, {&a, 1}, {2, 1}, {&b, 1});
+    ASSERT_EQ(c.rows.size(), 1u);
+    EXPECT_TRUE(c.rows[0].category);
+    EXPECT_TRUE(c.rows[0].low_confidence);
+    EXPECT_FALSE(c.rows[0].geometry);
+    EXPECT_EQ(c.rows[0].overlap, 1);
+}
+
+TEST(Match, ExactClassFirstAndResidualGeometryUsesSharedBudget) {
+    Box input[]{{{1, 1}, 2, {0, 0, 2, 2}}, {{2, 1}, 2, {10, 0, 12, 2}}};
+    Box refs[]{{{3, 1}, 3, {0, 0, 2, 2}}, {{4, 1}, 2, {0, 0, 2, 2}}, {{5, 1}, 2, {10, 0, 11, 2}}};
+    auto r = match({}, {1, 1}, input, {2, 1}, refs);
+    ASSERT_EQ(r.rows.size(), 3u);
+    EXPECT_FALSE(r.rows[0].disputed());
+    EXPECT_EQ(r.rows[0].reference->object.id, 4u);
+    EXPECT_TRUE(r.rows[1].geometry);
+    EXPECT_EQ(r.rows[1].overlap, .5);
+    EXPECT_FALSE(r.rows[2].observed);
+    EXPECT_EQ(r.pairs, 6u);
+    EXPECT_THROW((void)match({}, {1, 1}, input, {2, 1}, refs, {.pairs = 5}), std::length_error);
+}
+
+TEST(Match, UnpairedAndMalformedObjects) {
+    Box a{{1, 1}, 3, {1, 1, 3, 3}};
+    auto r = match({}, {1, 1}, {&a, 1}, {2, 1}, {});
+    EXPECT_FALSE(r.rows.at(0).reference);
+    a.bounds.x2 = 1;
+    EXPECT_THROW((void)match({}, {1, 1}, {&a, 1}, {2, 1}, {}), std::invalid_argument);
+}
+
+} // namespace didpix::apps::review
