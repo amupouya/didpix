@@ -6,8 +6,8 @@ the result through a terminal, an API or an editor. The host application owns
 project persistence, including autosave, conflict checks against saved revisions
 and recovery after a restart. Workflows accept inputs in memory.
 
-**Status · dev** — Explorer, Doctor, Converter, Splitter, Cleaner, Annotator, Review, Evaluator and Playground are C++20 libraries.
-The other 7 tools have dependency declarations only.
+**Status · dev** — Explorer, Doctor, Converter, Splitter, Cleaner, Annotator, Review, Evaluator, Playground and Augmentor are C++20 libraries.
+The other 6 tools have dependency declarations only.
 
 ## Explorer
 
@@ -437,6 +437,78 @@ HWC array. Letterboxing, projective warps and conversions involving derived
 color spaces require native conventions. An unsupported step returns its ID
 and reason and suppresses the entire program. Save the preset to retain the
 original sampling, color and normalization parameters.
+
+## Augmentor
+
+Link `didpix::apps.augmentor` and include `<didpix/apps/augmentor.hpp>`.
+For a selective build set `DIDPIX_COMPONENTS=apps.augmentor`.
+
+A crop leaves six of ten columns of a box visible. The example fixes the
+crop window to make the boundary reproducible. A 70% visibility rule removes
+the object. A 40% rule keeps it using the same measurements. Omit the
+window to draw a random origin over the current frame.
+
+```cpp
+#include <didpix/apps/augmentor.hpp>
+#include <array>
+
+int main() {
+    namespace aug = didpix::apps::augmentor;
+    namespace dp = didpix;
+    std::array<std::byte, 12000> pixels{};
+    aug::Original input{{{1, 5}, 3},
+                        dp::img::View({pixels, dp::img::DType::u8, dp::tensor::Layout({120, 100})},
+                                      dp::img::Format::gray)};
+    aug::Crop crop{30, 120, dp::pipe::Window{0, 0, 30, 120}};
+    aug::Recipe recipe({1, 7}, {{13, {{crop}}}});
+    aug::Sample sample(recipe, input.source(), {42});
+    aug::Workspace workspace;
+    auto image = workspace.render(aug::Replay(sample, input.source()), input);
+    dp::ann::Attachment box{9, {9, 1}, 4, {5}, dp::geo::XYXY{24, 80, 34, 90}};
+    dp::pipe::Label label{{5, 3}, box, 2};
+    auto evidence = aug::labels(image, {&label, 1});
+    dp::ann::Schema schema(1, {{2, "car"}});
+    dp::ann::Policy strict(7, schema, {{2, dp::ann::Action::drop, .7}});
+    dp::ann::Policy relaxed(8, schema, {{2, dp::ann::Action::drop, .4}});
+    auto before = aug::assess(evidence, 1, strict);
+    auto after = aug::assess(evidence, 1, relaxed);
+    return before.rows[0].dropped() && !after.rows[0].dropped() ? 0 : 1;
+}
+```
+
+| Family | Responsibility |
+| --- | --- |
+| [Recipe](augmentor/include/didpix/apps/augmentor/recipe.hpp) | Define immutable stage identities, gates, weighted alternatives, uniform crops and effect ranges. |
+| [Sample](augmentor/include/didpix/apps/augmentor/sample.hpp) | Draw once per stage and variation. A shared group key synchronizes compatible views. |
+| [Replay](augmentor/include/didpix/apps/augmentor/replay.hpp) | Resolve the recorded choices against the pinned source without invoking a sampler. |
+| [Image](augmentor/include/didpix/apps/augmentor/image.hpp) | Reuse two pixel buffers and retain the actual geometric placements. |
+| [Labels](augmentor/include/didpix/apps/augmentor/labels.hpp) | Measure visibility, size and clipping, preserving source witnesses and disconnected paths. |
+| [Policy](augmentor/include/didpix/apps/augmentor/policy.hpp) | Reapply a versioned annotation policy to the same evidence. |
+| [Report](augmentor/include/didpix/apps/augmentor/report.hpp) | Explain losses by object, class, original area, grid position, operation and seed. |
+| [Batch](augmentor/include/didpix/apps/augmentor/batch.hpp) | Stream the original and derived data in source and variation order, with limits and cancellation. |
+| [Spatial](augmentor/include/didpix/apps/augmentor/spatial.hpp) | Apply a resolved physical pose to points and annotations, and adjust camera poses and intrinsics. |
+| [Dropout](augmentor/include/didpix/apps/augmentor/dropout.hpp) | Separate missing observations from removed sensors. Preserve sparse point identities through density changes. |
+| [Synthetic](augmentor/include/didpix/apps/augmentor/synthetic.hpp) | Produce calibration markers or deterministic occlusions and reject real holdout destinations. |
+| [Export](augmentor/include/didpix/apps/augmentor/export.hpp) | Emit a fixed Albumentations transform for supported pixels and Pascal VOC boxes. |
+
+Keep the original pixels alive while inspecting a variation. A workspace
+view expires at the next render. An identity variation borrows the input.
+The host persists the recipe, source revision, seed and recording together.
+Use a new revision whenever fixed settings or source data change. A restored
+record is checked against the declared input, draw types and parameter ranges.
+
+Visibility is measured at each geometric step. Losing all geometry and
+failing a policy are reported separately. An object survives if any of its
+attachments survives. Review and ignore decisions remain available to the
+host. Physical reframing updates camera poses while perturbation keeps the
+sensors fixed.
+
+Python export reproduces a resolved variation with Albumentations 2.0.8.
+It supports uint8 crops, flips, EXIF orientation, resize, constant padding
+and RGB-to-gray conversion. It preserves box identities outside numeric
+coordinate arrays. Unsupported stages return reasons and suppress the
+program. The native policy, 3D operations and random distributions remain
+outside the generated program.
 
 ## Tool catalog
 
