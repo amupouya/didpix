@@ -18,6 +18,7 @@ didpix_library(apps.inference
         include/didpix/apps/inference/overlay.hpp
         include/didpix/apps/inference/spatial.hpp
         include/didpix/apps/inference/evidence.hpp
+        include/didpix/apps/inference/handoff.hpp
     SOURCES
         src/source.cpp
         src/sample.cpp
@@ -30,6 +31,7 @@ didpix_library(apps.inference
         src/overlay.cpp
         src/spatial.cpp
         src/evidence.cpp
+        src/handoff.cpp
         tests/fixture.hpp
     TESTS
         tests/source.cpp
@@ -43,4 +45,5 @@ didpix_library(apps.inference
         tests/overlay.cpp
         tests/spatial.cpp
         tests/evidence.cpp
+        tests/handoff.cpp
 )

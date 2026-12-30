@@ -14,3 +14,4 @@
 #include <didpix/apps/inference/overlay.hpp>
 #include <didpix/apps/inference/spatial.hpp>
 #include <didpix/apps/inference/evidence.hpp>
+#include <didpix/apps/inference/handoff.hpp>
