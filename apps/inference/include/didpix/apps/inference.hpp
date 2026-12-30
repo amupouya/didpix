@@ -9,3 +9,4 @@
 #include <didpix/apps/inference/timing.hpp>
 #include <didpix/apps/inference/run.hpp>
 #include <didpix/apps/inference/tune.hpp>
+#include <didpix/apps/inference/tiles.hpp>
