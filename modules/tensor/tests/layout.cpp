@@ -1,4 +1,4 @@
-#include <didpix/tensor/layout.hpp>
+#include <didpix/tensor/size.hpp>
 #include <gtest/gtest.h>
 #include <array>
 #include <limits>
@@ -50,6 +50,25 @@ TEST(Layout, DynamicDimensions) {
     EXPECT_EQ(axis(-2, 3), 1u);
     EXPECT_THROW((void)axis(-4, 3), std::out_of_range);
     EXPECT_THROW((void)axis(0, 0), std::out_of_range);
+}
+
+TEST(Layout, CompactPayloadWithoutStrideStorage) {
+    EXPECT_EQ(compact_size({}).bytes(DType::f32), 4u);
+    EXPECT_EQ(compact_size(Shape{8, 3, 320, 512}).bytes(DType::f16), 7864320u);
+    EXPECT_EQ(compact_size(Shape{SIZE_MAX, SIZE_MAX, 0}).elements, 0u);
+    EXPECT_THROW((void)compact_size(Shape{SIZE_MAX, 2}), std::overflow_error);
+    EXPECT_THROW((void)compact_size(Shape(65, 1)), std::length_error);
+    EXPECT_THROW((void)compact_size(Shape{1}, Order(123)), std::invalid_argument);
+    EXPECT_THROW((void)compact_size({}).bytes(DType(123)), std::invalid_argument);
+    EXPECT_THROW((void)compact_size(Shape{SIZE_MAX}).bytes(DType::f32), std::overflow_error);
+    if constexpr (SIZE_MAX > PTRDIFF_MAX) {
+        const Shape row{1, SIZE_MAX}, column{SIZE_MAX, 1};
+        EXPECT_THROW((void)compact_size(row), std::overflow_error);
+        EXPECT_THROW((void)compact_size(column, Order::column), std::overflow_error);
+        EXPECT_EQ(compact_size(column).elements, SIZE_MAX);
+        EXPECT_EQ(compact_size(row, Order::column).elements, SIZE_MAX);
+        EXPECT_THROW((void)Layout(row), std::overflow_error);
+    }
 }
 
 } // namespace

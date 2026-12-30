@@ -5,7 +5,7 @@ didpix_declare(tensor buf)
 didpix_declare(tensor.layout buf)
 didpix_library(tensor.layout
     PRIVATE buf
-    HEADERS include/didpix/tensor/layout.hpp
+    HEADERS include/didpix/tensor/layout.hpp include/didpix/tensor/size.hpp
     SOURCES src/layout.cpp
     TESTS tests/layout.cpp
 )

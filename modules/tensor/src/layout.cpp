@@ -1,4 +1,4 @@
-#include <didpix/tensor/layout.hpp>
+#include <didpix/tensor/size.hpp>
 #include <didpix/buf/size.hpp>
 #include <algorithm>
 #include <utility>
@@ -97,10 +97,27 @@ Shape infer(std::span<const std::int64_t> dims, std::size_t count) {
     return result;
 }
 
-Layout::Layout(Shape shape, Order order) : shape_(std::move(shape)) {
-    check_rank(rank());
+CompactSize compact_size(std::span<const std::size_t> shape, Order order) {
+    check_rank(shape.size());
     check_order(order);
-    size_ = buf::elements(shape_);
+    const auto count = buf::elements(shape);
+    // Compact pitches grow monotonically. Only the outermost pitch can
+    // determine whether the complete layout fits signed storage offsets.
+    if (!std::in_range<std::ptrdiff_t>(count)) {
+        const auto outer = order == Order::row ? shape.front() : shape.back();
+        if (!std::in_range<std::ptrdiff_t>(count / outer)) {
+            throw std::overflow_error("Stride too large");
+        }
+    }
+    return {count};
+}
+
+std::size_t CompactSize::bytes(DType type) const {
+    return buf::mul(elements, width(type));
+}
+
+Layout::Layout(Shape shape, Order order) : shape_(std::move(shape)) {
+    size_ = compact_size(shape_, order).elements;
     strides_.resize(rank());
     if (!size_) {
         return;
@@ -108,9 +125,6 @@ Layout::Layout(Shape shape, Order order) : shape_(std::move(shape)) {
     std::size_t pitch = 1;
     for (std::size_t k = 0; k < rank(); ++k) {
         const auto i = order == Order::row ? rank() - 1 - k : k;
-        if (!std::in_range<std::ptrdiff_t>(pitch)) {
-            throw std::overflow_error("Stride too large");
-        }
         strides_[i] = static_cast<std::ptrdiff_t>(pitch);
         pitch *= shape_[i];
     }
@@ -126,7 +140,7 @@ Layout::Layout(Shape shape, Strides strides, std::size_t origin)
 }
 
 std::size_t Layout::bytes(DType t) const {
-    return buf::mul(size_, width(t));
+    return CompactSize{size_}.bytes(t);
 }
 
 bool Layout::compact(Order order) const {
