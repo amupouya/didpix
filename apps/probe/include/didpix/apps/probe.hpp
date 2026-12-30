@@ -7,3 +7,4 @@
 #include <didpix/apps/probe/capture.hpp>
 #include <didpix/apps/probe/layout.hpp>
 #include <didpix/apps/probe/geometry.hpp>
+#include <didpix/apps/probe/affine.hpp>

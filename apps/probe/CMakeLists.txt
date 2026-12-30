@@ -11,14 +11,17 @@ didpix_library(apps.probe
         include/didpix/apps/probe/capture.hpp
         include/didpix/apps/probe/layout.hpp
         include/didpix/apps/probe/geometry.hpp
+        include/didpix/apps/probe/affine.hpp
     SOURCES
         src/target.cpp
         src/capture.cpp
         src/layout.cpp
         src/geometry.cpp
+        src/affine.cpp
     TESTS
         tests/target.cpp
         tests/capture.cpp
         tests/layout.cpp
         tests/geometry.cpp
+        tests/affine.cpp
 )
