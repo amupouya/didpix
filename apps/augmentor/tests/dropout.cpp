@@ -41,4 +41,12 @@ TEST(Dropout, PreserveSparseIdentitiesAndSelectionVisibility) {
     EXPECT_THROW((void)density(sweep, {}, 1.1), std::invalid_argument);
 }
 
+TEST(Dropout, PreventCrossSceneReplayWithSameNumericSensorId) {
+    std::array samples{scene::Sample{1, 8}};
+    scene::Rig a({scene::Series({1, 3, scene::Kind::camera, {1}}, samples)});
+    scene::Rig b({scene::Series({2, 3, scene::Kind::camera, {1}}, samples)});
+    auto choice = dropout(a, {}, 1);
+    EXPECT_THROW((void)observe(b, {}, choice), std::invalid_argument);
+}
+
 } // namespace didpix::apps::augmentor

@@ -99,4 +99,70 @@ Sample::Sample(Recipe recipe, Source source, Seed seed, std::stop_token stop)
                                                       pipe::ReplayLimits{.stop = stop});
 }
 
+namespace {
+void require(bool valid) {
+    if (!valid) {
+        throw std::invalid_argument("Incompatible recorded augmentation choices");
+    }
+}
+
+void validate_crop(const pipe::CropChoice &choice, Crop c, Source &frame) {
+    require(choice.window.has_value() && !choice.fallback && choice.attempts == 1);
+    auto r = c.within.value_or(pipe::Window{0, 0, unsigned(frame.width), unsigned(frame.height)});
+    auto w = *choice.window;
+    require(r.width <= unsigned(frame.width) && r.height <= unsigned(frame.height) &&
+            r.x <= unsigned(frame.width) - r.width && r.y <= unsigned(frame.height) - r.height);
+    require(w.width == unsigned(c.width) && w.height == unsigned(c.height) && w.x >= r.x &&
+            w.y >= r.y && w.x - r.x <= r.width - w.width && w.y - r.y <= r.height - w.height);
+    frame.width = c.width;
+    frame.height = c.height;
+}
+
+// Recording already checked scope, type and completeness against its own key.
+// Check the host-supplied key and values against the actual distribution too.
+pipe::StageKey validate_stage(const Stage &stage, const pipe::Resolved &row, data::Version version,
+                              Source &frame) {
+    pipe::StageKey spec{stage.id, {version.id, 1}, version.revision, {{0, pipe::DrawKind::gate}}};
+    auto &draws = row.draws;
+    require(!draws.empty() && std::holds_alternative<bool>(draws[0].value));
+    bool active = std::get<bool>(draws[0].value);
+    require(active != row.skipped && (active ? stage.probability > 0 : stage.probability < 1));
+    if (!active) {
+        return spec;
+    }
+    spec.draws.push_back({1, pipe::DrawKind::integer});
+    require(draws.size() >= 2 && std::holds_alternative<uint64_t>(draws[1].value));
+    auto index = std::get<uint64_t>(draws[1].value);
+    require(index < stage.options.size() && stage.options[index].weight > 0);
+    auto &t = stage.options[index].transform;
+    if (auto c = std::get_if<Crop>(&t)) {
+        spec.draws.push_back({2, pipe::DrawKind::crop});
+        require(draws.size() == 3 && std::holds_alternative<pipe::CropChoice>(draws[2].value));
+        validate_crop(std::get<pipe::CropChoice>(draws[2].value), *c, frame);
+    } else if (auto u = std::get_if<Uniform>(&t)) {
+        spec.draws.push_back({2, pipe::DrawKind::real});
+        require(draws.size() == 3 && std::holds_alternative<double>(draws[2].value));
+        double x = std::get<double>(draws[2].value);
+        require(u->low == u->high ? x == u->low : x >= u->low && x < u->high);
+    } else if (auto w = std::get_if<Warp>(&t)) {
+        frame.width = w->width;
+        frame.height = w->height;
+    }
+    return spec;
+}
+} // namespace
+
+Sample::Sample(Recipe recipe, Source source, Seed seed, pipe::Recording saved)
+    : recipe_(std::move(recipe)), source_(source), seed_(seed) {
+    auto key = context(recipe_, source, seed);
+    auto rows = saved.choices();
+    require(rows.size() == recipe_.stages().size());
+    key.stages.reserve(rows.size());
+    for (size_t i = 0; i < rows.size(); ++i) {
+        key.stages.push_back(
+            validate_stage(recipe_.stages()[i], rows[i], recipe_.version(), source));
+    }
+    (void)saved.match(key);
+    record_ = std::make_shared<const pipe::Recording>(std::move(saved));
+}
 } // namespace didpix::apps::augmentor

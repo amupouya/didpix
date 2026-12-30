@@ -15,8 +15,9 @@ void probability(double p) {
 SensorDrop dropout(const scene::Rig &rig, pipe::Scope scope, double p, std::stop_token stop) {
     probability(p);
     pipe::Sampler random(scope, {.stop = stop});
-    SensorDrop result{scope, {}};
+    SensorDrop result{{}, scope, {}};
     for (auto &stream : rig.streams()) {
+        result.scene = stream.sensor().scene;
         result.sensors.push_back(stream.sensor().id);
     }
     std::ranges::sort(result.sensors);
@@ -27,6 +28,9 @@ SensorDrop dropout(const scene::Rig &rig, pipe::Scope scope, double p, std::stop
 std::vector<pipe::Observation> observe(const scene::Rig &rig, std::span<const scene::Query> queries,
                                        const SensorDrop &choice, size_t slots,
                                        std::stop_token stop) {
+    if (!rig.streams().empty() && choice.scene != rig.streams().front().sensor().scene) {
+        throw std::invalid_argument("Incompatible sensor scene");
+    }
     return pipe::synchronize(rig, queries, choice.sensors, slots, stop);
 }
 

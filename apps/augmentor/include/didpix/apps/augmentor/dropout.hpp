@@ -10,6 +10,7 @@
 namespace didpix::apps::augmentor {
 
 struct SensorDrop {
+    std::optional<scene::Id> scene;
     pipe::Scope scope;
     std::vector<scene::Id> sensors;
 };

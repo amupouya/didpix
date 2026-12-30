@@ -76,15 +76,15 @@ Recipe::Recipe(data::Version version, std::vector<Stage> stages, size_t limit) :
             throw std::length_error("Choice budget exceeded");
         }
         ids.push_back(stage.id);
-        double total = 0;
+        bool positive = false;
         for (auto &option : stage.options) {
             validate(option.transform);
-            if (option.weight < 0) {
-                throw std::invalid_argument("Negative weight");
+            if (!std::isfinite(option.weight) || option.weight < 0) {
+                throw std::invalid_argument("Invalid weight");
             }
-            total += option.weight;
+            positive |= option.weight > 0;
         }
-        if (!std::isfinite(total) || total <= 0) {
+        if (!positive) {
             throw std::invalid_argument("Invalid total weight");
         }
     }

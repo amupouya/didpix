@@ -68,6 +68,7 @@ Image Workspace::render(const Replay &replay, Original input, std::stop_token st
     }
     for (size_t j = 0; j < 2; ++j) {
         if (buffers_[j].size() < required[j]) {
+            std::vector<std::byte>().swap(buffers_[j]);
             buffers_[j] = std::vector<std::byte>(required[j]);
         }
     }

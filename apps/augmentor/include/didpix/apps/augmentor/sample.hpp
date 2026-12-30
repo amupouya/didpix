@@ -12,6 +12,9 @@ namespace didpix::apps::augmentor {
 class Sample {
 public:
     Sample(Recipe recipe, Source source, Seed seed, std::stop_token stop = {});
+    /// Reopen host-persisted choices against the same immutable recipe revision.
+    /// Validate draw domains and frame transitions without invoking a sampler.
+    Sample(Recipe recipe, Source source, Seed seed, pipe::Recording saved);
 
     [[nodiscard]] const Recipe &recipe() const & noexcept { return recipe_; }
 
