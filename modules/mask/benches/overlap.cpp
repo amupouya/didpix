@@ -27,5 +27,43 @@ void PairwiseIntersection(benchmark::State &state) {
 }
 
 BENCHMARK(PairwiseIntersection)->Arg(64)->Arg(256);
+
+void FragmentedMasks(benchmark::State &state) {
+    const auto n = static_cast<unsigned>(state.range(0));
+    // Each third pixel belongs to a different phase. Equal phases match
+    // exactly, different phases are disjoint, including across planes.
+    const Shape shape{96, 12, 2};
+    auto make = [&](unsigned phase) {
+        std::vector<Run> runs;
+        for (unsigned z = 0; z < shape.depth; ++z) {
+            for (unsigned y = 0; y < shape.height; ++y) {
+                for (unsigned x = phase; x < shape.width; x += 3) {
+                    runs.push_back({z, y, x, x + 1});
+                }
+            }
+        }
+        return Runs(shape, std::move(runs));
+    };
+    std::vector<Runs> left, right;
+    for (unsigned i = 0; i < n; ++i) {
+        left.push_back(make(i % 3));
+        right.push_back(make((i + 1) % 3));
+    }
+    std::vector<Overlap> out(n * n);
+    bench::measure(state, out.size(), [&] {
+        overlap_block(left, right, out);
+        return out[0].intersection == 0 && out[n].intersection == 768;
+    });
+    for (unsigned i = 0; i < n; ++i) {
+        for (unsigned j = 0; j < n; ++j) {
+            if (out[i * n + j].iou != (i % 3 == (j + 1) % 3 ? 1. : 0.)) {
+                state.SkipWithError("Wrong overlap between mask phases");
+                return;
+            }
+        }
+    }
+}
+
+BENCHMARK(FragmentedMasks)->Arg(16)->Arg(64);
 } // namespace
 } // namespace didpix::mask

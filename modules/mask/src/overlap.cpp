@@ -4,6 +4,7 @@
 #include <didpix/mask/regions.hpp>
 #include <didpix/buf/access.hpp>
 #include <didpix/buf/size.hpp>
+#include <utility>
 
 namespace didpix::mask {
 
@@ -119,6 +120,21 @@ void overlap_block(std::span<const Runs> a, std::span<const Runs> b, std::span<O
     buf::disjoint(b, out);
     checkpoint(stop);
     if (out.empty()) {
+        return;
+    }
+    // A self-comparison needs only the upper triangle. The two area
+    // fields are directional, while intersection, union and ratios are not.
+    if (a.data() == b.data() && a.size() == b.size()) {
+        const auto n = a.size();
+        for (std::size_t i = 0; i < n; ++i) {
+            out[i * n + i] = score({0, count(a[i], stop), 0});
+            for (std::size_t j = i + 1; j < n; ++j) {
+                auto value = overlap(a[i], a[j], stop);
+                out[i * n + j] = value;
+                std::swap(value.left, value.right);
+                out[j * n + i] = value;
+            }
+        }
         return;
     }
     std::size_t i = 0;

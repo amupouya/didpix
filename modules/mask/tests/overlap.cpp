@@ -85,4 +85,20 @@ TEST(Overlap, SelectedPairsDuplicatesAndBoundedBlocks) {
     EXPECT_NO_THROW(overlap_block(left, {}, {}));
 }
 
+TEST(Overlap, SelfBlockMirrorsDirectionalCountsAndHandlesPartialAliases) {
+    const Runs masks[]{empty, a, Runs(s, {{0, 0, 2, 5}})};
+    std::array<Overlap, 9> out{};
+    overlap_block(masks, masks, out);
+    EXPECT_FALSE(out[0].iou);
+    EXPECT_EQ(out[4].intersection, 9u);
+    EXPECT_EQ(out[5], (Overlap{9, 3, 2, 10, .2, 1. / 3}));
+    EXPECT_EQ(out[7], (Overlap{3, 9, 2, 10, .2, 1. / 3}));
+    EXPECT_EQ(out[8].dice, 1);
+    overlap_block(masks, std::span(masks).first(2), std::span(out).first(6));
+    EXPECT_EQ(out[5], (Overlap{3, 9, 2, 10, .2, 1. / 3}));
+    std::stop_source stop;
+    stop.request_stop();
+    EXPECT_THROW(overlap_block(masks, masks, out, stop.get_token()), std::runtime_error);
+}
+
 } // namespace

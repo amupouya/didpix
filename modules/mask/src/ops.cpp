@@ -1,5 +1,6 @@
 #include <didpix/mask/ops.hpp>
 #include <didpix/buf/access.hpp>
+#include <algorithm>
 #include <tuple>
 
 namespace didpix::mask {
@@ -184,9 +185,52 @@ Runs combine(const Runs &a, const Runs &b, Op op, std::size_t limit, const std::
 }
 
 Counts tally(const Runs &a, const Runs &b, const std::stop_token &stop) {
-    std::uint64_t counts[4]{};
-    sweep(a, b, [&](Run r, unsigned state) { counts[state] += r.x1 - r.x0; }, stop);
-    return {counts[1], counts[3], counts[2]};
+    require_same(a.shape(), b.shape());
+    checkpoint(stop);
+    auto left = a.spans(), right = b.spans();
+    std::uint64_t area_a = 0, area_b = 0, shared = 0;
+    auto consume = [](std::span<const Run> &runs, std::uint64_t &area) {
+        area += runs.front().x1 - runs.front().x0;
+        runs = runs.subspan(1);
+    };
+
+    // Runs on each scanline are disjoint, so every intersecting cell is
+    // counted once. Only the interval ending later can reach a subsequent run.
+    std::size_t steps = 0;
+    while (!left.empty() && !right.empty()) {
+        if ((++steps & 4095u) == 0) {
+            checkpoint(stop);
+        }
+        const auto &x = left.front(), &y = right.front();
+        const auto row_a = std::tie(x.z, x.y), row_b = std::tie(y.z, y.y);
+        if (row_a < row_b) {
+            consume(left, area_a);
+        } else if (row_b < row_a) {
+            consume(right, area_b);
+        } else {
+            const auto begin = std::max(x.x0, y.x0), end = std::min(x.x1, y.x1);
+            if (begin < end) {
+                shared += end - begin;
+            }
+            if (x.x1 == end) {
+                consume(left, area_a);
+            }
+            if (y.x1 == end) {
+                consume(right, area_b);
+            }
+        }
+    }
+    auto finish = [&](std::span<const Run> runs, std::uint64_t &area) {
+        while (!runs.empty()) {
+            if ((++steps & 4095u) == 0) {
+                checkpoint(stop);
+            }
+            consume(runs, area);
+        }
+    };
+    finish(left, area_a);
+    finish(right, area_b);
+    return {area_a - shared, shared, area_b - shared};
 }
 
 Runs invert(const Runs &a, std::size_t limit, const std::stop_token &stop) {

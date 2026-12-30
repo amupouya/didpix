@@ -69,4 +69,17 @@ TEST(Ops, StridedAndInvalidOperands) {
                  std::invalid_argument);
 }
 
+TEST(Ops, TallyNestedRunsWithSharedEndpointsAndDisjointPlanes) {
+    const Shape shape{20, 2, 3};
+    const Runs wide(shape, {{0, 0, 1, 17}, {1, 1, 4, 9}});
+    const Runs pieces(shape, {{0, 0, 0, 1}, {0, 0, 3, 5}, {0, 0, 8, 17}, {2, 1, 4, 9}});
+    EXPECT_EQ(tally(wide, pieces), (Counts{10, 11, 6}));
+    EXPECT_EQ(tally(pieces, wide), (Counts{6, 11, 10}));
+    EXPECT_EQ(tally(Runs(shape), wide), (Counts{0, 0, 21}));
+    EXPECT_THROW((void)tally(wide, Runs({20, 2})), std::invalid_argument);
+    std::stop_source stop;
+    stop.request_stop();
+    EXPECT_THROW((void)tally(wide, pieces, stop.get_token()), std::runtime_error);
+}
+
 } // namespace
