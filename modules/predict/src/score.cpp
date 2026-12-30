@@ -1,6 +1,8 @@
 #include <didpix/predict/score.hpp>
 
 #include <algorithm>
+#include <array>
+#include <limits>
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
@@ -47,6 +49,56 @@ void Classes::rank(std::span<const float> values, std::vector<Score> &out, size_
     rank_bytes(std::as_bytes(values), out, top, weight, stride);
 }
 
+namespace {
+
+// Borrow native float bytes without imposing alignment on model outputs.
+struct Logits {
+    const std::byte *data;
+    size_t stride;
+
+    double operator[](size_t i) const {
+        float value;
+        std::memcpy(&value, data + i * stride * sizeof(float), sizeof(float));
+        return value;
+    }
+};
+
+template <class Emit>
+void softmax(Logits values, size_t count, Emit emit) {
+    double peak = -std::numeric_limits<double>::infinity();
+    for (size_t i = 0; i < count; ++i) {
+        const double x = values[i];
+        if (!std::isfinite(x)) {
+            throw std::invalid_argument("Nonfinite score");
+        }
+        peak = std::max(peak, x);
+    }
+    // A fixed workspace keeps top-1 storage bounded for large vocabularies.
+    // Background channels contribute to the denominator as well.
+    std::array<double, 1024> weights;
+    const auto cached = std::min(count, weights.size());
+    double sum = 0;
+    for (size_t i = 0; i < cached; ++i) {
+        weights[i] = std::exp(values[i] - peak);
+        sum += weights[i];
+    }
+    for (size_t i = cached; i < count; ++i) {
+        sum += std::exp(values[i] - peak);
+    }
+    for (size_t i = 0; i < cached; ++i) {
+        emit(i, weights[i] / sum);
+    }
+    for (size_t i = cached; i < count; ++i) {
+        emit(i, std::exp(values[i] - peak) / sum);
+    }
+}
+
+bool better(const Score &a, const Score &b) {
+    return a.value != b.value ? a.value > b.value : a.channel < b.channel;
+}
+
+} // namespace
+
 void Classes::rank_bytes(std::span<const std::byte> values, std::vector<Score> &out, size_t top,
                          double weight, size_t stride) const {
     if (!stride || !top || values.empty() || values.size() % sizeof(float) ||
@@ -55,38 +107,34 @@ void Classes::rank_bytes(std::span<const std::byte> values, std::vector<Score> &
     }
     (void)probability(weight, Activation::probability);
     out.clear();
-    auto at = [&](size_t i) {
-        float x;
-        std::memcpy(&x, values.data() + i * stride * sizeof(float), sizeof(float));
-        return double(x);
+    const Logits input{values.data(), stride};
+    // Both factors are in [0,1]. External resolve() still checks arbitrary
+    // scores. In a tie the earliest channel has already won.
+    Score winner{0, -1, 0};
+    auto emit = [&](size_t i, double p) {
+        const auto &c = channels_[i];
+        const double score = p * weight;
+        if (!c.label || score < c.threshold) {
+            return;
+        }
+        if (top != 1) {
+            out.push_back({*c.label, score, i});
+        } else if (score > winner.value) {
+            winner = {*c.label, score, i};
+        }
     };
-    double peak = at(0), sum = 0;
     if (activation_ == Activation::softmax) {
-        // Background channels contribute to normalization even when excluded.
+        softmax(input, size(), emit);
+    } else {
         for (size_t i = 0; i < size(); ++i) {
-            peak = std::max(peak, at(i));
-        }
-        for (size_t i = 0; i < size(); ++i) {
-            sum += std::exp(at(i) - peak);
+            emit(i, probability(input[i], activation_));
         }
     }
-    auto better = [](const Score &a, const Score &b) {
-        return a.value != b.value ? a.value > b.value : a.channel < b.channel;
-    };
-    for (size_t i = 0; i < size(); ++i) {
-        double p = activation_ == Activation::softmax ? std::exp(at(i) - peak) / sum
-                                                      : probability(at(i), activation_);
-        if (auto item = resolve(i, p * weight)) {
-            if (top == 1 && !out.empty()) {
-                if (better(*item, out.front())) {
-                    out.front() = *item;
-                }
-            } else {
-                out.push_back(*item);
-            }
+    if (top == 1) {
+        if (winner.value >= 0) {
+            out.push_back(winner);
         }
-    }
-    if (top > 1) {
+    } else {
         auto count = std::min(top, out.size());
         std::partial_sort(out.begin(), out.begin() + count, out.end(), better);
         out.resize(count);
