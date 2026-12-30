@@ -8,3 +8,4 @@
 #include <didpix/apps/playground/run.hpp>
 #include <didpix/apps/playground/preview.hpp>
 #include <didpix/apps/playground/diff.hpp>
+#include <didpix/apps/playground/labels.hpp>
