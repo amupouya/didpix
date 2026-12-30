@@ -63,4 +63,27 @@ TEST(Match, SweepReusesScoresButReassignsReferencesAtEachThreshold) {
                  std::invalid_argument);
     EXPECT_EQ(calls, 0u);
 }
+
+TEST(Match, CountsUnionIncludingExcludedSamplesAndRejectsCrossClassDuplicates) {
+    std::array refs{Truth{{8, 3}, 3}, Truth{{1, 4}, 1}, Truth{{8, 2}, 1}};
+    std::array p{Prediction{{1, 1}, 1, .9}, Prediction{{8, 2}, 1, .8}, Prediction{{9, 1}, 1, .2}};
+    size_t calls = 0;
+    auto score = [&](size_t i, size_t j) {
+        ++calls;
+        EXPECT_EQ(p[i].key.sample, refs[j].key.sample);
+        return 1.;
+    };
+    auto r = match(p, refs, score, {.confidence = .5});
+    EXPECT_EQ(r.samples, 3u);
+    EXPECT_EQ(r.counts, (Counts{2, 0, 1}));
+    EXPECT_EQ(calls, 2u);
+    calls = 0;
+    refs.back().key = refs.front().key;
+    EXPECT_THROW((void)match(p, refs, score), std::invalid_argument);
+    refs.back().key = {8, 2};
+    p.back().key = p.front().key;
+    EXPECT_THROW((void)match(p, refs, score, {.confidence = .5}), std::invalid_argument);
+    EXPECT_EQ(calls, 0u);
+}
+
 } // namespace didpix::eval

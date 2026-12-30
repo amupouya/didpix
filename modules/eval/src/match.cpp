@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <map>
 #include <numeric>
-#include <set>
 #include <stdexcept>
 
 namespace didpix::eval {
@@ -17,10 +16,51 @@ auto group(const auto &record, const Protocol &protocol) {
     return std::pair{record.key.sample, protocol.class_agnostic ? Id{0} : record.label};
 }
 
-void unique(std::set<Key> &keys, Key k) {
-    if (!keys.insert(k).second) {
-        throw std::invalid_argument("Repeated object identity in sample");
+// A sorted side needs only one ID per sample. For shuffled objects sort
+// keys alone, keeping input ordinals intact for similarity and tie breaks.
+template <class Record>
+std::vector<Id> sample_ids(std::span<const Record> records, std::stop_token stop) {
+    std::vector<Id> ids;
+    std::vector<Key> keys;
+    auto append = [&](Key key) {
+        if (ids.empty() || ids.back() != key.sample) {
+            ids.push_back(key.sample);
+        }
+    };
+    for (size_t i = 0; i < records.size(); ++i) {
+        if (stop.stop_requested()) {
+            throw std::runtime_error("Matching cancelled");
+        }
+        auto key = records[i].key;
+        if (i && records[i - 1].key >= key) {
+            keys.reserve(records.size());
+            for (auto &row : records) {
+                keys.push_back(row.key);
+            }
+            std::ranges::sort(keys);
+            if (std::ranges::adjacent_find(keys) != keys.end()) {
+                throw std::invalid_argument("Repeated object identity in sample");
+            }
+            ids.clear();
+            for (auto sorted : keys) {
+                append(sorted);
+            }
+            break;
+        }
+        append(key);
     }
+    return ids;
+}
+
+size_t sample_count(std::span<const Id> left, std::span<const Id> right) {
+    size_t count = left.size() + right.size();
+    while (!left.empty() && !right.empty()) {
+        const auto a = left.front(), b = right.front();
+        count -= a == b;
+        left = left.subspan(a <= b);
+        right = right.subspan(b <= a);
+    }
+    return count;
 }
 
 struct Best {
@@ -69,39 +109,41 @@ Index prepare(std::span<const Prediction> predictions, std::span<const Truth> re
     };
     check();
     auto &groups = index.groups;
-    std::set<Id> samples;
-    std::set<Key> keys;
+    index.samples = sample_count(sample_ids(refs, stop), sample_ids(predictions, stop));
     for (size_t i = 0; i < refs.size(); ++i) {
         check();
         const auto &r = refs[i];
         if (r.use < Use::regular || r.use > Use::crowd) {
             throw std::invalid_argument("Invalid reference use");
         }
-        unique(keys, r.key);
-        samples.insert(r.key.sample);
         groups[group(r, protocol)].refs.push_back(i);
     }
-    keys.clear();
-    for (const auto &p : predictions) {
-        check();
-        check_unit(p.score);
-        unique(keys, p.key);
-        samples.insert(p.key.sample);
-    }
-    std::vector<size_t> order(predictions.size());
-    std::iota(order.begin(), order.end(), 0);
-    std::sort(order.begin(), order.end(), [&](size_t i, size_t j) {
+    auto precedes = [&](size_t i, size_t j) {
         const auto &a = predictions[i];
         const auto &b = predictions[j];
         if (a.score != b.score) {
             return a.score > b.score;
         }
         return protocol.ties == Tie::identity ? a.key < b.key : i < j;
-    });
+    };
+    bool ranked = true;
+    for (size_t i = 0; i < predictions.size(); ++i) {
+        check();
+        check_unit(predictions[i].score);
+        if (i && ranked && precedes(i, i - 1)) {
+            ranked = false;
+        }
+    }
+    std::vector<size_t> order;
+    if (!ranked) {
+        order.resize(predictions.size());
+        std::iota(order.begin(), order.end(), 0);
+        std::ranges::sort(order, precedes);
+    }
 
-    index.samples = samples.size();
-    index.rows.reserve(order.size());
-    for (auto i : order) {
+    index.rows.reserve(predictions.size());
+    for (size_t rank = 0; rank < predictions.size(); ++rank) {
+        const auto i = ranked ? rank : order[rank];
         const auto &p = predictions[i];
         if (p.score < protocol.confidence) {
             index.rows.push_back({i, {}, Status::below});
