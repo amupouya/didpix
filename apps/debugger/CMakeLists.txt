@@ -12,16 +12,19 @@ didpix_library(apps.debugger
         include/didpix/apps/debugger/timeline.hpp
         include/didpix/apps/debugger/object.hpp
         include/didpix/apps/debugger/filter.hpp
+        include/didpix/apps/debugger/coords.hpp
     SOURCES
         src/session.cpp
         src/capture.cpp
         src/timeline.cpp
         src/object.cpp
         src/filter.cpp
+        src/coords.cpp
     TESTS
         tests/session.cpp
         tests/capture.cpp
         tests/timeline.cpp
         tests/object.cpp
         tests/filter.cpp
+        tests/coords.cpp
 )
