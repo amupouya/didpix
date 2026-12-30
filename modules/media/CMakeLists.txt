@@ -43,7 +43,7 @@ didpix_library(media.array
     PRIVATE tensor.copy tensor.layout
     BACKEND cmake/codecs.cmake
     HEADERS include/didpix/media/array.hpp
-    SOURCES src/array.cpp src/array_zip.cpp
+    SOURCES src/array.cpp src/array_zip.cpp src/array.hpp
     TESTS tests/array.cpp
 )
 

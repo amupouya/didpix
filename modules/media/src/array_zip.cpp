@@ -1,4 +1,5 @@
-#include <didpix/media/array.hpp>
+#include "array.hpp"
+#include <optional>
 #include <zip.h>
 #include <memory>
 #include <set>
@@ -37,7 +38,10 @@ struct Directory {
     Archive file{nullptr, zip_discard};
     std::vector<std::string> names;
 
-    Directory(io::Reader r, const Limits &limits) : input(r, limits) {
+    std::optional<size_t> selected;
+
+    Directory(io::Reader r, const Limits &limits, std::optional<std::string_view> wanted = {})
+        : input(r, limits) {
         auto bytes = input.bytes();
         Source source(zip_source_buffer_create(bytes.data(), bytes.size(), 0, nullptr),
                       zip_source_free);
@@ -46,8 +50,11 @@ struct Directory {
         limits.check(count, 1, limits.records);
         size_t total = 0;
         std::set<std::string_view> seen;
-        names.reserve(count);
+        if (!wanted) {
+            names.reserve(count);
+        }
         for (zip_int64_t i = 0; i < count; ++i) {
+            limits.checkpoint();
             auto raw = zip_get_name(file.get(), i, 0);
             valid(raw != nullptr);
             std::string_view k(raw);
@@ -58,7 +65,11 @@ struct Directory {
             name_check(k);
             total += limits.check(k.size(), 1, limits.header - total);
             valid(seen.insert(k).second);
-            names.emplace_back(k);
+            if (!wanted) {
+                names.emplace_back(k);
+            } else if (k == *wanted) {
+                selected = size_t(i);
+            }
         }
     }
 };
@@ -67,25 +78,28 @@ tensor::Tensor unpack(const Directory &d, size_t id, const Limits &limits) {
     zip_stat_t st{};
 
     valid(zip_stat_index(d.file.get(), id, 0, &st) == 0 && (st.valid & ZIP_STAT_SIZE));
-    // Bound even the temporary inflated NPY before allocating it.
+    // Reject oversized members before opening the decompressor.
     if (st.size > limits.decoded && st.size - limits.decoded > limits.header &&
         st.size - limits.decoded - limits.header > 12) {
         throw std::length_error("NPZ member exceeds decoded limit");
     }
-    Bytes bytes(limits.check(st.size, 1, limits.encoded));
+    const auto size = limits.check(st.size, 1, limits.encoded);
     std::unique_ptr<zip_file_t, decltype(&zip_fclose)> member(zip_fopen_index(d.file.get(), id, 0),
                                                               zip_fclose);
     valid(bool(member));
-    for (size_t i = 0; i < bytes.size();) {
-        limits.checkpoint();
-        auto n =
-            zip_fread(member.get(), bytes.data() + i, std::min<size_t>(65536, bytes.size() - i));
-        valid(n > 0);
-        i += n;
-    }
+    auto read = [&](std::span<std::byte> bytes) {
+        while (!bytes.empty()) {
+            limits.checkpoint();
+            auto n = zip_fread(member.get(), bytes.data(), std::min<size_t>(65536, bytes.size()));
+            valid(n > 0);
+            bytes = bytes.subspan(size_t(n));
+        }
+    };
+    auto result = detail::stream_npy(size, read, limits);
+    // Reading through EOF also surfaces a deferred CRC failure.
     char extra;
     valid(zip_fread(member.get(), &extra, 1) == 0);
-    return npy(io::Reader(bytes), limits);
+    return result;
 }
 
 } // namespace
@@ -95,12 +109,11 @@ std::vector<std::string> members(io::Reader reader, const Limits &limits) {
 }
 
 tensor::Tensor npz(io::Reader reader, std::string_view name, const Limits &limits) {
-    Directory d(reader, limits);
-    auto it = std::find(d.names.begin(), d.names.end(), name);
-    if (it == d.names.end()) {
+    Directory d(reader, limits, name);
+    if (!d.selected) {
         throw std::out_of_range("Unknown NPZ member");
     }
-    return unpack(d, it - d.names.begin(), limits);
+    return unpack(d, *d.selected, limits);
 }
 
 Arrays read_npz(io::Reader reader, const Limits &limits) {

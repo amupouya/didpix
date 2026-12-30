@@ -79,4 +79,43 @@ TEST(Array, OffsetReaderAndIndependentHeaderAndPayloadLimits) {
     EXPECT_THROW((void)npy(io::Reader(source.subspan(6, 23))), std::out_of_range);
     EXPECT_THROW((void)raw(reader, {info.type, info.shape, info.order, info.endian, 127}), Corrupt);
 }
+
+TEST(Array, CompressedPayloadCrossesChunksAndPreservesShapeAndBudget) {
+    constexpr size_t n = 3 * 65536 + 17;
+    tensor::Tensor input(tensor::DType::u8, {n}, n);
+    auto bytes = input.write().flat();
+    for (size_t i = 0; i < n; ++i) {
+        bytes[i] = std::byte(i % 251);
+    }
+    NamedArray entries[]{{"first", input.read()}, {"second", input.read()}};
+    auto file = encode_npz(entries);
+    auto result = npz(io::Reader(file), "first", {.decoded = n});
+    auto data = result.read().flat();
+    ASSERT_EQ(data.size(), n);
+    for (size_t i = 0; i < n; ++i) {
+        ASSERT_EQ(data[i], std::byte(i % 251));
+    }
+    EXPECT_THROW((void)npz(io::Reader(file), "first", {.decoded = n - 1}), std::length_error);
+    EXPECT_THROW((void)npz(io::Reader(file), "first", {.header = 10}), std::length_error);
+    EXPECT_THROW((void)npz(io::Reader(file), "first", {.records = 1}), std::length_error);
+}
+
+TEST(Array, CompressedBooleanValidationAndDeferredChecksum) {
+    tensor::Tensor input(tensor::DType::boolean, {2}, 2);
+    input.write().flat()[1] = std::byte{2};
+    NamedArray entries[]{{"bools", input.read()}};
+    auto bad = encode_npz(entries);
+    EXPECT_THROW((void)npz(io::Reader(bad), "bools"), Corrupt);
+    input.write().flat()[1] = std::byte{1};
+    auto file = encode_npz(entries);
+    auto ok = npz(io::Reader(file), "bools");
+    ASSERT_EQ(ok.read().flat()[1], std::byte{1});
+    // One entry, no comment. Alter the CRC in both ZIP headers.
+    constexpr size_t central = 46 + sizeof("bools.npy") - 1 + 22;
+    ASSERT_GT(file.size(), central + 14);
+    file[14] ^= std::byte{1};
+    file[file.size() - central + 16] ^= std::byte{1};
+    EXPECT_THROW((void)npz(io::Reader(file), "bools"), Corrupt);
+}
+
 } // namespace didpix::media
