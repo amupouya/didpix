@@ -11,3 +11,4 @@
 #include <didpix/apps/inference/tune.hpp>
 #include <didpix/apps/inference/tiles.hpp>
 #include <didpix/apps/inference/compare.hpp>
+#include <didpix/apps/inference/overlay.hpp>
