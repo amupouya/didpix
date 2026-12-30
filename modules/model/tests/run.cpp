@@ -150,4 +150,38 @@ TEST(Run, BackendFailureCannotPublishAPartialResult) {
     EXPECT_EQ(session.history().failed, 1u);
     EXPECT_EQ(session.history().inferences, 0u);
 }
+
+TEST(Run, SlidingWindowsPreserveResultsAndRejectInvalidStorage) {
+    auto cpu = onnx_cpu();
+    if (!cpu) {
+        GTEST_SKIP();
+    }
+    auto source = fixture();
+    Session session(*cpu, Graph(source), source, {{"y", "raw"}, {"positive", "raw"}});
+    const std::array<float, 8> x{1, 2, -4, -1, 3, 7, 0, 9};
+    const std::array<float, 2> bias{1, 1};
+    const Input inputs[]{{"bias", view(bias, {2})}, {"x", view(x, {4, 2})}};
+    const Output outputs[]{{"y"}};
+    const std::array<size_t, 1> rows{1};
+    auto plan =
+        RowInvocation::prepare(session, inputs, rows, 2, outputs, {.inputs = 24, .outputs = 16});
+    ASSERT_TRUE(plan);
+    const auto last = plan->execute(2);
+    const auto first = plan->execute(0);
+    const std::array<float, 4> end{7, -6, 1, -8}, start{3, -1, -7, 2};
+    EXPECT_TRUE(std::ranges::equal(last.outputs[0].read().flat(), std::as_bytes(std::span(end))));
+    EXPECT_TRUE(
+        std::ranges::equal(first.outputs[0].read().flat(), std::as_bytes(std::span(start))));
+    EXPECT_THROW((void)plan->execute(3), std::out_of_range);
+    EXPECT_THROW((void)RowInvocation::prepare(session, inputs, rows, 0), std::invalid_argument);
+    EXPECT_THROW((void)RowInvocation::prepare(session, inputs, std::array<size_t, 2>{1, 1}, 2),
+                 std::invalid_argument);
+    EXPECT_THROW((void)RowInvocation::prepare(session, inputs, std::array<size_t, 1>{2}, 2),
+                 std::invalid_argument);
+    tensor::Tensor borrowed(DType::f32, {2, 2}, 16);
+    const Output supplied[]{{"y", {}, borrowed.write()}};
+    EXPECT_THROW((void)RowInvocation::prepare(session, inputs, rows, 2, supplied),
+                 std::invalid_argument);
+    EXPECT_EQ(session.history().inferences, 2u);
+}
 } // namespace didpix::model

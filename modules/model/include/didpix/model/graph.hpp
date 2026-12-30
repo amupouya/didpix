@@ -11,6 +11,16 @@ struct Node {
     std::optional<std::int64_t> axis = {};
 };
 
+/// A scale is followed by its optional zero point. A missing input index
+/// denotes the operator's first output. Both parsing and reporting use
+/// this table so the extraction budget and the reported evidence agree.
+struct QuantPort {
+    std::optional<std::size_t> input;
+    std::size_t scale;
+};
+
+[[nodiscard]] std::span<const QuantPort> quant_ports(const Node &node);
+
 struct Weight {
     std::string name;
     int native_type;
@@ -18,6 +28,10 @@ struct Weight {
     std::optional<std::size_t> bytes;
     // Small quantization vectors only. Model weights stay in the artifact.
     std::vector<double> values = {};
+    /// Logical count checked while decoding the initializer layout.
+    std::size_t elements = 0;
+    /// True even if the coefficient budget prevented reading its values.
+    bool coefficient = false;
 };
 
 struct GraphLimits {

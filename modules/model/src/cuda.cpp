@@ -25,8 +25,8 @@ struct Plan {
                 throw std::invalid_argument("Repeated port or mismatched CUDA device");
             }
             seen[index] = true;
-            match(declared[index], value.dtype(), value.layout().shape(), symbols);
-            const auto bytes = value.bytes();
+            const auto bytes =
+                match_bytes(declared[index], value.dtype(), value.layout().shape(), symbols);
             if (bytes > capacity || bytes > gpu.io_bytes) {
                 throw std::length_error("CUDA binding budget exceeded");
             }

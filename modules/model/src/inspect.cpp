@@ -1,5 +1,7 @@
 #include <didpix/model/inspect.hpp>
+#include <didpix/tensor/size.hpp>
 #include <system_error>
+#include <algorithm>
 
 namespace didpix::model {
 namespace {
@@ -17,24 +19,59 @@ void add(size_t &total, size_t count) {
     total += count;
 }
 
-std::optional<size_t> storage(std::span<const Port> ports, const Symbols &symbols, Report &report,
-                              std::stop_token stop) {
-    size_t bytes = 0;
-    bool complete = true;
-    for (const auto &port : ports) {
+// The signature owns the intersection. Each result owns its assumptions
+// and its ordered bounds so it can safely outlive the source model.
+Interface assumptions(const Signature &signature, const Symbols &values, std::stop_token stop) {
+    poll(stop);
+    Interface result;
+    for (const auto &[key, value] : values) {
         poll(stop);
-        const auto shape = resolve(port, symbols);
-        if (!shape || !port.dtype) {
-            report.unresolved.push_back(port.name);
-            complete = false;
-        } else {
-            add(bytes, tensor::Layout(*shape).bytes(*port.dtype));
+        const auto it = signature.bounds().find(key);
+        if (it == signature.bounds().end() || value < it->second.min || value > it->second.max) {
+            throw std::invalid_argument("Unknown or out-of-range shape assumption");
         }
     }
-    if (!complete) {
-        return {};
+    result.resolved = values;
+    for (const auto &[key, bound] : signature.bounds()) {
+        poll(stop);
+        result.bounds.emplace(key, bound);
+        if (bound.min == bound.max) {
+            result.resolved.emplace(key, bound.min);
+        }
     }
-    return bytes;
+    return result;
+}
+
+// A standalone description has no aggregate limit. A compact report does
+// not retain shapes or per-port rows. The combined path emits both at once.
+std::optional<size_t> storage(std::span<const Port> ports, const Symbols &symbols, Report *report,
+                              std::vector<PortInfo> *rows, std::stop_token stop) {
+    size_t total = 0;
+    bool complete = true;
+    if (rows) {
+        rows->reserve(ports.size());
+    }
+    for (const auto &port : ports) {
+        poll(stop);
+        auto shape = resolve(port, symbols);
+        std::optional<size_t> bytes;
+        if (shape && port.dtype) {
+            bytes = tensor::compact_size(*shape).bytes(*port.dtype);
+            if (report) {
+                add(total, *bytes);
+            }
+        } else if (report) {
+            report->unresolved.push_back(port.name);
+            complete = false;
+        }
+        if (rows) {
+            const bool dynamic = !port.shape || std::ranges::any_of(*port.shape, [](auto &d) {
+                return d.min != d.max;
+            });
+            rows->push_back({rows->size(), dynamic, std::move(shape), bytes});
+        }
+    }
+    return complete ? std::optional{total} : std::nullopt;
 }
 
 using Weights = std::unordered_map<std::string_view, const Weight *>;
@@ -59,41 +96,61 @@ void record(Report &report, const Weights &weights, const Node &op, size_t index
     }
     report.quantization.push_back(std::move(q));
 }
-} // namespace
 
-Report inspect(const Graph &graph, const Symbols &symbols, std::stop_token stop) {
-    poll(stop);
-    Report report;
-    const auto &info = graph.info();
-    report.inputs = storage(info.signature.inputs(), symbols, report, stop);
-    report.outputs = storage(info.signature.outputs(), symbols, report, stop);
+void measure_graph(const Description &info, Report &report, std::stop_token stop) {
     Weights weights;
     for (const auto &w : info.weights) {
         poll(stop);
-        add(report.elements, tensor::Layout(w.shape).size());
+        add(report.elements, w.elements);
         if (report.weights && w.bytes) {
             add(*report.weights, *w.bytes);
         } else {
             report.weights.reset();
         }
-        weights.emplace(w.name, &w);
+        // The parser marks every possible scale and zero-point input, even
+        // when its values are unavailable. Ordinary weights need no index.
+        if (w.coefficient) {
+            weights.emplace(w.name, &w);
+        }
     }
     for (size_t i = 0; i < info.nodes.size(); ++i) {
         poll(stop);
         const auto &op = info.nodes[i];
         ++report.operators[{op.domain, op.op}];
-        if (!op.domain.empty()) {
-            continue;
-        }
-        if (op.op == "QuantizeLinear" || op.op == "DequantizeLinear") {
-            record(report, weights, op, i,
-                   op.op == "QuantizeLinear" ? op.outputs.at(0) : op.inputs.at(0), 1);
-        } else if (op.op == "QLinearConv" || op.op == "QLinearMatMul") {
-            record(report, weights, op, i, op.inputs.at(0), 1);
-            record(report, weights, op, i, op.inputs.at(3), 4);
-            record(report, weights, op, i, op.outputs.at(0), 6);
+        for (const auto &port : quant_ports(op)) {
+            const auto &name = port.input ? op.inputs.at(*port.input) : op.outputs.at(0);
+            record(report, weights, op, i, name, port.scale);
         }
     }
+}
+
+} // namespace
+
+Interface describe(const Signature &signature, const Symbols &values, std::stop_token stop) {
+    auto result = assumptions(signature, values, stop);
+    storage(signature.inputs(), result.resolved, nullptr, &result.inputs, stop);
+    storage(signature.outputs(), result.resolved, nullptr, &result.outputs, stop);
+    return result;
+}
+
+Inspection inspect_detailed(const Graph &graph, const Symbols &values, std::stop_token stop) {
+    const auto &info = graph.info();
+    Inspection result{assumptions(info.signature, values, stop), {}};
+    auto &[ports, report] = result;
+    report.inputs = storage(info.signature.inputs(), ports.resolved, &report, &ports.inputs, stop);
+    report.outputs =
+        storage(info.signature.outputs(), ports.resolved, &report, &ports.outputs, stop);
+    measure_graph(info, report, stop);
+    return result;
+}
+
+Report inspect(const Graph &graph, const Symbols &symbols, std::stop_token stop) {
+    poll(stop);
+    const auto &info = graph.info();
+    Report report;
+    report.inputs = storage(info.signature.inputs(), symbols, &report, nullptr, stop);
+    report.outputs = storage(info.signature.outputs(), symbols, &report, nullptr, stop);
+    measure_graph(info, report, stop);
     return report;
 }
 } // namespace didpix::model

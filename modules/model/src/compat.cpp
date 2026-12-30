@@ -4,6 +4,35 @@
 
 namespace didpix::model {
 
+namespace {
+void compare_port(const Port &expected, const Port *source, std::vector<Finding> &issues) {
+    if (!source) {
+        issues.push_back({Issue::missing, expected.name});
+        return;
+    }
+    auto compare = [&](auto member, Issue issue) {
+        const auto &wanted = expected.*member;
+        if (!wanted.empty() && wanted != source->*member) {
+            issues.push_back({issue, expected.name});
+        }
+    };
+    compare(&Port::axes, Issue::axes);
+    compare(&Port::unit, Issue::unit);
+    compare(&Port::fields, Issue::fields);
+    compare(&Port::sensors, Issue::sensors);
+    compare(&Port::frame, Issue::frame);
+}
+} // namespace
+
+void check_convention(const Port &required, const Port *supplied, std::vector<Finding> &issues) {
+    if (required.name.empty() || required.name.find('\0') != std::string::npos ||
+        (supplied && supplied->name != required.name)) {
+        throw std::invalid_argument("Invalid convention name");
+    }
+    validate_metadata(required);
+    compare_port(required, supplied, issues);
+}
+
 std::vector<Finding> conventions(const Signature &required, std::span<const Port> supplied) {
     std::unordered_map<std::string_view, const Port *> by_name;
     for (const auto &input : supplied) {
@@ -14,21 +43,7 @@ std::vector<Finding> conventions(const Signature &required, std::span<const Port
     std::vector<Finding> issues;
     for (const auto &expected : required.inputs()) {
         auto found = by_name.find(expected.name);
-        if (found == by_name.end()) {
-            issues.push_back({Issue::missing, expected.name});
-            continue;
-        }
-        auto compare = [&](auto member, Issue issue) {
-            const auto &wanted = expected.*member;
-            if (!wanted.empty() && wanted != found->second->*member) {
-                issues.push_back({issue, expected.name});
-            }
-        };
-        compare(&Port::axes, Issue::axes);
-        compare(&Port::unit, Issue::unit);
-        compare(&Port::fields, Issue::fields);
-        compare(&Port::sensors, Issue::sensors);
-        compare(&Port::frame, Issue::frame);
+        compare_port(expected, found == by_name.end() ? nullptr : found->second, issues);
     }
     return issues;
 }

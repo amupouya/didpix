@@ -1,11 +1,33 @@
 #include "graph.hpp"
+#include <google/protobuf/arena.h>
 #include <unordered_set>
 #include <utility>
 #include <system_error>
 
 namespace didpix::model {
+std::span<const QuantPort> quant_ports(const Node &node) {
+    static constexpr QuantPort encode[]{{{}, 1}};
+    static constexpr QuantPort decode[]{{0, 1}};
+    static constexpr QuantPort product[]{{0, 1}, {3, 4}, {{}, 6}};
+    if (!node.domain.empty()) {
+        return {};
+    }
+    if (node.op == "QuantizeLinear") {
+        return encode;
+    }
+    if (node.op == "DequantizeLinear") {
+        return decode;
+    }
+    if (node.op == "QLinearConv" || node.op == "QLinearMatMul") {
+        return product;
+    }
+    return {};
+}
+
 namespace {
-using Names = std::unordered_set<std::string>;
+// These sets never escape parse(). Their keys refer to the unchanged
+// protobuf message. The returned graph owns its independent strings.
+using Names = std::unordered_set<std::string_view>;
 
 void charge(size_t &remaining, size_t count, const GraphLimits &limits) {
     if (limits.stop.stop_requested()) {
@@ -46,6 +68,7 @@ Port port(const onnx::ValueInfoProto &value) {
     p.native_type = type.elem_type();
     if (type.has_shape()) {
         p.shape.emplace();
+        p.shape->reserve(type.shape().dim_size());
         for (const auto &dim : type.shape().dim()) {
             if (dim.has_dim_value()) {
                 if (!std::in_range<size_t>(dim.dim_value())) {
@@ -67,6 +90,8 @@ Node operation(const onnx::NodeProto &node, const Metadata &meta, Names &defined
         throw std::invalid_argument("Undeclared operation");
     }
     Node op{node.name(), node.domain(), node.op_type(), {}, {}};
+    op.inputs.reserve(node.input_size());
+    op.outputs.reserve(node.output_size());
     for (const auto &input : node.input()) {
         if (!input.empty() && !defined.contains(input)) {
             throw std::invalid_argument("Unresolved graph input");
@@ -94,7 +119,10 @@ Node operation(const onnx::NodeProto &node, const Metadata &meta, Names &defined
 Description parse(const Artifact &artifact, GraphLimits limits) {
     const auto bytes = artifact.bytes();
     charge(limits.bytes, bytes.size(), limits);
-    onnx::ModelProto model;
+    // A parse owns one short-lived protobuf arena. Only the checked graph
+    // and selected coefficients survive after the source message is released.
+    google::protobuf::Arena arena;
+    auto &model = *google::protobuf::Arena::Create<onnx::ModelProto>(&arena);
     if (bytes.size() > INT_MAX ||
         !model.ParseFromArray(bytes.data(), static_cast<int>(bytes.size())) || !model.has_graph() ||
         model.ir_version() <= 0) {
@@ -107,6 +135,7 @@ Description parse(const Artifact &artifact, GraphLimits limits) {
                graph.sparse_initializer_size(),
            limits);
     Names defined;
+    defined.reserve(size_t(graph.initializer_size()) + graph.input_size() + graph.node_size());
     std::vector<Weight> weights;
     std::vector<External> manifest;
     std::vector<std::string> issues;
@@ -123,7 +152,9 @@ Description parse(const Artifact &artifact, GraphLimits limits) {
         }
     }
     std::vector<Port> inputs, outputs;
+    outputs.reserve(graph.output_size());
     Names input_names;
+    input_names.reserve(graph.input_size());
     for (const auto &v : graph.input()) {
         if (!input_names.insert(v.name()).second) {
             throw std::invalid_argument("Repeated graph input");
@@ -140,21 +171,23 @@ Description parse(const Artifact &artifact, GraphLimits limits) {
     bool nested = false;
     for (const auto &node : graph.node()) {
         nodes.push_back(operation(node, meta, defined, nested, limits));
-        if (node.op_type() == "QuantizeLinear" || node.op_type() == "DequantizeLinear" ||
-            node.op_type().starts_with("QLinear")) {
-            for (int i = 1; i < node.input_size(); ++i) {
-                if (i % 3 != 0) {
-                    coefficients.insert(node.input(i));
+        for (const auto &port : quant_ports(nodes.back())) {
+            for (auto i : {port.scale, port.scale + 1}) {
+                if (i < size_t(node.input_size()) && !node.input(int(i)).empty()) {
+                    coefficients.insert(node.input(int(i)));
                 }
             }
         }
     }
     // A large unrelated initializer must not exhaust the coefficient budget.
+    weights.reserve(graph.initializer_size());
     size_t skip = 0;
     for (const auto &w : graph.initializer()) {
         charge(limits.values, 0, limits);
-        auto &budget = coefficients.contains(w.name()) ? limits.coefficients : skip;
+        const bool coefficient = coefficients.contains(w.name());
+        auto &budget = coefficient ? limits.coefficients : skip;
         weights.push_back(detail::weight(w, manifest, budget));
+        weights.back().coefficient = coefficient;
     }
     if (nested) {
         issues.push_back("Nested graph or tensor attributes require a separate weight manifest");

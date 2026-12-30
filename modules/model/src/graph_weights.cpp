@@ -1,4 +1,5 @@
 #include "graph.hpp"
+#include <didpix/tensor/size.hpp>
 #include <algorithm>
 #include <bit>
 #include <cstring>
@@ -40,15 +41,15 @@ std::optional<tensor::DType> dtype(int type) {
 }
 
 namespace {
-std::optional<size_t> storage(int type, const tensor::Layout &layout) {
+std::optional<size_t> storage(int type, tensor::CompactSize layout) {
     if (auto dt = dtype(type)) {
         return layout.bytes(*dt);
     }
     if (type == Proto::INT4 || type == Proto::UINT4 || type == Proto::FLOAT4E2M1) {
-        return layout.size() / 2 + layout.size() % 2;
+        return layout.elements / 2 + layout.elements % 2;
     }
     if ((type >= 17 && type <= 20) || type == Proto::FLOAT8E8M0) {
-        return layout.size();
+        return layout.elements;
     }
     return {};
 }
@@ -103,7 +104,8 @@ Weight weight(const Proto &data, std::vector<External> &manifest, size_t &budget
         }
         w.shape.push_back(n);
     }
-    const tensor::Layout layout(w.shape);
+    const auto layout = tensor::compact_size(w.shape);
+    w.elements = layout.elements;
     w.bytes = storage(w.native_type, layout);
     const size_t typed = size_t(data.float_data_size()) + data.double_data_size() +
                          data.int32_data_size() + data.int64_data_size() + data.uint64_data_size() +
@@ -127,12 +129,12 @@ Weight weight(const Proto &data, std::vector<External> &manifest, size_t &budget
             (data.has_raw_data() && w.bytes && *w.bytes != data.raw_data().size())) {
             throw std::invalid_argument("Invalid weight storage");
         }
-        if (!data.has_raw_data() && dtype(data.data_type()) && typed != layout.size()) {
+        if (!data.has_raw_data() && dtype(data.data_type()) && typed != layout.elements) {
             throw std::invalid_argument("Incomplete typed initializer");
         }
-        if (budget && w.bytes && layout.size() <= budget) {
+        if (budget && w.bytes && layout.elements <= budget) {
             coefficients(w, data);
-            if (!w.values.empty() && w.values.size() != layout.size()) {
+            if (!w.values.empty() && w.values.size() != layout.elements) {
                 throw std::invalid_argument("Incomplete weight vector");
             }
             budget -= w.values.size();

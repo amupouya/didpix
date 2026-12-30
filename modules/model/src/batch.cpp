@@ -1,5 +1,5 @@
 #include <didpix/model/batch.hpp>
-#include <didpix/tensor/slice.hpp>
+#include <didpix/model/invocation.hpp>
 #include <algorithm>
 #include <unordered_set>
 
@@ -17,7 +17,7 @@ std::vector<size_t> positions(std::span<const Input> inputs, const Batch &spec, 
             continue;
         }
         const auto &layout = inputs[i].value.layout();
-        if (!layout.rank() || layout.shape().front() != count || !layout.compact()) {
+        if (!layout.rank() || layout.shape().front() != count) {
             throw std::invalid_argument("Batch rows do not match sample identities");
         }
         positions.push_back(i);
@@ -28,50 +28,51 @@ std::vector<size_t> positions(std::span<const Input> inputs, const Batch &spec, 
     return positions;
 }
 
-// Retain shared bindings and slice the original views, never the previous chunk.
-void window(std::span<const Input> inputs, std::span<const size_t> rows, size_t start,
-            size_t length, std::span<Input> chunk) {
-    const tensor::Range range{static_cast<ptrdiff_t>(start),
-                              static_cast<ptrdiff_t>(start + length)};
-    for (auto i : rows) {
-        const auto &source = inputs[i].value;
-        chunk[i].value = source.rebind(tensor::slice(source.layout(), 0, range));
-    }
-}
+// Keep the successful probe. A full-size window and a possible shorter
+// tail are the only two shapes that can reach the execution loop.
+struct Schedule {
+    size_t capacity;
+    RowInvocation full;
+    std::optional<RowInvocation> tail;
+};
 
-// Only symbolic extents derived from row inputs can grow with the batch.
-// Probe metadata once for the common case. An oversized request uses a
-// binary search over shapes, without running a kernel or allocating outputs.
-size_t fit(const Session &session, std::span<const Input> inputs, std::span<const size_t> rows,
-           std::span<Input> chunk, std::span<const Output> outputs, const Batch &spec,
-           size_t requested) {
-    const auto &gpu = session.identity().cuda;
-    if (!gpu) {
-        return requested;
+Schedule schedule(Session &session, std::span<const Input> inputs, std::span<const size_t> rows,
+                  const Batch &spec, size_t size) {
+    std::vector<Output> outputs;
+    outputs.reserve(spec.outputs.size());
+    for (const auto &name : spec.outputs) {
+        outputs.push_back({name});
     }
-    const auto fits = [&](size_t count) {
-        window(inputs, rows, 0, count, chunk);
-        const auto plan =
-            prepare(session.signature(), chunk, outputs, {SIZE_MAX, SIZE_MAX, spec.limits.stop});
-        return plan.input_bytes <= gpu->io_bytes &&
-               plan.output_bytes <= gpu->io_bytes - plan.input_bytes;
+    auto plan = [&](size_t n) {
+        return RowInvocation::prepare(session, inputs, rows, n, outputs, spec.limits);
     };
-    if (fits(requested)) {
-        return requested;
-    }
-    size_t low = 0, high = requested;
-    while (high - low > 1) {
-        const auto mid = low + (high - low) / 2;
-        if (fits(mid)) {
-            low = mid;
-        } else {
-            high = mid;
+    auto capacity = std::min(spec.max_rows, size);
+    auto full = plan(capacity);
+    if (!full) {
+        size_t low = 0, high = capacity;
+        while (high - low > 1) {
+            const auto mid = low + (high - low) / 2;
+            if (auto candidate = plan(mid)) {
+                low = mid;
+                full.emplace(std::move(*candidate));
+            } else {
+                high = mid;
+            }
         }
+        if (!full) {
+            throw std::length_error("One row exceeds CUDA I/O budget");
+        }
+        capacity = low;
     }
-    if (!low) {
-        throw std::length_error("One row exceeds CUDA I/O budget");
+    Schedule result{capacity, std::move(*full), {}};
+    if (const auto remaining = size % capacity) {
+        auto tail = plan(remaining);
+        if (!tail) {
+            throw std::length_error("Tail exceeds CUDA I/O budget");
+        }
+        result.tail.emplace(std::move(*tail));
     }
-    return low;
+    return result;
 }
 } // namespace
 
@@ -86,28 +87,18 @@ Progress batch(Session &session, std::span<const Input> inputs, std::span<const 
     }
     const auto &stop = spec.limits.stop;
     const auto rows = positions(inputs, spec, ids.size());
-    std::vector<Output> outputs;
-    for (const auto &name : spec.outputs) {
-        outputs.push_back({name});
-    }
-    std::vector<Input> chunk(inputs.begin(), inputs.end());
-    size_t capacity = std::min(spec.max_rows, ids.size());
+    std::optional<Schedule> work;
     while (progress.delivered < ids.size()) {
         size_t count = 0;
         std::optional<Result> result;
         try {
             tensor::checkpoint(stop);
-            if (!progress.delivered) {
-                capacity = fit(session, inputs, rows, chunk, outputs, spec, capacity);
-                // Reject an incompatible tail before publishing the first chunk.
-                if (const auto tail = ids.size() % capacity) {
-                    window(inputs, rows, ids.size() - tail, tail, chunk);
-                    (void)prepare(session.signature(), chunk, outputs, spec.limits);
-                }
+            if (!work) {
+                work.emplace(schedule(session, inputs, rows, spec, ids.size()));
             }
-            count = std::min(capacity, ids.size() - progress.delivered);
-            window(inputs, rows, progress.delivered, count, chunk);
-            result = run(session, chunk, outputs, spec.limits, spec.phase);
+            count = std::min(work->capacity, ids.size() - progress.delivered);
+            auto &call = count == work->capacity ? work->full : *work->tail;
+            result = call.execute(progress.delivered, spec.phase);
         } catch (const std::runtime_error &) {
             if (!stop.stop_requested()) {
                 throw;

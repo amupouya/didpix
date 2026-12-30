@@ -19,6 +19,6 @@ void BindPortShapes(benchmark::State &state) {
     });
 }
 
-BENCHMARK(BindPortShapes)->Arg(64)->Arg(4096);
+BENCHMARK(BindPortShapes)->Arg(64)->Arg(4096)->Arg(65536);
 } // namespace
 } // namespace didpix::model

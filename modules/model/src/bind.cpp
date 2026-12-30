@@ -1,6 +1,6 @@
 #include <didpix/model/bind.hpp>
+#include <didpix/tensor/size.hpp>
 #include <algorithm>
-#include <numeric>
 
 namespace didpix::model {
 namespace {
@@ -12,7 +12,7 @@ void charge(size_t &total, size_t n, size_t limit) {
     total += n;
 }
 
-void add(std::vector<Interval> &ranges, const auto &view, bool writer) {
+void check_storage(std::vector<Interval> *ranges, const auto &view, bool writer) {
     const auto bytes = view.flat();
     if (bytes.empty()) {
         return;
@@ -20,8 +20,10 @@ void add(std::vector<Interval> &ranges, const auto &view, bool writer) {
     if (reinterpret_cast<uintptr_t>(bytes.data()) % tensor::width(view.dtype())) {
         throw std::invalid_argument("Unaligned model storage");
     }
-    const auto first = reinterpret_cast<uintptr_t>(bytes.data());
-    ranges.push_back({first, first + bytes.size(), writer});
+    if (ranges) {
+        const auto first = reinterpret_cast<uintptr_t>(bytes.data());
+        ranges->push_back({first, first + bytes.size(), writer});
+    }
 }
 
 } // namespace
@@ -46,34 +48,58 @@ void check_ranges(std::span<Interval> ranges) {
 }
 
 namespace {
-std::vector<size_t> selection(const Signature &signature, std::span<const Output> outputs,
-                              Symbols &symbols) {
-    const auto ports = signature.outputs();
+// A request with explicit shape contributes to symbol resolution even
+// when it follows an output that needs those symbols.
+struct Selected {
+    size_t index;
+    std::optional<size_t> bytes;
+};
+
+std::vector<Selected> selection(const Signature &signature, std::span<const Output> outputs,
+                                Symbols &symbols, const std::stop_token &stop) {
     if (outputs.empty()) {
-        std::vector<size_t> all(ports.size());
-        std::iota(all.begin(), all.end(), 0);
-        return all;
+        return {};
     }
+    const auto ports = signature.outputs();
     std::vector<bool> used(ports.size());
-    std::vector<size_t> indices;
+    std::vector<Selected> selected;
+    selected.reserve(outputs.size());
     for (const auto &output : outputs) {
+        tensor::checkpoint(stop);
         const auto i = signature.output(output.name);
         if (used[i] || !ports[i].dtype) {
             throw std::invalid_argument("Repeated or unsupported output");
         }
         used[i] = true;
-        indices.push_back(i);
+        auto &item = selected.emplace_back(Selected{i, {}});
         if (output.storage) {
             const auto &value = *output.storage;
             if (output.shape && *output.shape != value.layout().shape()) {
                 throw std::invalid_argument("Conflicting output shapes");
             }
-            match(ports[i], value.dtype(), value.layout().shape(), symbols);
+            item.bytes = match_bytes(ports[i], value.dtype(), value.layout().shape(), symbols);
         } else if (output.shape) {
-            match(ports[i], *ports[i].dtype, *output.shape, symbols);
+            item.bytes = match_bytes(ports[i], *ports[i].dtype, *output.shape, symbols);
         }
     }
-    return indices;
+    return selected;
+}
+
+// The common case is already in signature order. Allocate a permutation
+// only after detecting a mismatch.
+std::vector<const Input *> reorder(const Signature &signature, std::span<const Input> inputs) {
+    if (std::ranges::equal(signature.inputs(), inputs, {}, &Port::name, &Input::name)) {
+        return {};
+    }
+    std::vector<const Input *> ordered(inputs.size());
+    for (const auto &input : inputs) {
+        auto &entry = ordered[signature.input(input.name)];
+        if (entry) {
+            throw std::invalid_argument("Repeated model input");
+        }
+        entry = &input;
+    }
+    return ordered;
 }
 
 Slot slot(const Port &port, size_t index, const Output *request, const Symbols &symbols) {
@@ -104,41 +130,43 @@ Binding prepare(const Signature &signature, std::span<const Input> inputs,
     Binding result;
     Symbols symbols;
     std::vector<Interval> ranges;
-    std::vector<const Input *> ordered(inputs.size());
-    for (const auto &input : inputs) {
-        auto &entry = ordered[signature.input(input.name)];
-        if (entry) {
-            throw std::invalid_argument("Repeated model input");
-        }
-        entry = &input;
+    const auto ordered = reorder(signature, inputs);
+    const bool borrowed =
+        std::ranges::any_of(outputs, [](const Output &o) { return o.storage.has_value(); });
+    if (borrowed) {
+        ranges.reserve(inputs.size() + outputs.size());
     }
     result.inputs.reserve(inputs.size());
-    for (size_t i = 0; i < ordered.size(); ++i) {
+    for (size_t i = 0; i < inputs.size(); ++i) {
         tensor::checkpoint(limits.stop);
-        const auto &view = ordered[i]->value;
-        match(signature.inputs()[i], view.dtype(), view.layout().shape(), symbols);
-        add(ranges, view, false);
-        charge(result.input_bytes, view.footprint().size(), limits.inputs);
+        const auto &view = ordered.empty() ? inputs[i].value : ordered[i]->value;
+        const auto bytes =
+            match_bytes(signature.inputs()[i], view.dtype(), view.layout().shape(), symbols);
+        check_storage(borrowed ? &ranges : nullptr, view, false);
+        charge(result.input_bytes, bytes, limits.inputs);
         result.inputs.push_back(view);
     }
     // Collect explicit symbols first so output order cannot affect inference.
-    const auto indices = selection(signature, outputs, symbols);
-    result.outputs.reserve(indices.size());
-    for (size_t i = 0; i < indices.size(); ++i) {
+    const auto selected = selection(signature, outputs, symbols, limits.stop);
+    const auto count = outputs.empty() ? signature.outputs().size() : outputs.size();
+    result.outputs.reserve(count);
+    for (size_t i = 0; i < count; ++i) {
         tensor::checkpoint(limits.stop);
-        const auto index = indices[i];
+        const auto [index, known] = outputs.empty() ? Selected{i, {}} : selected[i];
         auto out = slot(signature.outputs()[index], index, outputs.empty() ? nullptr : &outputs[i],
                         symbols);
-        const auto bytes = tensor::Layout(out.shape).bytes(out.type);
+        const auto bytes = known ? *known : tensor::compact_size(out.shape).bytes(out.type);
         charge(result.output_bytes, bytes, limits.outputs);
         if (out.storage) {
-            add(ranges, *out.storage, true);
+            check_storage(&ranges, *out.storage, true);
         } else {
             result.owned_bytes += bytes;
         }
         result.outputs.push_back(std::move(out));
     }
-    check_ranges(ranges);
+    if (borrowed) {
+        check_ranges(ranges);
+    }
     return result;
 }
 } // namespace didpix::model

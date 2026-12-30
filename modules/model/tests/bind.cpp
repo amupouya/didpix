@@ -44,4 +44,24 @@ TEST(Bind, RejectImplicitPackingAndUnresolvedDimensions) {
     EXPECT_THROW((void)prepare(s, inputs), std::invalid_argument);
     EXPECT_EQ(prepare(s, inputs, std::array{Output{"q", tensor::Shape{4}}}).owned_bytes, 32u);
 }
+
+TEST(Bind, LaterExplicitShapeResolvesEarlierOutputAndExactBudget) {
+    Signature s({}, {{"first", DType::f32, dims}, {"second", DType::f32, dims}});
+    std::array outputs{Output{"first"}, Output{"second", tensor::Shape{5, 2}}};
+    auto plan = prepare(s, {}, outputs, {.outputs = 80});
+    ASSERT_EQ(plan.outputs.size(), 2u);
+    EXPECT_EQ(plan.outputs[0].shape, (tensor::Shape{5, 2}));
+    EXPECT_EQ(plan.output_bytes, 80u);
+    EXPECT_EQ(plan.owned_bytes, 80u);
+    EXPECT_THROW((void)prepare(s, {}, outputs, {.outputs = 79}), std::length_error);
+    outputs[0].shape = tensor::Shape{4, 2};
+    EXPECT_THROW((void)prepare(s, {}, outputs), std::invalid_argument);
+}
+
+TEST(Bind, ReadOnlyFastPathStillRejectsUnalignedInputs) {
+    alignas(float) std::array<std::byte, 9> storage{};
+    tensor::View value{std::span(storage).subspan(1), DType::f32, tensor::Layout({1, 2})};
+    std::array inputs{Input{"a", value}, Input{"b", value}};
+    EXPECT_THROW((void)prepare(sig, inputs), std::invalid_argument);
+}
 } // namespace didpix::model

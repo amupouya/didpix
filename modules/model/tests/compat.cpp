@@ -68,4 +68,17 @@ TEST(Compat, PointFieldOrderCameraOrderUnitsAndMissingCalibrationStayDistinct) {
     }
     EXPECT_EQ(issues.back().subject, "extrinsics");
 }
+
+TEST(Compat, SingleConventionRetainsIdentityAndMetadataValidation) {
+    Port input{"cloud", tensor::DType::f32, {}, "PF", "m", {"x", "y"}};
+    std::vector<Finding> gaps;
+    check_convention(input, nullptr, gaps);
+    ASSERT_EQ(gaps.size(), 1u);
+    EXPECT_EQ(gaps[0].issue, Issue::missing);
+    auto other = input;
+    other.name = "camera";
+    EXPECT_THROW(check_convention(input, &other, gaps), std::invalid_argument);
+    input.fields[1] = "x";
+    EXPECT_THROW(check_convention(input, nullptr, gaps), std::invalid_argument);
+}
 } // namespace didpix::model

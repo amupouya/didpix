@@ -99,12 +99,12 @@ didpix_library(model.run
 )
 
 didpix_declare(model.batch
-    model.run model.bind model.session tensor.view tensor.slice tensor.layout model.graph model.meta
+    model.run model.bind model.session tensor.view tensor.layout model.graph model.meta
     model.backend io.reader
 )
 didpix_library(model.batch
     PUBLIC model.run model.bind model.session tensor.view
-    PRIVATE tensor.slice tensor.layout model.graph model.meta model.backend io.reader
+    PRIVATE tensor.layout model.graph model.meta model.backend io.reader
     HEADERS include/didpix/model/batch.hpp
     SOURCES src/batch.cpp
     TESTS tests/batch.cpp ${cuda_batch_tests}

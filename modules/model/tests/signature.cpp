@@ -51,4 +51,17 @@ TEST(Signature, RejectAmbiguousOrImpossibleInterfaces) {
     Symbols axes;
     EXPECT_THROW(match(Port{"x", DType::f64, {}}, DType::f64, {SIZE_MAX, 3}, axes), std::exception);
 }
+
+TEST(Signature, IntersectionsAreOwnedAndLookupsSurviveCopy) {
+    auto narrowed = output;
+    narrowed.shape->front().min = 1000;
+    narrowed.shape->front().max = 4000;
+    Signature s({points}, {narrowed});
+    auto copy = s;
+    EXPECT_EQ(copy.bounds().size(), 1u);
+    EXPECT_EQ(copy.bounds().at("P"), (Dim{1000, 1000, "P"}));
+    EXPECT_EQ(copy.find_input("xyz"), &copy.inputs().front());
+    EXPECT_EQ(copy.find_input("missing"), nullptr);
+    EXPECT_NE(copy.find_input("xyz"), s.find_input("xyz"));
+}
 } // namespace didpix::model

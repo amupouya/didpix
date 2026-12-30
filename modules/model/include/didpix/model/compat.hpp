@@ -40,6 +40,10 @@ struct Finding {
     std::string subject;
 };
 
+/// Compare a single declaration against the matching supplied port. A null
+/// source denotes a missing input. The declaration may omit numeric shape.
+void check_convention(const Port &required, const Port *supplied, std::vector<Finding> &issues);
+
 /// Compare source conventions before preprocessing. Empty requirements impose
 /// no convention. A missing calibration tensor is reported by name. Numeric
 /// shapes and byte layouts are validated separately at binding time.
