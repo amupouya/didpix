@@ -1,5 +1,6 @@
 #include <didpix/mask/tiles.hpp>
 #include <algorithm>
+#include <array>
 #include <tuple>
 
 namespace didpix::mask {
@@ -74,35 +75,65 @@ void Tiles::replace(std::vector<Tile> &&changes, const std::stop_token &stop) {
     tiles_.merge(staged);
 }
 
+namespace {
+
+// Runs revisit the same columns across neighboring scanlines. Map nodes
+// stay valid on insertion, so a collision costs a lookup, never a new tile.
+// Scratch stays constant even for a sparse grid spanning UINT32_MAX cells.
+class Partition {
+public:
+    using Parts = std::map<Cell, Builder, Tiles::Order>;
+    Parts parts;
+
+    Builder &builder(const Tiles &grid, Cell key, TileBudget budget) {
+        auto &slot = columns_[key.x % columns_.size()];
+        if (slot && slot->first == key) {
+            return slot->second;
+        }
+        auto it = parts.lower_bound(key);
+        if (it == parts.end() || it->first != key) {
+            if (parts.size() >= budget.tiles) {
+                throw std::length_error("Tile count budget exhausted");
+            }
+            const auto shape = extent(grid.shape(), grid.bounds(key));
+            it = parts.try_emplace(it, key, shape, budget.runs);
+        }
+        slot = &*it;
+        return slot->second;
+    }
+
+private:
+    std::array<Parts::value_type *, 256> columns_{};
+};
+
+} // namespace
+
 Tiles partition(const Runs &input, Shape block, TileBudget budget, const std::stop_token &stop) {
     Tiles grid(input.shape(), block);
-    std::map<Cell, Builder, Tiles::Order> parts;
+    Partition split;
     for (auto r : input.spans()) {
-        auto x = r.x0;
-        while (x < r.x1) {
+        // Canonical source runs are already in bounds. Only X changes at a seam.
+        Cell key{r.x0 / block.width, r.y / block.height, r.z / block.depth};
+        const auto local_y = r.y % block.height;
+        const auto local_z = r.z % block.depth;
+        auto local_x = r.x0 % block.width;
+        auto remaining = r.x1 - r.x0;
+        while (remaining) {
             checkpoint(stop);
-            const auto key = grid.index({x, r.y, r.z});
-            const auto box = grid.bounds(key);
-            const auto end = std::min(r.x1, box.end.x);
             if (!budget.runs) {
                 throw std::length_error("Tile span budget exhausted");
             }
-            auto it = parts.lower_bound(key);
-            if (it == parts.end() || it->first != key) {
-                if (parts.size() >= budget.tiles) {
-                    throw std::length_error("Tile count budget exhausted");
-                }
-                it = parts.try_emplace(it, key, extent(input.shape(), box), budget.runs);
-            }
-            it->second.append(
-                {r.z - box.begin.z, r.y - box.begin.y, x - box.begin.x, end - box.begin.x});
+            const auto length = std::min(remaining, block.width - local_x);
+            split.builder(grid, key, budget).append({local_z, local_y, local_x, local_x + length});
             --budget.runs;
-            x = end;
+            remaining -= length;
+            local_x = 0;
+            ++key.x;
         }
     }
     std::vector<Tile> tiles;
-    tiles.reserve(parts.size());
-    for (auto &[key, builder] : parts) {
+    tiles.reserve(split.parts.size());
+    for (auto &[key, builder] : split.parts) {
         tiles.push_back({key, std::move(builder).finish()});
     }
     grid.replace(std::move(tiles), stop);

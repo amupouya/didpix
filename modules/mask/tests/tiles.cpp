@@ -79,4 +79,29 @@ TEST(Tiles, RangeVisitsSkipMissingRowsAndPlanes) {
     EXPECT_EQ(seen, want);
 }
 
+TEST(Tiles, RevisitedColumnsAndSlicesPreserveEveryFragment) {
+    constexpr Shape shape{1031, 7, 5};
+    std::vector<didpix::mask::Run> rows;
+    for (unsigned z = 0; z < shape.depth; ++z) {
+        for (unsigned y = 0; y < shape.height; ++y) {
+            rows.push_back({z, y, 1, 3});
+            rows.push_back({z, y, 4 + z, 1031 - y});
+        }
+    }
+    const Runs source(shape, std::move(rows));
+    const auto out = partition(source, {3, 3, 3}, {3000, 13000});
+    for (unsigned z = 0; z < shape.depth; ++z) {
+        for (unsigned y = 0; y < shape.height; ++y) {
+            for (unsigned x = 0; x < shape.width; ++x) {
+                EXPECT_EQ(out.occupied({x, y, z}),
+                          (x >= 1 && x < 3) || (x >= 4 + z && x < 1031 - y));
+            }
+        }
+    }
+    std::stop_source stop;
+    stop.request_stop();
+    EXPECT_THROW((void)partition(source, {3, 3, 3}, {3000, 13000}, stop.get_token()),
+                 std::runtime_error);
+}
+
 } // namespace
