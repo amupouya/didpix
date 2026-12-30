@@ -6,8 +6,8 @@ the result through a terminal, an API or an editor. The host application owns
 project persistence, including autosave, conflict checks against saved revisions
 and recovery after a restart. Workflows accept inputs in memory.
 
-**Status · dev** — Explorer, Doctor, Converter, Splitter, Cleaner, Annotator, Review, Evaluator, Playground, Augmentor, Pipeline Debugger, PixelProbe and Model Inspector are C++20 libraries.
-The other 3 tools have dependency declarations only.
+**Status · dev** — Explorer, Doctor, Converter, Splitter, Cleaner, Annotator, Review, Evaluator, Playground, Augmentor, Pipeline Debugger, PixelProbe, Model Inspector and Inference Playground are C++20 libraries.
+The other 2 tools have dependency declarations only.
 
 ## Explorer
 
@@ -708,6 +708,88 @@ Use full captures with matching names to compare two runs. A missing input
 leaves parity incomplete even when the observed outputs agree. The host owns
 capture, model execution permissions, persistence and presentation. Prediction
 decoding and task-specific postprocessing stay outside Inspector.
+
+## Inference Playground
+
+Link `didpix::apps.inference` and include `<didpix/apps/inference.hpp>`.
+Select `DIDPIX_COMPONENTS=apps.inference` for a standalone build. The host
+opens local files and prepares the session. This example uses the CPU backend
+with `DIDPIX_WITH_ORT=ON`. Pass `modules/predict/tests/models/pixels.onnx`
+as the first argument. The fixture reshapes one image into one detection
+row. The score equals the cutoff, so the example prints `1 detection(s)`.
+
+```cpp
+#include <didpix/apps/inference.hpp>
+#include <didpix/model/run.hpp>
+#include <array>
+#include <iostream>
+
+int main(int argc, char **argv) {
+    using namespace didpix;
+    namespace app = didpix::apps::inference;
+    if (argc != 2) return 2;
+    auto cpu = model::onnx_cpu();
+    if (!cpu) return 3;
+    model::Artifact file{io::Reader{io::File{argv[1]}}};
+    model::Graph graph(file);
+    model::Session session(*cpu, graph, file, {{"boxes", "detections"}});
+    ann::Schema schema(4, {{7, "cat"}});
+    predict::Recipe recipe{
+        graph.digest(), {"pixels", "image", "NHWC"}, {"boxes", "detections", "BNF"},
+        img::Format::rgb, {2, 1}, {img::Axes::hwc, {{0}, {1, .5f}, {2}}},
+        {"boxes", "detections", {predict::Format::xyxy, true}},
+        {{7, .25}}, predict::Activation::probability};
+    predict::Worker worker(session, recipe, schema);
+
+    // The fixture reshapes these two pixels to [0, 0, 2, 1, 0.5, 0].
+    std::array<uint8_t, 6> rgb{0, 0, 2, 1, 1, 0};
+    img::View image({std::as_bytes(std::span(rgb)), img::DType::u8,
+                     tensor::Layout({1, 2, 3})}, img::Format::rgb);
+    std::array jobs{app::Job{{5, 3, 0}, image}};
+    auto delivered = app::run(worker, jobs, [](app::Batch &&batch) {
+        const auto &rows = batch.predictions.at(0).regions;
+        auto decision = app::tune(*batch.profile, rows, {.confidence = .5});
+        std::cout << decision.selection.kept.size() << " detection(s)\n";
+    });
+    return delivered == jobs.size() ? 0 : 1;
+}
+```
+
+| Family | What the host can do |
+| --- | --- |
+| [source](inference/include/didpix/apps/inference/source.hpp) | Walk an authorized image inventory or sequential video. Preserve missing, corrupt and repeated requests. |
+| [sample](inference/include/didpix/apps/inference/sample.hpp) | Select source ordinals or irregular timestamps and report missing timing evidence. |
+| [stream](inference/include/didpix/apps/inference/stream.hpp) | Bound a live queue by frame count and per-frame bytes. Inspect each retry or dropped key. |
+| [timing](inference/include/didpix/apps/inference/timing.hpp) | Retain cold dispatch, preparation, execution and decoding work separately from optional host stages. |
+| [run](inference/include/didpix/apps/inference/run.hpp) | Execute aligned jobs in bounded batches or validate retained results without dispatch. |
+| [tune](inference/include/didpix/apps/inference/tune.hpp) | Adjust confidence per class and inspect below-threshold, suppressed and capped rows separately. |
+| [tiles](inference/include/didpix/apps/inference/tiles.hpp) | Anchor overlapping windows to frame edges and apply source-space NMS across the full grid. |
+| [compare](inference/include/didpix/apps/inference/compare.hpp) | Run two workers on the same batch and identify the first observed difference across four stages. |
+| [overlay](inference/include/didpix/apps/inference/overlay.hpp) | Build pixel-edge contours, including holes, with class scores and source row references. |
+| [spatial](inference/include/didpix/apps/inference/spatial.hpp) | Synchronize sensor windows, distinguish gaps and map supplied cuboid rows through calibration history. |
+| [evidence](inference/include/didpix/apps/inference/evidence.hpp) | Freeze the roster, model, class map, geometry, settings and stage measurements for storage. |
+| [handoff](inference/include/didpix/apps/inference/handoff.hpp) | Bind proposal IDs to retained rows and suppress exact rejections in the same context. |
+
+### Execution boundaries
+
+- `predict::Worker` accepts one NHWC or NCHW image input and one BNF or BFN
+  detection output with resolvable extents. Pin the graph digest, external
+  files, packing order, activation, quantization and class channels explicitly.
+  Empty class mappings denote background. Top-k ranks channels independently.
+  Tune only within the recorded channel floors and ranking policy.
+- Keep image owners alive through synchronous delivery. Use `media::Overflow::wait`
+  upstream for cameras and RTSP so the app can identify every local drop.
+  Persist each returned drop key. A device or transport counter cannot
+  reconstruct frames lost before delivery. A cancelled batch does not emit
+  partial detections. Earlier completed batches stay with the receiver.
+- Set `predict::Budget::capture` for input and raw-output parity on a bounded
+  pair. Missing captures remain unknown. Decoded and selected rows compare
+  in order using the supplied tolerance. Tiled runs retain crop windows and
+  timings without raw captures. Touching edges alone never merge neighbors.
+- A host binds each frame to an annotation context and checks the current
+  revision on delivery. The host owns rendering, device and network access,
+  persistent payloads and human approval. The app supplies C++ values for
+  those operations and never calls a sibling workflow.
 
 ## Tool catalog
 
