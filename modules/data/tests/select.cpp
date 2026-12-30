@@ -119,4 +119,32 @@ TEST(Select, ObjectCountsResetBetweenUnsortedEmptyAndIncompleteRows) {
     EXPECT_EQ(page.items.front().sample, rows[0].ref);
 }
 
+TEST(Select, ReorderedProjectionsAndLabelsStayBoundToTheSameObject) {
+    Document doc{{7, 1}, 3};
+    const Focus a{7, {1, 1}}, b{7, {2, 1}};
+    const Label labels[]{{b, 5}, {a, 5}, {b, 8}, {a, 9}};
+    const Sample row{
+        .ref = {{1, 1}, 0}, .documents = {&doc, 1}, .labels = labels, .labels_complete = true};
+    const Snapshot s({{1, 1}}, {&row, 1});
+    const Cell first[]{{Subject{row.ref, a}, Id{4}}, {Subject{row.ref, b}, Id{6}}};
+    const Cell second[]{{Subject{row.ref, a}, true}, {Subject{row.ref, b}, false}};
+    const Column columns[]{{{8, 1}, 0, {1, 1}, 1, second}, {{9, 1}, 0, {1, 1}, 2, first}};
+    std::vector<Term> expr{{Field::projected, Op::equal, {Id{4}}, 0, {9, 1}},
+                           {Field::projected, Op::equal, {true}, 0, {8, 1}},
+                           {Field::id, Op::both, {}},
+                           {Field::count, Op::equal, {Id{2}}},
+                           {Field::id, Op::both, {}},
+                           {Field::label, Op::equal, {Id{9}}},
+                           {Field::id, Op::both, {}}};
+    const Filter selected({1, 1}, Match::any_object, expr);
+    EXPECT_EQ(selected.page(s, 1, columns).items.size(), 1u);
+    expr[5].args = {Id{8}};
+    const Filter excluded({1, 1}, Match::any_object, expr);
+    EXPECT_TRUE(excluded.page(s, 1, columns).items.empty());
+    const Column duplicate[]{columns[0], columns[1], columns[1]};
+    EXPECT_THROW((void)selected.page(s, 1, duplicate), std::invalid_argument);
+    EXPECT_THROW((void)selected.page(s, 1, {columns, 1}), std::invalid_argument);
+    EXPECT_EQ(labels[0].focus, b);
+}
+
 } // namespace didpix::data

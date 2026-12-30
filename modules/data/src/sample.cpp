@@ -185,10 +185,13 @@ Inspection inspect(std::span<const Sample> rows, Limits limits, bool check_keys)
     std::size_t used = 0;
     auto c = measure(rows, limits, used);
     limits.charge(used, c.peak, sizeof(Id));
-    limits.charge(used, check_keys ? rows.size() : 0, sizeof(std::size_t));
+    // Equal adjacent keys already have the required input-ordinal tie order.
+    const bool reorder =
+        check_keys && !std::ranges::is_sorted(rows, {}, [](const Sample &r) { return r.ref.key; });
+    limits.charge(used, reorder ? rows.size() : 0, sizeof(std::size_t));
     std::vector<Id> scratch;
     scratch.reserve(c.peak);
-    std::vector<std::size_t> order(check_keys ? rows.size() : 0);
+    std::vector<std::size_t> order(reorder ? rows.size() : 0);
     std::iota(order.begin(), order.end(), 0);
     std::ranges::sort(order, {}, [&](auto i) { return std::pair(rows[i].ref.key, i); });
     Inspection out;
@@ -201,15 +204,15 @@ Inspection inspect(std::span<const Sample> rows, Limits limits, bool check_keys)
     };
     for (std::size_t j = 0; j < rows.size(); ++j) {
         limits.check();
-        auto i = check_keys ? order[j] : j;
-        if (check_keys && j && rows[i].ref.key == rows[order[j - 1]].ref.key) {
+        auto i = reorder ? order[j] : j;
+        if (check_keys && j && rows[i].ref.key == rows[reorder ? order[j - 1] : j - 1].ref.key) {
             report(i, Fault::duplicate);
         } else if (auto f = problem(rows[i], scratch, limits)) {
             report(i, *f);
         }
         ++out.examined;
     }
-    if (check_keys) {
+    if (reorder) {
         std::ranges::sort(out.issues, {}, &Issue::row);
     }
     return out;

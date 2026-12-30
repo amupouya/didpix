@@ -357,13 +357,8 @@ Truth compare(Value x, const Term &t) {
     return truth(std::ranges::any_of(t.args, [&](auto &arg) { return x == literal(arg); }));
 }
 
-Truth test_labels(const Sample &sample, const Term &t, std::optional<Focus> focus) {
-    auto labels = sample.labels;
-    if (focus) {
-        labels =
-            std::span<const Label>(std::ranges::equal_range(labels, *focus, {}, &Label::focus));
-    }
-    for (auto &a : labels) {
+Truth test_labels(const Sample &sample, const Term &t) {
+    for (auto &a : sample.labels) {
         auto value =
             t.field == Field::label ? a.label : Id(sample.document(a.focus.document)->layer);
         if (compare(value, t) == Truth::yes) {
@@ -388,9 +383,9 @@ Truth test_coverage(const Sample &sample, const Term &t, std::optional<Focus> fo
     return seen ? Truth::no : Truth::unknown;
 }
 
-Truth test(const Sample &sample, const Term &t, std::optional<Focus> focus,
-           std::span<const Column> columns, std::size_t count) {
-    auto slot = sample.role(t.role);
+Truth test(const Sample &sample, const Term &t, std::optional<Focus> focus, const Column *column,
+           std::size_t count) {
+    auto slot = t.field >= Field::width && t.field <= Field::time ? sample.role(t.role) : nullptr;
     Value v;
     switch (t.field) {
     case Field::id:
@@ -442,16 +437,13 @@ Truth test(const Sample &sample, const Term &t, std::optional<Focus> focus,
         break;
     case Field::label:
     case Field::layer:
-        return test_labels(sample, t, focus);
+        return test_labels(sample, t);
     case Field::file:
     case Field::examination:
         return test_coverage(sample, t, focus);
-    case Field::projected: {
-        auto it = std::ranges::find(columns, t.column, &Column::field);
-        require(it != columns.end());
-        v = it->lookup({sample.ref, focus});
+    case Field::projected:
+        v = column->lookup({sample.ref, focus});
         break;
-    }
     }
     return compare(v, t);
 }
@@ -460,22 +452,38 @@ Truth test(const Sample &sample, const Term &t, std::optional<Focus> focus,
 // rows whose input order prevents grouping adjacent entries by object.
 struct Evaluation {
     std::span<const Term> terms;
-    std::span<const Column> inputs;
+    std::vector<const Column *> projected;
     std::vector<Truth> stack;
-    std::vector<Focus> keys;
     std::vector<Label> ordered;
+    bool needs_count = false;
+    size_t count = 0;
 
-    Evaluation(std::span<const Term> expression, std::span<const Column> columns)
-        : terms(expression), inputs(columns) {
+    Evaluation(std::span<const Term> expression, std::span<const Column> columns,
+               const Limits &limits, size_t &bytes)
+        : terms(expression) {
         stack.reserve(terms.size());
+        for (const auto &term : terms) {
+            if (term.op >= Op::both) {
+                continue;
+            }
+            needs_count |= term.field == Field::count;
+            if (term.field != Field::projected) {
+                continue;
+            }
+            const Column *bound = nullptr;
+            for (const auto &column : columns) {
+                if (column.field == term.column) {
+                    require(!bound);
+                    bound = &column;
+                }
+            }
+            require(bound != nullptr);
+            limits.charge(bytes, 1, sizeof(bound));
+            projected.push_back(bound);
+        }
     }
 
     void group_objects(Sample &r, const Limits &l, std::size_t &bytes) {
-        keys.clear();
-        if (r.labels.size() > keys.capacity()) {
-            l.charge(bytes, r.labels.size() - keys.capacity(), sizeof(Focus));
-            keys.reserve(r.labels.size());
-        }
         if (!std::ranges::is_sorted(r.labels, {}, &Label::focus)) {
             if (ordered.capacity() < r.labels.size()) {
                 l.charge(bytes, r.labels.size() - ordered.capacity(), sizeof(Label));
@@ -485,16 +493,21 @@ struct Evaluation {
             std::ranges::sort(ordered, {}, &Label::focus);
             r.labels = ordered;
         }
-        for (auto &a : r.labels) {
-            keys.push_back(a.focus);
+        if (needs_count) {
+            count = 0;
+            const Focus *previous = nullptr;
+            for (const auto &label : r.labels) {
+                count += !previous || *previous != label.focus;
+                previous = &label.focus;
+            }
         }
-        keys.erase(std::ranges::unique(keys).begin(), keys.end());
     }
 
     Truth evaluate(const Sample &r, std::optional<Focus> x) {
         // Truth values are ordered no < unknown < yes. Min and max therefore
         // implement conjunction and disjunction without losing unknowns.
         stack.clear();
+        auto column = projected.begin();
         for (auto &t : terms) {
             if (t.op == Op::negate) {
                 stack.back() = Truth(2 - int(stack.back()));
@@ -504,21 +517,32 @@ struct Evaluation {
                 stack.back() =
                     t.op == Op::both ? std::min(stack.back(), b) : std::max(stack.back(), b);
             } else {
-                stack.push_back(test(r, t, x, inputs, keys.size()));
+                const auto *bound = t.field == Field::projected ? *column++ : nullptr;
+                stack.push_back(test(r, t, x, bound, count));
             }
         }
         return stack.back();
     }
 
-    Truth match(const Sample &r, Match mode, const Limits &l) {
+    Truth match(Sample &r, Match mode, const Limits &l) {
         if (mode == Match::sample) {
             return evaluate(r, {});
         }
         const bool any = mode == Match::any_object;
         auto result = r.labels_complete ? truth(!any) : Truth::unknown;
-        for (auto x : keys) {
+        // Each predicate sees only the current object's labels. The
+        // sample is a page-local view and the snapshot remains untouched.
+        auto remaining = r.labels;
+        while (!remaining.empty()) {
             l.check();
-            auto value = evaluate(r, x);
+            const auto focus = remaining.front().focus;
+            size_t end = 1;
+            while (end < remaining.size() && remaining[end].focus == focus) {
+                ++end;
+            }
+            r.labels = remaining.first(end);
+            remaining = remaining.subspan(end);
+            auto value = evaluate(r, focus);
             result = any ? std::max(result, value) : std::min(result, value);
             if (result == truth(any)) {
                 break;
@@ -574,11 +598,6 @@ Matches Filter::page(const Snapshot &s, std::size_t count, std::span<const Colum
     for (auto &c : inputs) {
         c.validate(s.version(), l);
     }
-    for (auto &t : terms_) {
-        if (t.field == Field::projected && t.op < Op::both) {
-            require(std::ranges::count(inputs, t.column, &Column::field) == 1);
-        }
-    }
     std::size_t start = 0;
     if (after) {
         require(after->query == query_ && after->snapshot == s.version() && s.find(after->last));
@@ -587,10 +606,8 @@ Matches Filter::page(const Snapshot &s, std::size_t count, std::span<const Colum
     Matches out;
     std::size_t bytes = 0;
     l.charge(bytes, terms_.size(), sizeof(Truth));
-    Evaluation evaluation(terms_, inputs);
-    const bool need_objects = match_ != Match::sample || std::ranges::any_of(terms_, [](auto &t) {
-                                  return t.field == Field::count;
-                              });
+    Evaluation evaluation(terms_, inputs, l, bytes);
+    const bool need_objects = match_ != Match::sample || evaluation.needs_count;
     for (auto i = start; i < s.size(); ++i) {
         l.check(out.examined + 1);
         auto r = s.at(i);

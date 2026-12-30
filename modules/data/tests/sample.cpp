@@ -119,4 +119,16 @@ TEST(Sample, MillionKeysFitBoundedStreamingInspection) {
     EXPECT_EQ(peak, chunk * sizeof(Sample));
 }
 
+TEST(Sample, SortedInspectionNeedsNoPermutationAndKeepsDuplicateOrdinal) {
+    const Sample rows[]{{{{1, 1}, 1}}, {{{1, 1}, 2}}, {{{1, 2}, 1}}, {{{1, 3}, 1}}};
+    const auto checked = inspect(rows, {.bytes = sizeof(Issue)});
+    ASSERT_EQ(checked.issues.size(), 1u);
+    EXPECT_EQ(checked.issues.front().row, 1u);
+    EXPECT_TRUE(inspect(rows, {.bytes = 0}, false).valid());
+    const Sample mixed[]{rows[2], rows[0], rows[1], rows[3]};
+    const auto reordered = inspect(mixed);
+    ASSERT_EQ(reordered.issues.size(), 1u);
+    EXPECT_EQ(reordered.issues.front().row, 2u);
+}
+
 } // namespace didpix::data
