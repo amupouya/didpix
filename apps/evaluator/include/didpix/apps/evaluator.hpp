@@ -14,3 +14,4 @@
 #include <didpix/apps/evaluator/pose.hpp>
 #include <didpix/apps/evaluator/track.hpp>
 #include <didpix/apps/evaluator/slice.hpp>
+#include <didpix/apps/evaluator/threshold.hpp>
