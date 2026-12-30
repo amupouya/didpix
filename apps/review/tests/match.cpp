@@ -47,4 +47,27 @@ TEST(Match, StableIdentitiesResolveTiesAndRejectDuplicateRevisions) {
     EXPECT_THROW((void)match({}, {1, 1}, input, {2, 1}, {&ref, 1}), std::invalid_argument);
 }
 
+TEST(Match, OneSidedResidualsKeepScoreOrderAndUseOneInputBuffer) {
+    Box input[]{{{1, 1}, 2, {0, 0, 2, 2}, .2},
+                {{2, 1}, 2, {0, 0, 2, 2}, .9},
+                {{3, 1}, 2, {4, 4, 6, 6}, .8}};
+    Box ref{{10, 1}, 2, {0, 0, 2, 2}};
+    constexpr size_t budget =
+        3 * sizeof(eval::Prediction) + sizeof(eval::Truth) + 3 * sizeof(Difference);
+    auto r = match({}, {1, 1}, input, {2, 1}, {&ref, 1}, {}, {.bytes = budget});
+    ASSERT_EQ(r.rows.size(), 3u);
+    EXPECT_EQ(r.pairs, 3u);
+    EXPECT_EQ(r.rows[0].observed->object.id, 2u);
+    EXPECT_TRUE(r.rows[0].reference);
+    EXPECT_EQ(r.rows[1].observed->object.id, 3u);
+    EXPECT_EQ(r.rows[2].observed->object.id, 1u);
+    EXPECT_TRUE(r.rows[2].low_confidence);
+    EXPECT_THROW((void)match({}, {1, 1}, input, {2, 1}, {&ref, 1}, {}, {.bytes = budget - 1}),
+                 std::length_error);
+    auto missing = match({}, {1, 1}, {}, {2, 1}, input);
+    ASSERT_EQ(missing.rows.size(), 3u);
+    EXPECT_EQ(missing.rows[0].reference->object.id, 1u);
+    EXPECT_EQ(missing.pairs, 0u);
+}
+
 } // namespace didpix::apps::review

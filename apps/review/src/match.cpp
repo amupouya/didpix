@@ -23,23 +23,50 @@ void validate(Thresholds t) {
 
 namespace {
 
-// Compact ordinals preserve object identity order across both matching passes.
-// The provider can break score ties without depending on storage order.
-std::vector<size_t> ordered(std::span<const Box> boxes) {
-    std::vector<size_t> indices(boxes.size());
-    std::iota(indices.begin(), indices.end(), 0);
-    auto id = [&](size_t i) { return boxes[i].object.id; };
-    std::ranges::sort(indices, {}, id);
-    if (std::ranges::adjacent_find(indices, {}, id) != indices.end()) {
-        throw std::invalid_argument("Repeated object identity in one pass");
-    }
-    return indices;
-}
+// Use the original span directly unless identities are out of order.
+class OrderedBoxes {
+    std::span<const Box> boxes_;
+    std::vector<size_t> order_;
 
-struct Sides {
-    std::vector<eval::Prediction> input;
-    std::vector<eval::Truth> expected;
+public:
+    OrderedBoxes(std::span<const Box> boxes, const data::Limits &limits, size_t &bytes)
+        : boxes_(boxes) {
+        for (size_t i = 1; i < boxes.size(); ++i) {
+            limits.check();
+            if (boxes[i - 1].object.id < boxes[i].object.id) {
+                continue;
+            }
+            limits.charge(bytes, boxes.size(), sizeof(size_t));
+            order_.resize(boxes.size());
+            std::iota(order_.begin(), order_.end(), 0);
+            auto id = [&](size_t j) { return boxes[j].object.id; };
+            std::ranges::sort(order_, {}, id);
+            if (std::ranges::adjacent_find(order_, {}, id) != order_.end()) {
+                throw std::invalid_argument("Repeated object identity in one pass");
+            }
+            break;
+        }
+    }
+
+    const Box &operator[](size_t i) const { return boxes_[order_.empty() ? i : order_[i]]; }
 };
+
+Difference difference(const OrderedBoxes &left, const OrderedBoxes &right, const eval::Event &event,
+                      Thresholds t) {
+    Difference d{{}, {}, event.quality};
+    if (event.predicted) {
+        d.observed = left[event.predicted->key.object];
+        d.low_confidence = d.observed->confidence && *d.observed->confidence < t.low_confidence;
+    }
+    if (event.reference) {
+        d.reference = right[event.reference->key.object];
+    }
+    if (d.observed && d.reference) {
+        d.category = d.observed->label != d.reference->label;
+        d.geometry = *d.overlap < t.agree;
+    }
+    return d;
+}
 
 } // namespace
 
@@ -53,66 +80,67 @@ Comparison match(data::Ref sample, data::Version observed, std::span<const Box> 
     limits.check(input.size());
     limits.check(expected.size());
     size_t bytes = 0;
-    limits.charge(bytes, input.size(), 2 * sizeof(eval::Prediction));
-    limits.charge(bytes, expected.size(), 2 * sizeof(eval::Truth));
-    limits.charge(bytes, input.size(), sizeof(size_t));
-    limits.charge(bytes, expected.size(), sizeof(size_t));
-    auto left = ordered(input), right = ordered(expected);
-    Sides all, residual;
-    all.input.reserve(input.size());
-    all.expected.reserve(expected.size());
-    for (size_t i = 0; i < left.size(); ++i) {
+    limits.charge(bytes, input.size(), sizeof(eval::Prediction));
+    limits.charge(bytes, expected.size(), sizeof(eval::Truth));
+    OrderedBoxes left(input, limits, bytes), right(expected, limits, bytes);
+    std::vector<eval::Prediction> predictions;
+    std::vector<eval::Truth> refs;
+    predictions.reserve(input.size());
+    refs.reserve(expected.size());
+    for (size_t i = 0; i < input.size(); ++i) {
         limits.check();
-        auto &box = input[left[i]];
+        auto &box = left[i];
         validate(box);
-        all.input.push_back({{sample.key.id, i}, box.label, box.confidence.value_or(1)});
+        predictions.push_back({{sample.key.id, i}, box.label, box.confidence.value_or(1)});
     }
-    for (size_t j = 0; j < right.size(); ++j) {
+    for (size_t j = 0; j < expected.size(); ++j) {
         limits.check();
-        auto &box = expected[right[j]];
+        auto &box = right[j];
         validate(box);
-        all.expected.push_back({{sample.key.id, j}, box.label});
+        refs.push_back({{sample.key.id, j}, box.label});
     }
+
     Comparison result{sample, observed, reference, t, 0, {}};
-    auto pass = [&](const Sides &sides, bool loose) {
-        eval::Protocol protocol{loose ? t.associate : t.agree, 0,     sides.input.size(),
+    auto emit = [&](const eval::Event &event) {
+        limits.check();
+        limits.emit(result.rows.size() + 1);
+        limits.charge(bytes, 1, sizeof(Difference));
+        result.rows.push_back(difference(left, right, event, t));
+    };
+    auto pass = [&](bool loose) {
+        eval::Protocol protocol{loose ? t.associate : t.agree, 0,     predictions.size(),
                                 eval::Tie::identity,           loose, t.pairs - result.pairs};
         auto similarity = [&](size_t i, size_t j) {
-            return eval::similarity(input[left[sides.input[i].key.object]].bounds,
-                                    expected[right[sides.expected[j].key.object]].bounds);
+            return eval::similarity(left[predictions[i].key.object].bounds,
+                                    right[refs[j].key.object].bounds);
         };
-        auto matches = eval::match(sides.input, sides.expected, similarity, protocol, limits.stop);
+        auto matches = eval::match(predictions, refs, similarity, protocol, limits.stop);
         result.pairs += matches.pairs;
-        for (auto &event : matches.events) {
+        // Events own their evidence. Refill the same buffers with unmatched
+        // objects so the second pass never holds a second copy of both sides.
+        predictions.clear();
+        refs.clear();
+        for (const auto &event : matches.events) {
             if (!loose && event.status == eval::Status::extra) {
-                residual.input.push_back(*event.predicted);
-                continue;
+                predictions.push_back(*event.predicted);
+            } else if (!loose && event.status == eval::Status::miss) {
+                refs.push_back(*event.reference);
+            } else {
+                emit(event);
             }
-            if (!loose && event.status == eval::Status::miss) {
-                residual.expected.push_back(*event.reference);
-                continue;
-            }
-            limits.emit(result.rows.size() + 1);
-            limits.charge(bytes, 1, sizeof(Difference));
-            Difference d{{}, {}, event.quality};
-            if (event.predicted) {
-                d.observed = input[left[event.predicted->key.object]];
-            }
-            if (event.reference) {
-                d.reference = expected[right[event.reference->key.object]];
-            }
-            if (d.observed && d.reference) {
-                d.category = d.observed->label != d.reference->label;
-                d.geometry = *d.overlap < t.agree;
-            }
-            d.low_confidence =
-                d.observed && d.observed->confidence && *d.observed->confidence < t.low_confidence;
-            result.rows.push_back(d);
         }
     };
-    pass(all, false);
-    if (!residual.input.empty() || !residual.expected.empty()) {
-        pass(residual, true);
+    pass(false);
+    if (!predictions.empty() && !refs.empty()) {
+        pass(true);
+    } else {
+        // With only one side left, no further pairing or re-ranking is possible.
+        for (auto &p : predictions) {
+            emit({eval::Status::extra, p, {}, {}});
+        }
+        for (auto &r : refs) {
+            emit({eval::Status::miss, {}, r, {}});
+        }
     }
     return result;
 }
