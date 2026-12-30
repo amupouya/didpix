@@ -121,3 +121,11 @@ didpix_library(predict.local
     SOURCES src/local.cpp src/guidance.cpp
     TESTS tests/local.cpp
 )
+
+didpix_declare(predict.payload predict.proposal predict.spatial ann.edit)
+didpix_library(predict.payload
+    PUBLIC predict.proposal predict.spatial ann.edit
+    HEADERS include/didpix/predict/payload.hpp
+    SOURCES src/payload.cpp
+    TESTS tests/payload.cpp
+)

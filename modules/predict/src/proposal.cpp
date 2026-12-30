@@ -139,4 +139,27 @@ Suggestions suggest_regions(const ann::Context &request, const ann::Context &cur
     return deliver(request, current, classes, ids.size(), read, append, rows, ids, rejected,
                    max_bytes, stop);
 }
+
+const Region &resolve_region(const Suggestion &item, FrameRef frame, std::stop_token stop) {
+    if (!item.region) {
+        throw std::domain_error("Missing typed region");
+    }
+    const auto &r = *item.region;
+    const auto &c = item.proposal.candidate();
+    if (r.origin.source != frame.source || r.origin.revision != frame.revision ||
+        r.row != item.row || r.tile != item.tile || r.score.label != item.score.label ||
+        r.score.channel != item.score.channel || r.score.value != item.score.value ||
+        r.score.value != c.confidence || c.identity.size() < 88) {
+        throw std::invalid_argument("Region metadata does not match the proposal");
+    }
+    if (stop.stop_requested()) {
+        throw std::runtime_error("Region resolution cancelled");
+    }
+    auto bytes = std::to_string(r.score.label) + "/" + std::to_string(r.score.channel) + "/";
+    append_region(bytes, frame, r, c.identity.size(), stop);
+    if (bytes != c.identity) {
+        throw std::invalid_argument("Region geometry does not match the proposal");
+    }
+    return r;
+}
 } // namespace didpix::predict

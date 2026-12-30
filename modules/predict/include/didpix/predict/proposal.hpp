@@ -43,6 +43,12 @@ struct FrameRef {
     std::optional<int64_t> pts = {};
 };
 
+/// Verify an imported typed handle against the frame, score, row and canonical identity.
+/// Opaque evidence has no recoverable geometry. The returned reference borrows item.
+[[nodiscard]] const Region &resolve_region(const Suggestion &item, FrameRef frame,
+                                           std::stop_token stop = {});
+const Region &resolve_region(const Suggestion &&, FrameRef, std::stop_token = {}) = delete;
+
 struct RegionId {
     size_t index;
     uint64_t proposal, payload;
