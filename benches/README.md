@@ -1,5 +1,7 @@
 # Native benchmarks
 
+[Current measurements](../docs/benchmarks/README.md) · [C++ tutorial](../docs/tutor/README.md)
+
 Each implemented app and module owns its `benches/` directory next to
 `tests/`. A benchmark executable depends only on the selected component,
 its providers and Google Benchmark. Production libraries never link to the
@@ -257,12 +259,9 @@ returning a nonzero status if DidPix ties or loses to either control.
 
 ## Brush strokes, mask tiling and sensor review
 
-Use the same benchmark sources in both builds. To compare against a checkout
-of `6d2c2f4`, copy the current `modules/mask/benches/edit_brush.cpp`,
-`modules/mask/benches/tiles.cpp` and `apps/review/benches/spatial.cpp` to
-the same paths in that separate checkout before building. Keep both sets of
-library sources unchanged. Build `bench.modules.mask` and `bench.apps.review`
-in both Release trees.
+Build `bench.modules.mask` and `bench.apps.review` in the Release tree.
+For a [paired comparison](#paired-comparisons), use identical benchmark
+sources in both builds and keep the two library implementations separate.
 
 For the optional COCO workload, use NumPy and pycocotools in the local
 environment. The preparation script verifies the val2017 annotation digest
@@ -273,7 +272,7 @@ mkdir -p build/results
 export DIDPIX_BENCH_MASKS="$PWD/build/results/val2017-runs.txt"
 python modules/mask/benches/coco/tiles.py /path/to/instances_val2017.json "$DIDPIX_BENCH_MASKS"
 python benches build/release --only '^bench[.](modules[.]mask|apps[.]review)$' \
-  --repeat 9 --seconds 0.055 --baseline /path/to/previous/build/release/benches \
+  --repeat 5 --seconds 0.012 \
   --output build/results/mask-review
 ```
 
