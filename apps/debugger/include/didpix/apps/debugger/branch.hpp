@@ -32,6 +32,7 @@ struct Comparison {
 /// Comparing two subgraphs of one run uses the same API with paired roots.
 [[nodiscard]] Comparison compare(const Timeline &actual, const Timeline &reference,
                                  std::span<const Pair> aliases = {},
-                                 tensor::Tolerance tolerance = {}, data::Limits limits = {});
+                                 tensor::Tolerance tolerance = {}, data::Limits limits = {},
+                                 std::optional<Pair> roots = {});
 
 } // namespace didpix::apps::debugger

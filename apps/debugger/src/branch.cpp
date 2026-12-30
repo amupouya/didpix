@@ -16,7 +16,7 @@ Port mapped(Port port, const std::map<Port, Port> &aliases) {
 } // namespace
 
 Comparison compare(const Timeline &a, const Timeline &b, std::span<const Pair> aliases,
-                   tensor::Tolerance tolerance, data::Limits limits) {
+                   tensor::Tolerance tolerance, data::Limits limits, std::optional<Pair> roots) {
     if (!a.session().same_inputs(b.session())) {
         throw std::invalid_argument("Branch inputs differ");
     }
@@ -35,6 +35,28 @@ Comparison compare(const Timeline &a, const Timeline &b, std::span<const Pair> a
             throw std::invalid_argument("Unknown or ambiguous port alias");
         }
     }
+    std::vector<bool> left(a.size(), !roots), right(b.size(), !roots);
+    if (roots) {
+        auto x = a.route(roots->actual, limits.stop);
+        auto y = b.route(roots->reference, limits.stop);
+        if (x.rows.empty() || y.rows.empty()) {
+            limits.emit(1);
+            out.gaps.push_back(*roots);
+            return out;
+        }
+        // Unrelated branches can have holes or be truncated after both roots.
+        out.truncated = false;
+        for (auto i : x.rows) {
+            left[i] = true;
+        }
+        for (auto i : y.rows) {
+            right[i] = true;
+        }
+        auto [it, inserted] = names.emplace(roots->actual, roots->reference);
+        if (!inserted && it->second != roots->reference) {
+            throw std::invalid_argument("Conflicting root alias");
+        }
+    }
     std::vector<State> states(a.size());
     std::vector<bool> used(b.size());
     size_t bytes = 0;
@@ -45,12 +67,15 @@ Comparison compare(const Timeline &a, const Timeline &b, std::span<const Pair> a
     };
     for (size_t i = 0; i < a.size(); ++i) {
         limits.check();
+        if (!left[i]) {
+            continue;
+        }
         auto &x = a.entry(i).event;
         Port p{x.stage, x.port};
         Port q = mapped(p, names);
         auto &state = states[i];
         auto j = b.find(q);
-        if (!j) {
+        if (!j || !right[*j]) {
             gap({p, q});
             state.unknown = true;
             continue;
@@ -94,7 +119,7 @@ Comparison compare(const Timeline &a, const Timeline &b, std::span<const Pair> a
     }
     for (size_t j = 0; j < b.size(); ++j) {
         limits.check();
-        if (used[j]) {
+        if (!right[j] || used[j]) {
             continue;
         }
         auto &event = b.entry(j).event;

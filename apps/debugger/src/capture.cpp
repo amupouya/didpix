@@ -120,6 +120,7 @@ bool Capture::record(pipe::Event e, std::optional<tensor::View> payload, Context
     bool selected = budget.mode == pipe::TraceMode::all ||
                     (budget.mode == pipe::TraceMode::checkpoints &&
                      std::ranges::binary_search(budget.checkpoints, e.stage));
+    ctx.oversized = false;
     if (!selected || state != pipe::Capture::stored) {
         ctx.labels.reset();
     }
@@ -142,6 +143,10 @@ bool Capture::record(pipe::Event e, std::optional<tensor::View> payload, Context
         if (selected && state == pipe::Capture::stored) {
             if (view.layout().compact()) {
                 bytes = view.flat();
+            } else if (view.layout().size() > budget.capture_bytes / tensor::width(view.dtype())) {
+                // Broadcast layouts can have a tiny footprint but a huge logical payload.
+                ctx.oversized = true;
+                state = pipe::Capture::uncaptured;
             } else {
                 packed.emplace(view.dtype(), e.shape, budget.capture_bytes);
                 tensor::copy(view, packed->write(), stop);

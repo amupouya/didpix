@@ -32,4 +32,15 @@ TEST(Timeline, RetainChannelFormatAndExposeCheckedNumericViews) {
     EXPECT_THROW((void)t.entry(1), std::out_of_range);
 }
 
+TEST(Timeline, OversizedBroadcastDoesNotAllocateItsLogicalPayload) {
+    Capture c(Session({}, {}), {{.mode = pipe::TraceMode::all, .capture_bytes = 4}});
+    std::array bytes{std::byte{1}};
+    ASSERT_TRUE(c.record({3, {}, 0},
+                         tensor::View(bytes, tensor::DType::u8, tensor::Layout({1000000}, {0}))));
+    Timeline t(std::move(c));
+    EXPECT_EQ(t.availability(0), pipe::Capture::oversized);
+    EXPECT_FALSE(t.view(0));
+    EXPECT_EQ(t.entry(0).event.shape[0], 1000000u);
+}
+
 } // namespace didpix::apps::debugger

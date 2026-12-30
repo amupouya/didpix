@@ -24,6 +24,8 @@ struct Context {
     std::optional<size_t> objects = {};
     std::optional<img::Format> format = {};
     std::optional<std::vector<Label>> labels = {};
+    /// A noncompact payload exceeded the byte budget before gathering.
+    bool oversized = false;
 };
 
 struct Budget {

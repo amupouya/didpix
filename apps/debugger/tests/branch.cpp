@@ -37,4 +37,14 @@ TEST(Branch, MissingRootIsNotAnUnchangedCheckpoint) {
     EXPECT_THROW((void)compare(forked(2), forked(3), {}, {}, {.output = 0}), std::length_error);
 }
 
+TEST(Branch, CompareSiblingRootsWithoutCountingUnrelatedPorts) {
+    auto t = forked(4);
+    auto result = compare(t, t, {}, {}, {}, Pair{{2}, {3}});
+    ASSERT_EQ(result.first.size(), 1u);
+    EXPECT_FALSE(result.incomplete());
+    EXPECT_EQ(result.first.front().ports.actual.stage, 2u);
+    EXPECT_EQ(result.first.front().ports.reference.stage, 3u);
+    EXPECT_EQ(result.first.front().difference.values->max_abs, 1);
+}
+
 } // namespace didpix::apps::debugger

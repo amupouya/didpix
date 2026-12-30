@@ -32,4 +32,46 @@ TEST(Diff, SameObjectCountDifferentGeometryAndRedaction) {
     EXPECT_EQ(diff(t, {3}, t, {3}).result, Match::unknown);
 }
 
+TEST(Diff, MissingPayloadMetadataDoesNotProveAChange) {
+    Capture c(Session({}, {}), {{.mode = pipe::TraceMode::all, .capture_bytes = 4}});
+    std::array bytes{std::byte{1}};
+    c.record({1, {}, 0}, tensor::View(bytes, tensor::DType::u8, tensor::Layout({1})),
+             {.axes = "C"});
+    c.record({2, {}, 0}, {}, {}, pipe::Capture::missing);
+    Timeline t(std::move(c));
+    EXPECT_EQ(diff(t, {1}, t, {2}).result, Match::unknown);
+}
+
+TEST(Diff, MissingDecisionDoesNotProveObjectLoss) {
+    Capture c(Session({}, {{0, {{1, 2}, 3}}}),
+              {{.mode = pipe::TraceMode::all, .capture_bytes = 4}});
+    std::array bytes{std::byte{1}};
+    tensor::View value(bytes, tensor::DType::u8, tensor::Layout({1}));
+    c.record({1, {}, 0, {{{}, 0}}, {}, {{{{2, 3}, 7}, pipe::Change::dropped}}}, value);
+    c.record({2, {}, 0, {{{}, 0}}}, value);
+    Timeline t(std::move(c));
+    auto d = diff(t, {1}, t, {2});
+    EXPECT_EQ(d.result, Match::unknown);
+    EXPECT_TRUE(d.incomplete);
+    EXPECT_FALSE(d.decisions);
+}
+
+TEST(Diff, UnknownDecisionIsNotAConfirmedMismatch) {
+    Capture c(Session({}, {{0, {{1, 2}, 3}}}),
+              {{.mode = pipe::TraceMode::all, .capture_bytes = 4}});
+    std::array bytes{std::byte{1}};
+    tensor::View value(bytes, tensor::DType::u8, tensor::Layout({1}));
+    pipe::Element car{{2, 3}, 7};
+    c.record({1, {}, 0, {{{}, 0}}, {}, {{car, pipe::Change::dropped, .5}}}, value);
+    c.record({2, {}, 0, {{{}, 0}}, {}, {{car, pipe::Change::unknown}}}, value);
+    c.record({3, {}, 0, {{{}, 0}}, {}, {{car, pipe::Change::unchanged}}}, value);
+    Timeline t(std::move(c));
+    EXPECT_EQ(diff(t, {1}, t, {2}).result, Match::unknown);
+    EXPECT_EQ(diff(t, {2}, t, {2}).result, Match::unknown);
+    auto difference = diff(t, {1}, t, {3});
+    EXPECT_TRUE(difference.incomplete);
+    EXPECT_TRUE(difference.decisions);
+    EXPECT_EQ(difference.result, Match::different);
+}
+
 } // namespace didpix::apps::debugger

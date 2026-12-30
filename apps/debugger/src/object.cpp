@@ -33,7 +33,7 @@ History history(const Timeline &t, pipe::Element object, std::optional<Port> out
         limits.check();
         auto &e = t.entry(i).event;
         auto &state = states[i];
-        state.unknown = e.gap;
+        state.unknown = e.gap || (e.inputs.empty() && e.sources.empty());
         state.relevant = std::ranges::find(e.sources, object.origin) != e.sources.end();
         for (auto wire : e.inputs) {
             if (!wire.node) {
@@ -56,8 +56,9 @@ History history(const Timeline &t, pipe::Element object, std::optional<Port> out
             if (r.object != object) {
                 continue;
             }
+            // A globally valid source can still belong to an unrelated input branch.
+            state.unknown |= !state.relevant || r.change == pipe::Change::unknown;
             observed = state.relevant = true;
-            state.unknown |= r.change == pipe::Change::unknown;
             bool matches =
                 kind ? r.change == *kind
                      : r.change != pipe::Change::unknown && r.change != pipe::Change::unchanged;
@@ -69,7 +70,7 @@ History history(const Timeline &t, pipe::Element object, std::optional<Port> out
             state.changed |= matches;
         }
         // No record for a relevant object is not proof that the object survived.
-        if (state.relevant && !observed && !state.changed) {
+        if (state.relevant && !observed) {
             state.unknown = true;
         }
         result.incomplete |= state.relevant && state.unknown;

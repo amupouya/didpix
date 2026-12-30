@@ -3,7 +3,7 @@ didpix_declare(apps.debugger data pipe tensor ann scene img)
 
 didpix_library(apps.debugger
     PUBLIC
-        data.sample pipe.run pipe.graph pipe.map pipe.labels pipe.trace pipe.replay
+        data.sample pipe.plan pipe.run pipe.graph pipe.map pipe.labels pipe.trace pipe.replay pipe.spatial
         tensor.compare tensor.copy tensor.view img.view ann.policy scene.cloud
     HEADERS
         include/didpix/apps/debugger.hpp

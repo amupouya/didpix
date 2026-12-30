@@ -52,9 +52,25 @@ bool placement(const std::optional<pipe::Placement> &a, const std::optional<pipe
            a->target == b->target;
 }
 
-bool change(const pipe::ChangeRecord &a, const pipe::ChangeRecord &b) {
-    return a.object == b.object && a.change == b.change && a.visibility == b.visibility &&
-           a.policy == b.policy && a.reason == b.reason;
+void decisions(Difference &d, std::span<const pipe::ChangeRecord> actual,
+               std::span<const pipe::ChangeRecord> reference) {
+    d.incomplete |= actual.size() != reference.size();
+    for (size_t i = 0; i < std::min(actual.size(), reference.size()); ++i) {
+        auto &x = actual[i];
+        auto &y = reference[i];
+        if (x.object != y.object || x.change == pipe::Change::unknown ||
+            y.change == pipe::Change::unknown) {
+            d.incomplete = true;
+            continue;
+        }
+        d.incomplete |= x.visibility.has_value() != y.visibility.has_value() ||
+                        x.policy.has_value() != y.policy.has_value() ||
+                        x.reason.empty() != y.reason.empty();
+        d.decisions |= x.change != y.change ||
+                       (x.visibility && y.visibility && x.visibility != y.visibility) ||
+                       (x.policy && y.policy && x.policy != y.policy) ||
+                       (!x.reason.empty() && !y.reason.empty() && x.reason != y.reason);
+    }
 }
 } // namespace
 
@@ -72,12 +88,23 @@ Difference diff(const Timeline &a, Port left, const Timeline &b, Port right,
     auto &u = a.context(*i);
     auto &v = b.context(*j);
     Difference d;
-    d.layout = x.shape != y.shape || x.dtype != y.dtype || u.axes != v.axes || u.format != v.format;
-    d.coordinates = u.unit != v.unit || u.frame != v.frame || !placement(x.placement, y.placement);
-    d.decisions = !std::ranges::equal(x.changes, y.changes, change);
+    // Missing metadata cannot establish a semantic difference.
+    bool typed = !x.dtype.empty() && !y.dtype.empty();
+    d.layout = (typed && (x.shape != y.shape || x.dtype != y.dtype)) ||
+               (!u.axes.empty() && !v.axes.empty() && u.axes != v.axes) ||
+               (u.format && v.format && u.format != v.format);
+    d.coordinates = (!u.unit.empty() && !v.unit.empty() && u.unit != v.unit) ||
+                    (u.frame && v.frame && u.frame != v.frame) ||
+                    (x.placement && y.placement && !placement(x.placement, y.placement));
     d.counts = u.objects && v.objects && u.objects != v.objects;
-    d.incomplete = x.gap || y.gap || u.objects.has_value() != v.objects.has_value() ||
+    d.incomplete = x.gap || y.gap || x.dtype.empty() != y.dtype.empty() ||
+                   u.axes.empty() != v.axes.empty() || u.unit.empty() != v.unit.empty() ||
+                   u.format.has_value() != v.format.has_value() ||
+                   u.frame.has_value() != v.frame.has_value() ||
+                   x.placement.has_value() != y.placement.has_value() ||
+                   u.objects.has_value() != v.objects.has_value() ||
                    u.labels.has_value() != v.labels.has_value();
+    decisions(d, x.changes, y.changes);
     bool snapshots = u.labels && v.labels;
     if (snapshots) {
         d.labels = !std::ranges::equal(*u.labels, *v.labels, label);
@@ -85,7 +112,7 @@ Difference diff(const Timeline &a, Port left, const Timeline &b, Port right,
     auto actual = a.view(*i), reference = b.view(*j);
     if (actual && reference && x.shape == y.shape && u.axes == v.axes) {
         d.values = tensor::compare(*actual, *reference, tolerance, stop);
-    } else if (!snapshots || !x.dtype.empty() || !y.dtype.empty()) {
+    } else if ((!actual || !reference) && (!snapshots || !x.dtype.empty() || !y.dtype.empty())) {
         d.incomplete = true;
     }
     if (d.layout || d.coordinates || d.decisions || d.labels || d.counts ||

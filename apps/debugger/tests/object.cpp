@@ -39,4 +39,22 @@ TEST(Object, MissingPredecessorCannotEstablishCause) {
     EXPECT_THROW((void)history(t, {{3, 2}, 7}), std::invalid_argument);
 }
 
+TEST(Object, OrphanedFinalRecordIsNotAProvenFirstCause) {
+    pipe::Element id{{3, 1}, 7};
+    Capture c(Session({}, {{5, {{9, 3}, 1}}}));
+    c.record({4, {}, 0, {}, {}, {{id, pipe::Change::dropped}}});
+    auto h = history(Timeline(std::move(c)), id);
+    ASSERT_TRUE(h.incomplete);
+    EXPECT_TRUE(h.observations.front().uncertain);
+}
+
+TEST(Object, SourceOnAnotherInputDoesNotEstablishCause) {
+    pipe::Element id{{3, 1}, 7};
+    Capture c(Session({}, {{5, {{9, 3}, 1}}, {6, {{9, 4}, 1}}}));
+    c.record({4, {}, 0, {{{}, 6}}, {}, {{id, pipe::Change::dropped}}});
+    auto h = history(Timeline(std::move(c)), id);
+    ASSERT_TRUE(h.incomplete);
+    EXPECT_TRUE(h.observations.at(0).uncertain);
+}
+
 } // namespace didpix::apps::debugger
