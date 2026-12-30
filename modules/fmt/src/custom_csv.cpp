@@ -1,7 +1,7 @@
 #include "custom.hpp"
 #include "delimited.hpp"
 #include <charconv>
-#include <algorithm>
+#include <unordered_set>
 
 namespace didpix::fmt::custom::detail {
 
@@ -152,12 +152,20 @@ uint64_t csv(std::span<const Row> rows, Destination dest) {
     auto &spec = dest.p.spec;
     delimited::Output out(dest.limits, {spec.delimiter, spec.quote}, dest.sink, dest.accepted);
     Strings header;
+    const auto extras = rows.empty() ? 0 : rows.front().extra.size();
+    header.reserve(spec.fields.size() + extras);
     for (auto &f : spec.fields) {
         header.push_back(target(f));
     }
-    if (!rows.empty()) {
+    if (extras) {
+        // Borrow names from the immutable mapping and first row, not the output buffer.
+        std::unordered_set<Text> names;
+        names.reserve(spec.fields.size() + extras);
+        for (const auto &field : spec.fields) {
+            names.insert(target(field));
+        }
         for (auto &[key, v] : rows.front().extra) {
-            if (key.empty() || std::ranges::find(header, key) != header.end()) {
+            if (key.empty() || !names.insert(key).second) {
                 throw Invalid("extension header");
             }
             header.push_back(key);

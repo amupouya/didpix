@@ -13,8 +13,8 @@ ExportKey key(const Mapping &m) {
     return {profile(m).key, {1, 2}, {2, 3}, m.spec().revision, {4, 5}, {5, 6}, "mapping v1"};
 }
 
-std::string emit(const Mapping &m, std::vector<Row> rows) {
-    auto e = check(std::move(rows), m, key(m), {}, {}, {.chunk = 8});
+std::string emit(const Mapping &m, std::vector<Row> rows, size_t columns = Limits{}.columns) {
+    auto e = check(std::move(rows), m, key(m), {}, {}, {.columns = columns, .chunk = 8});
     std::string text;
     auto n = e.write(key(m), [&](auto v) {
         EXPECT_LE(v.size(), 8u);
@@ -183,6 +183,28 @@ TEST(CustomJSON, WriterConflictsAndApproval) {
                      &accepted),
                  std::runtime_error);
     EXPECT_EQ(accepted, 3u);
+}
+
+TEST(CustomCSV, WideExtensionsRetainOrderAndCannotShadowOutputNames) {
+    Spec spec{"labels",
+              {3, 4},
+              Format::csv,
+              {{"id", "sample", Type::text, Role::sample, true, {}, "source"}}};
+    Mapping mapping(spec);
+    auto rows = read(source("sample\nx\n"), mapping);
+    ASSERT_EQ(rows.size(), 1u);
+    std::string header = "sample";
+    for (size_t i = 0; i < 512; ++i) {
+        auto name = "aux" + std::to_string(i);
+        header += "," + name;
+        rows.front().extra.emplace_back(name, "ok");
+    }
+    EXPECT_THROW(emit(mapping, rows), std::length_error);
+    EXPECT_TRUE(emit(mapping, rows, 513).starts_with(header));
+    for (auto invalid : {"sample", "aux0", ""}) {
+        rows.front().extra.back().first = invalid;
+        EXPECT_THROW(emit(mapping, rows, 513), Invalid);
+    }
 }
 
 } // namespace didpix::fmt::custom

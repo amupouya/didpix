@@ -183,4 +183,22 @@ TEST(OpenImages, BoundedScanAndWriterFailures) {
     EXPECT_EQ(accepted, 7u);
 }
 
+TEST(OpenImages, PointIdUsesCanonicalNameThenAliasInAnyColumn) {
+    auto t = read(source(points), {Kind::points});
+    t.columns.front() = "ImageID";
+    t.columns.pop_back();
+    auto &row = t.rows.at(0);
+    row.pop_back();
+    Columns alias(Kind::points, t.columns);
+    auto point = std::get<Point>(alias.parse(row));
+    EXPECT_EQ(point.image, "000a");
+    EXPECT_TRUE(point.text.empty());
+    t.columns.push_back("ImageId");
+    row.push_back("000b");
+    Columns both(Kind::points, t.columns);
+    EXPECT_EQ(std::get<Point>(both.parse(row)).image, "000b");
+    t.columns.push_back("ImageID");
+    EXPECT_THROW((void)Columns(Kind::points, t.columns), Invalid);
+}
+
 } // namespace didpix::fmt::oid

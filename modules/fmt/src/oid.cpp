@@ -1,8 +1,7 @@
 #include <didpix/fmt/oid.hpp>
-#include <algorithm>
 #include <charconv>
 #include <cmath>
-#include <set>
+#include <map>
 
 namespace didpix::fmt::oid {
 
@@ -68,9 +67,9 @@ Columns::Columns(Kind k, std::span<const std::string> header) : kind_(k), size_(
     if (k < Kind::images || k > Kind::points) {
         throw Invalid("table");
     }
-    std::set<Text> seen;
-    for (auto &name : header) {
-        if (name.empty() || !seen.insert(name).second) {
+    std::map<Text, size_t> index;
+    for (size_t i = 0; i < header.size(); ++i) {
+        if (header[i].empty() || !index.emplace(header[i], i).second) {
             throw Invalid("duplicate or empty column");
         }
     }
@@ -78,14 +77,14 @@ Columns::Columns(Kind k, std::span<const std::string> header) : kind_(k), size_(
     for (size_t i = 0;; ++i) {
         auto end = names.find(',');
         auto key = names.substr(0, end);
-        auto it = std::ranges::find(header, key);
-        if (k == Kind::points && i == 0 && it == header.end()) {
-            it = std::ranges::find(header, "ImageID");
+        auto it = index.find(key);
+        if (k == Kind::points && i == 0 && it == index.end()) {
+            it = index.find("ImageID");
         }
-        if (it == header.end() && !optional(k, i)) {
+        if (it == index.end() && !optional(k, i)) {
             throw Invalid(std::string(key));
         }
-        at_[i] = size_t(it - header.begin());
+        at_[i] = it == index.end() ? size_ : it->second;
         if (end == names.npos) {
             break;
         }
