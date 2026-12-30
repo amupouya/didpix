@@ -7,3 +7,4 @@
 #include <didpix/apps/augmentor/sample.hpp>
 #include <didpix/apps/augmentor/replay.hpp>
 #include <didpix/apps/augmentor/image.hpp>
+#include <didpix/apps/augmentor/labels.hpp>

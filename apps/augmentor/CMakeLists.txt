@@ -11,14 +11,17 @@ didpix_library(apps.augmentor
         include/didpix/apps/augmentor/sample.hpp
         include/didpix/apps/augmentor/replay.hpp
         include/didpix/apps/augmentor/image.hpp
+        include/didpix/apps/augmentor/labels.hpp
     SOURCES
         src/recipe.cpp
         src/sample.cpp
         src/replay.cpp
         src/image.cpp
+        src/labels.cpp
     TESTS
         tests/recipe.cpp
         tests/sample.cpp
         tests/replay.cpp
         tests/image.cpp
+        tests/labels.cpp
 )
