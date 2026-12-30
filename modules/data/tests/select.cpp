@@ -147,4 +147,42 @@ TEST(Select, ReorderedProjectionsAndLabelsStayBoundToTheSameObject) {
     EXPECT_EQ(labels[0].focus, b);
 }
 
+TEST(Select, ComplementMergesShuffledReferencesAndRejectsStaleOrAbsentMembers) {
+    Sample rows[]{{{{1, 1}, 2}}, {{{1, 2}, 1}}, {{{1, 3}, 4}}, {{{1, 4}, 1}}};
+    Snapshot s({{1, 7}}, rows);
+    Subject subjects[]{{rows[3].ref}, {rows[0].ref}, {rows[2].ref}};
+    Selection queue(s.version(), Level::sample, subjects);
+    auto rest = queue.complement(s, {.bytes = sizeof(Subject) + 3 * sizeof(Ref), .output = 1});
+    ASSERT_EQ(rest.items().size(), 1u);
+    EXPECT_EQ(rest.items()[0].sample, rows[1].ref);
+    auto again = rest.complement(s, {.bytes = 3 * sizeof(Subject)});
+    ASSERT_EQ(again.items().size(), 3u);
+    EXPECT_EQ(again.items()[0].sample, rows[0].ref);
+    EXPECT_EQ(again.items()[2].sample, rows[3].ref);
+    EXPECT_THROW((void)queue.complement(s, {.output = 0}), std::length_error);
+    subjects[0].sample.revision++;
+    EXPECT_THROW((void)Selection(s.version(), Level::sample, subjects).complement(s),
+                 std::invalid_argument);
+    subjects[0].sample.key.id = 5;
+    EXPECT_THROW((void)Selection(s.version(), Level::sample, subjects).complement(s),
+                 std::invalid_argument);
+}
+
+TEST(Select, ReorderedRankDoesNotRebuildTheSelectionAndResolutionKeepsRanks) {
+    Sample rows[]{{{{1, 1}, 1}}, {{{1, 2}, 1}}, {{{1, 3}, 1}}};
+    Snapshot s({{1, 7}}, rows);
+    Subject subjects[]{{rows[0].ref}, {rows[1].ref}, {rows[2].ref}};
+    Selection queue(s.version(), Level::sample, subjects);
+    Cell cells[]{{subjects[0], 1.0}, {subjects[1], 3.0}, {subjects[2], 2.0}};
+    Column scores{{7, 0}, 0, s.version(), 4, cells};
+    auto rank = queue.ranked(scores, true,
+                             {.bytes = 3 * (sizeof(std::pair<Value, Subject>) + sizeof(Subject))});
+    auto results = rank.resolve(s, {.bytes = 3 * sizeof(Resolved)});
+    ASSERT_EQ(results.size(), 3u);
+    EXPECT_EQ(results[0].original, subjects[1]);
+    EXPECT_EQ(results[1].original, subjects[2]);
+    EXPECT_EQ(results[2].original, subjects[0]);
+    EXPECT_THROW((void)queue.ranked(scores, true, {.output = 2}), std::length_error);
+}
+
 } // namespace didpix::data

@@ -1,6 +1,7 @@
 #include <didpix/data/select.hpp>
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 
 namespace didpix::data {
 
@@ -97,14 +98,16 @@ Selection Selection::combine(const Selection &b, SetOp op, Limits l) const {
     }
     auto index = b.items_;
     std::ranges::sort(index);
-    std::vector<Subject> result;
+    // Filtering the already unique left side cannot introduce duplicates.
+    Selection result(version_, level_, {}, l);
     for (auto &s : items_) {
         l.check();
         if (std::ranges::binary_search(index, s) == (op == SetOp::intersect)) {
-            result.push_back(s);
+            l.emit(result.items_.size() + 1);
+            result.items_.push_back(s);
         }
     }
-    return Selection(version_, level_, result, l);
+    return result;
 }
 
 Selection Selection::samples(Limits l) const {
@@ -119,26 +122,49 @@ Selection Selection::samples(Limits l) const {
 
 Selection Selection::complement(const Snapshot &s, Limits l) const {
     require(s.version() == version_ && s.manifest().complete && level_ == Level::sample);
-    storage(s.size(), sizeof(Subject) * 5, l);
-    for (auto &x : items_) {
-        auto r = s.find(x.sample.key);
-        require(r && r->ref == x.sample);
+    require(items_.size() <= s.size());
+    const auto count = s.size() - items_.size();
+    auto bytes = storage(count, sizeof(Subject), l);
+    l.check(s.size());
+    l.emit(count);
+    std::vector<Ref> ordered;
+    if (!std::ranges::is_sorted(items_, {}, &Subject::sample)) {
+        l.charge(bytes, items_.size(), sizeof(Ref));
+        ordered.reserve(items_.size());
+        for (auto &item : items_) {
+            ordered.push_back(item.sample);
+        }
+        std::ranges::sort(ordered);
     }
-    std::vector<Subject> all;
-    all.reserve(s.size());
-    for (std::size_t i = 0; i < s.blocks(); ++i) {
-        for (auto &r : s.block(i).rows()) {
-            all.push_back({r.ref});
+    // Merge the snapshot blocks directly. Every selected reference must
+    // be consumed once, with its exact revision, even across block edges.
+    Selection out(version_, level_, {}, l);
+    out.items_.reserve(count);
+    size_t i = 0;
+    for (size_t block = 0; block < s.blocks(); ++block) {
+        for (auto &row : s.block(block).rows()) {
+            l.check();
+            if (i < items_.size()) {
+                const auto &next = ordered.empty() ? items_[i].sample : ordered[i];
+                require(row.ref.key <= next.key);
+                if (row.ref.key == next.key) {
+                    require(row.ref == next);
+                    ++i;
+                    continue;
+                }
+            }
+            require(out.items_.size() < count);
+            out.items_.push_back({row.ref});
         }
     }
-    auto full = l;
-    full.output = Limits::unlimited;
-    return Selection(version_, level_, all, full).combine(*this, SetOp::subtract, l);
+    require(i == items_.size());
+    return out;
 }
 
 Selection Selection::ranked(const Column &c, bool desc, Limits l) const {
     c.validate(version_, l);
-    storage(items_.size(), sizeof(Subject) * 5 + sizeof(Value), l);
+    storage(items_.size(), sizeof(std::pair<Value, Subject>) + sizeof(Subject), l);
+    l.emit(items_.size());
     std::vector<std::pair<Value, Subject>> pairs;
     pairs.reserve(items_.size());
     for (auto x : items_) {
@@ -154,34 +180,42 @@ Selection Selection::ranked(const Column &c, bool desc, Limits l) const {
         }
         return desc ? a.first > b.first : a.first < b.first;
     });
-    std::vector<Subject> out;
-    out.reserve(items_.size());
+    // Ranking only permutes valid subjects. Preserve the rank directly.
+    Selection out(version_, level_, {}, l);
+    out.items_.reserve(items_.size());
     for (auto &p : pairs) {
-        out.push_back(p.second);
+        l.check();
+        out.items_.push_back(p.second);
     }
-    return Selection(version_, level_, out, l);
+    return out;
 }
 
 std::vector<Resolved> Selection::resolve(const Snapshot &s, Limits l) const {
     require(s.version().id == version_.id);
-    auto bytes = storage(items_.size(), sizeof(Resolved) + sizeof(std::size_t), l);
+    auto bytes = storage(items_.size(), sizeof(Resolved), l);
     l.emit(items_.size());
     std::vector<Resolved> out(items_.size());
     std::vector<std::size_t> order;
-    order.reserve(items_.size());
-    for (std::size_t i = 0; i < items_.size(); ++i) {
-        order.push_back(i);
-    }
-    if (level_ == Level::object) {
-        std::ranges::sort(order, {}, [&](auto i) { return items_[i].sample.key; });
+    const auto key = [](const Subject &x) { return x.sample.key; };
+    if (level_ == Level::object && !std::ranges::is_sorted(items_, {}, key)) {
+        l.charge(bytes, items_.size(), sizeof(size_t));
+        order.resize(items_.size());
+        std::iota(order.begin(), order.end(), size_t{0});
+        std::ranges::sort(order, {}, [&](auto i) { return key(items_[i]); });
     }
     std::vector<Focus> objects;
     const Sample *previous = nullptr;
     auto identity = [](Focus f) { return std::pair(f.document, f.object.id); };
-    for (auto i : order) {
+    const Sample *row = nullptr;
+    std::optional<Key> last;
+    for (size_t j = 0; j < items_.size(); ++j) {
         l.check();
-        auto x = items_[i];
-        auto row = s.find(x.sample.key);
+        const auto i = order.empty() ? j : order[j];
+        const auto &x = items_[i];
+        if (last != x.sample.key) {
+            last = x.sample.key;
+            row = s.find(*last);
+        }
         if (!row || row->quarantined) {
             out[i] = {x,
                       (!row && s.manifest().complete) ? Resolution::removed
