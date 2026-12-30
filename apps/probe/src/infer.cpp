@@ -25,6 +25,41 @@ Next follow_up(const Inference &result) {
     }
     return axes ? Next::axes : geometry ? Next::aspect : Next::detail;
 }
+
+// Different mode names can produce exactly the same sampling grid. Store
+// only the six fits per distinct grid, never a cache of full-size images.
+struct Trial {
+    geo::Extent2 size;
+    img::Sample kernel;
+    std::vector<Fit> fits;
+};
+
+std::span<const Fit> evaluate(std::vector<Trial> &trials, img::View source,
+                              const tensor::View &observed, const Geometry &g, img::Sample kernel,
+                              const Search &options) {
+    auto size = g.resized;
+    bool unscaled = size.width == g.source.width && size.height == g.source.height;
+    for (const auto &trial : trials) {
+        if (size.width == trial.size.width && size.height == trial.size.height &&
+            (unscaled || kernel == trial.kernel)) {
+            return trial.fits;
+        }
+    }
+    Region area{0, 0, g.output.width, g.output.height};
+    auto &trial = trials.emplace_back(Trial{size, kernel, {}});
+    if (unscaled && g.x <= 0 && g.y <= 0 && g.output.width <= size.width &&
+        g.output.height <= size.height) {
+        auto roi = source.roi(-g.x, -g.y, g.output.width, g.output.height);
+        trial.fits = fit(roi, observed, area, options.stop);
+    } else {
+        if (g.mode == Mode::letterbox) {
+            area = {size_t(g.x), size_t(g.y), size.width, size.height};
+        }
+        auto pixels = render(source, g.output, g.mode, kernel, options.bytes, options.stop);
+        trial.fits = fit({pixels.read(), img::Format::rgb}, observed, area, options.stop);
+    }
+    return trial.fits;
+}
 } // namespace
 
 Inference infer(img::View source, Capture c, size_t item, const Search &options) {
@@ -44,6 +79,12 @@ Inference infer(img::View source, Capture c, size_t item, const Search &options)
     Inference result;
     bool supported = false;
     for (auto layout : layouts(c)) {
+        if (item >= layout.batch) {
+            throw std::out_of_range("Unknown batch item");
+        }
+        if (layout.channels == 1) {
+            result.next = Next::color;
+        }
         if (layout.channels != 3) {
             continue;
         }
@@ -53,15 +94,11 @@ Inference infer(img::View source, Capture c, size_t item, const Search &options)
         }
         auto v = image(c, layout.axes, item);
         geo::Extent2 out{unsigned(layout.width), unsigned(layout.height)};
+        std::vector<Trial> trials;
         for (auto mode : {Mode::stretch, Mode::letterbox, Mode::center}) {
             auto g = geometry({unsigned(source.cols()), unsigned(source.rows())}, out, mode);
-            Region area{0, 0, out.width, out.height};
-            if (mode == Mode::letterbox) {
-                area = {size_t(g.x), size_t(g.y), g.resized.width, g.resized.height};
-            }
             for (auto kernel : options.kernels) {
-                auto pixels = render(source, out, mode, kernel, options.bytes, options.stop);
-                auto fits = fit({pixels.read(), img::Format::rgb}, v, area, options.stop);
+                auto fits = evaluate(trials, source, v, g, kernel, options);
                 for (auto &f : fits) {
                     result.plausible += f.error <= options.max_error;
                     result.ranked.push_back({layout, c.values.dtype(), g, kernel, f});

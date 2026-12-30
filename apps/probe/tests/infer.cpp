@@ -1,4 +1,5 @@
 #include <didpix/apps/probe/infer.hpp>
+#include <stdexcept>
 #include <didpix/apps/probe/target.hpp>
 #include <gtest/gtest.h>
 
@@ -45,4 +46,26 @@ TEST(Infer, OutOfFamilyEvidenceDoesNotForceBestGuess) {
     EXPECT_FALSE(result.unique());
 }
 
+TEST(Infer, UnscaledViewsKeepEveryEquivalentHypothesisWithoutScratch) {
+    auto input = target(Pattern::mixed, 19, 13);
+    img::View rgb(input.read(), img::Format::rgb);
+    auto result = infer(rgb, {input.read(), Site::input}, 0, {.bytes = 0});
+    EXPECT_EQ(result.plausible, 6u);
+    EXPECT_EQ(result.next, Next::aspect);
+    EXPECT_EQ(result.ranked.size(), 36u);
+    std::stop_source cancelled;
+    cancelled.request_stop();
+    EXPECT_THROW((void)infer(rgb, {input.read(), Site::input}, 0, {.stop = cancelled.get_token()}),
+                 std::runtime_error);
+}
+
+TEST(Infer, SinglePlaneAndMissingColorInformation) {
+    auto source = target(Pattern::mixed, 16, 8);
+    tensor::Tensor plane(tensor::DType::u8, {8, 16}, 128);
+    img::View rgb(source.read(), img::Format::rgb);
+    auto result = infer(rgb, {plane.read(), Site::input});
+    EXPECT_EQ(result.next, Next::color);
+    EXPECT_FALSE(result.unique());
+    EXPECT_THROW((void)infer(rgb, {plane.read(), Site::input}, 1), std::out_of_range);
+}
 } // namespace didpix::apps::probe

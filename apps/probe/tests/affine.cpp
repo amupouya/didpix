@@ -1,4 +1,5 @@
 #include <didpix/apps/probe/affine.hpp>
+#include <limits>
 #include <gtest/gtest.h>
 
 namespace didpix::apps::probe {
@@ -27,4 +28,18 @@ TEST(Affine, FlatEvidenceIsInsufficient) {
     EXPECT_THROW((void)fit(rgb, v, {1, 0, 4, 1}), std::invalid_argument);
 }
 
+TEST(Affine, NegativeStrideAndNonfiniteSample) {
+    std::array<uint8_t, 12> pixels{0, 0, 0, 0, 1, 2, 4, 0, 5, 6, 3, 0};
+    std::array<float, 12> values{6, 3, 0, 4, 0, 5, 0, 1, 2, 0, 0, 0};
+    img::View rgb({std::as_bytes(std::span(pixels)), tensor::DType::u8, tensor::Layout({1, 4, 3})},
+                  img::Format::rgb);
+    tensor::View view(std::as_bytes(std::span(values)), tensor::DType::f32,
+                      tensor::Layout({1, 4, 3}, {12, -3, 1}, 9));
+    auto result = fit(rgb, view, {0, 0, 4, 1});
+    ASSERT_FALSE(result.empty());
+    EXPECT_EQ(result.front().order, (std::array{0, 1, 2}));
+    EXPECT_LT(result.front().error, 1e-6);
+    values.back() = std::numeric_limits<float>::quiet_NaN();
+    EXPECT_TRUE(fit(rgb, view, {0, 0, 4, 1}).empty());
+}
 } // namespace didpix::apps::probe

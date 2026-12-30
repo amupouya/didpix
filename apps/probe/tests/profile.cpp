@@ -31,4 +31,14 @@ TEST(Profile, BfloatBitsAndNonfiniteBaseline) {
     EXPECT_THROW((void)freeze(v, {v, Site::input}, 1), std::invalid_argument);
 }
 
+TEST(Profile, UnknownArchiveRevisionIsRejected) {
+    std::array<uint64_t, 4> meta{2, 1, 0, 0};
+    std::array<double, 2> rules{};
+    std::array fields{media::field("pixelprobe", meta), media::field("tolerance", rules)};
+    auto bad = media::encode_npz(fields);
+    EXPECT_THROW((void)restore(bad), media::Unsupported);
+    meta[0] = 1;
+    auto incomplete = media::encode_npz(fields);
+    EXPECT_THROW((void)restore(incomplete), media::Corrupt);
+}
 } // namespace didpix::apps::probe
