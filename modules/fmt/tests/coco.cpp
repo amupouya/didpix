@@ -1,6 +1,7 @@
 #include <didpix/fmt/coco.hpp>
 #include <gtest/gtest.h>
 #include <algorithm>
+#include <fstream>
 
 namespace didpix::fmt::coco {
 
@@ -126,6 +127,54 @@ TEST(CocoProbe, OnlyDirectFieldsCanConfirmATask) {
     EXPECT_EQ(prefix[3].signal, Signal::missing);
 }
 
+TEST(CocoDocument, BoundedFileAndMemorySelectionsUseTheSamePhysicalRows) {
+    // Use this literal as a real file window. The unselected prefix and suffix
+    // are invalid JSON, so a cursor or origin mistake cannot pass silently.
+    constexpr std::string_view text =
+        R"({"images":[{"id":99,"file_name":"z.jpg","width":4,"height":3},{"id":1,"file_name":"a.jpg","width":4,"height":3}],"categories":[{"id":4,"name":"cat"}],"annotations":[{"id":7,"image_id":99,"category_id":4,"bbox":[0,0,1,1]},{"id":8,"image_id":1,"category_id":4,"bbox":[1,1,2,2]}]})";
+    std::ifstream stream(__FILE__, std::ios::binary);
+    std::string bytes(std::istreambuf_iterator<char>{stream}, {});
+    const auto offset = bytes.find(text);
+    ASSERT_NE(offset, std::string::npos);
+    io::Reader file_input{io::File(__FILE__)};
+    auto input = file_input.window({offset - 1, text.size() + 1});
+    input.seek(1);
+
+    auto check = [](const Document &doc) {
+        const auto &index = doc.index();
+        EXPECT_EQ(index.image_row(99), 0u);
+        EXPECT_EQ(index.image_row(1), 1u);
+        EXPECT_THROW((void)index.image_row(5), std::out_of_range);
+        EXPECT_EQ(std::get<Image>(doc.read(index.image_row(1))).file, "a.jpg");
+        const size_t order[]{4, 3, 4};
+        std::vector<Id> seen;
+        doc.scan(order, 2, [&](auto items) {
+            for (const auto &item : items) {
+                seen.push_back(*std::get<Annotation>(item.record).id);
+            }
+        });
+        EXPECT_EQ(seen, (std::vector<Id>{8, 7, 8}));
+        std::stop_source stop;
+        stop.request_stop();
+        EXPECT_THROW(doc.scan(order, 1, [](auto) { FAIL(); }, stop.get_token()), std::system_error);
+    };
+    const Document borrowed(source(text), file, Task::instances);
+    EXPECT_EQ(borrowed.retained_bytes(), 0u);
+    check(borrowed);
+    const Document streamed(input, file, Task::instances, nullptr, {.chunk = 7}, text.size() - 1);
+    EXPECT_EQ(streamed.retained_bytes(), 0u);
+    check(streamed);
+    const auto copy = [&] {
+        const Document pinned(input, file, Task::instances, nullptr, {}, text.size());
+        return Document(pinned);
+    }();
+    EXPECT_EQ(copy.retained_bytes(), text.size());
+    check(copy);
+    EXPECT_EQ(input.tell(), 1u);
+    EXPECT_THROW(Document(input, file, Task::instances, nullptr, {.bytes = text.size() - 1}),
+                 std::length_error);
+}
+
 TEST(CocoIndex, ShuffledTablesExactIdsAndSingleByteChunks) {
     std::string text = std::string("skip") + example;
     auto r = source(text);
@@ -163,6 +212,7 @@ TEST(CocoIndex, LimitsDuplicateFieldsReferencesAndMalformedDocuments) {
     Catalog cat{{0, 3}, {{1, {6, 6}}}, {{7, 0}}};
     Index index(source(R"([{"image_id":1,"category_id":7,"score":0.2,"bbox":[1,1,2,2]}])"), file,
                 Task::boxes, &cat);
+    EXPECT_THROW((void)index.image_row(1), std::out_of_range);
     EXPECT_EQ(index.catalog().revision, cat.revision);
     EXPECT_EQ(index.select(1).size(), 1u);
 }

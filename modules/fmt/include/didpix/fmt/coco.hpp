@@ -22,6 +22,7 @@
 #include <didpix/mask/runs.hpp>
 #include <didpix/mask/measure.hpp>
 #include <functional>
+#include <memory>
 #include <variant>
 
 namespace didpix::fmt::coco {
@@ -178,6 +179,9 @@ public:
     [[nodiscard]] const ImageRef &image(Id id) const &;
     const ImageRef &image(Id) const && = delete;
 
+    /// Physical image record in a dataset. External result catalogs have no image rows.
+    [[nodiscard]] std::size_t image_row(Id id) const;
+
     /// Resolve a category ID in the indexed catalog. Unknown IDs throw out_of_range.
     [[nodiscard]] const CategoryRef &category(Id id) const &;
     const CategoryRef &category(Id) const && = delete;
@@ -188,7 +192,7 @@ private:
     std::uint64_t bytes_;
     Catalog catalog_;
     std::vector<Row> rows_;
-    std::vector<std::size_t> annotations_;
+    std::vector<std::size_t> annotations_, image_rows_;
 };
 
 /// Inspect an envelope and structural evidence within a byte budget. The
@@ -270,6 +274,34 @@ void scan(const Index &index, io::Reader input, ResourceKey revision, std::size_
 void scan(const Index &index, io::Reader input, ResourceKey revision,
           std::span<const std::size_t> rows, std::size_t capacity, const Receive &receive,
           const Limits &limits = {});
+
+/// Bind an index to one immutable input revision. A memory source stays
+/// borrowed. Files up to resident_bytes are read once and shared by copies.
+/// Larger files stay open for bounded positional access. Zero disables retention.
+/// The retention budget is independent of the logical index and batch limits.
+class Document {
+public:
+    Document(io::Reader input, ResourceKey revision, Task task, const Catalog *external = nullptr,
+             Limits limits = {}, std::size_t resident_bytes = 8u << 20);
+
+    [[nodiscard]] const Index &index() const & noexcept { return index_; }
+
+    const Index &index() const && = delete;
+
+    [[nodiscard]] std::size_t retained_bytes() const noexcept {
+        return storage_ ? storage_->size() : 0;
+    }
+
+    [[nodiscard]] Record read(std::size_t row) const;
+    void scan(std::span<const std::size_t> rows, std::size_t capacity, const Receive &receive,
+              std::stop_token stop = {}) const;
+
+private:
+    Limits limits_;
+    std::shared_ptr<const std::vector<std::byte>> storage_;
+    io::Reader reader_;
+    Index index_;
+};
 
 /// Expand either representation of column-major COCO counts into native runs.
 [[nodiscard]] mask::Runs unpack(const Rle &rle, const rle::Limits &limits = {});

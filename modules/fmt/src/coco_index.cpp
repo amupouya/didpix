@@ -320,7 +320,7 @@ struct IndexBuilder {
         }
     }
 
-    void resolve() {
+    void resolve(std::vector<size_t> &image_rows) {
         poll(limits);
         auto seen = [&](Table table) { return tables_seen[size_t(table)]; };
         if (!results(task) &&
@@ -331,6 +331,16 @@ struct IndexBuilder {
         const auto by_id = index_ids();
         prepare_catalog();
         validate_references(by_id);
+        // by_id and the catalog already agree on image order. The second
+        // per-row index slot reserved in reserve_row holds this position.
+        if (!results(task)) {
+            image_rows.reserve(catalog.images.size());
+            for (auto i : by_id) {
+                if (rows[i].table == Table::images) {
+                    image_rows.push_back(i);
+                }
+            }
+        }
         group_annotations();
         poll(limits);
     }
@@ -355,7 +365,7 @@ Index::Index(io::Reader input, ResourceKey revision, Task task, const Catalog *e
         catalog_ = *external;
     }
     parse(input, revision, limits, index);
-    index.resolve();
+    index.resolve(image_rows_);
 }
 
 std::span<const size_t> Index::select(Id image) const & {
@@ -370,6 +380,13 @@ const ImageRef &Index::image(Id id) const & {
         throw std::out_of_range("Unknown image");
     }
     return *match;
+}
+
+size_t Index::image_row(Id id) const {
+    if (image_rows_.empty()) {
+        throw std::out_of_range("No physical COCO image record");
+    }
+    return image_rows_[static_cast<size_t>(&image(id) - catalog_.images.data())];
 }
 
 const CategoryRef &Index::category(Id id) const & {

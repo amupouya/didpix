@@ -23,12 +23,12 @@ public:
 
     [[nodiscard]] data::Version document() const noexcept { return document_; }
 
-    [[nodiscard]] size_t size() const noexcept { return images_.size(); }
+    [[nodiscard]] size_t size() const noexcept { return index().catalog().images.size(); }
 
     [[nodiscard]] fmt::coco::Image image(fmt::coco::Id id) const;
 
     /// Borrow indexed identifiers and byte ranges without decoding geometry.
-    [[nodiscard]] const fmt::coco::Index &index() const & noexcept { return index_; }
+    [[nodiscard]] const fmt::coco::Index &index() const & noexcept { return source_.index(); }
 
     const fmt::coco::Index &index() const && = delete;
 
@@ -41,10 +41,7 @@ public:
               std::stop_token stop = {}) const;
 
 private:
-    io::Reader input_;
     data::Version document_;
-    fmt::coco::Limits limits_;
-    fmt::coco::Index index_;
-    std::vector<std::pair<fmt::coco::Id, size_t>> images_;
+    fmt::coco::Document source_;
 };
 } // namespace didpix::apps::converter

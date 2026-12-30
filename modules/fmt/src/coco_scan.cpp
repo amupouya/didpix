@@ -35,7 +35,7 @@ struct Window {
         return index.rows()[i];
     }
 
-    Record get(size_t i) {
+    Record get(size_t i, bool sequential = false) {
         poll(limits);
         auto &r = row(i);
         auto count = r.range.count(limits.record);
@@ -46,7 +46,9 @@ struct Window {
             if (r.range.offset() < first || r.range.end() > first + buffer.size()) {
                 first = r.range.offset();
                 auto chunk = std::min(limits.chunk, size_t(1u << 20));
-                auto capacity = std::max(count, chunk);
+                // Only a physical scan can amortize read-ahead. For a sparse
+                // selection the next requested row may be anywhere in the file.
+                auto capacity = sequential ? std::max(count, chunk) : count;
                 buffer.resize(size_t(std::min<uint64_t>(capacity, reader.size() - first)));
                 reader.seek(first);
                 reader.exact(buffer, limits.stop);
@@ -61,7 +63,8 @@ struct Window {
 };
 
 template <class RowAt>
-void batches(Window &window, size_t count, RowAt at, size_t capacity, const Receive &receive) {
+void batches(Window &window, size_t count, RowAt at, size_t capacity, const Receive &receive,
+             bool sequential) {
     auto &limits = window.limits;
     if (!capacity || !receive) {
         throw std::invalid_argument("Missing COCO batch capacity or receiver");
@@ -86,7 +89,7 @@ void batches(Window &window, size_t count, RowAt at, size_t capacity, const Rece
         if (items.size() == capacity || amount > limits.batch - bytes) {
             emit();
         }
-        items.push_back({id, window.get(id)});
+        items.push_back({id, window.get(id, sequential)});
         bytes += amount;
     }
     emit();
@@ -102,7 +105,7 @@ Record read(const Index &index, io::Reader reader, ResourceKey revision, size_t 
 void scan(const Index &index, io::Reader input, ResourceKey revision, size_t capacity,
           const Receive &receive, const Limits &limits) {
     Window window(index, input, revision, limits);
-    batches(window, index.rows().size(), [](size_t i) { return i; }, capacity, receive);
+    batches(window, index.rows().size(), [](size_t i) { return i; }, capacity, receive, true);
 }
 
 void scan(const Index &index, io::Reader input, ResourceKey revision, std::span<const size_t> rows,
@@ -113,7 +116,7 @@ void scan(const Index &index, io::Reader input, ResourceKey revision, std::span<
         poll(limits);
         (void)window.row(i);
     }
-    batches(window, rows.size(), [&](size_t i) { return rows[i]; }, capacity, receive);
+    batches(window, rows.size(), [&](size_t i) { return rows[i]; }, capacity, receive, false);
 }
 
 mask::Runs unpack(const Rle &r, const rle::Limits &limits) {

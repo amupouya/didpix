@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DidPix · COCO detection export</title>
+<style>
+body { max-width: 1020px; margin: 4% auto; padding: 0 20px; font:16px/1.6 system-ui; color:#152b3c }
+h1 { line-height:1.15; letter-spacing:-.04em }
+p { max-width:82ch }
+a, strong { color:#006d65 }
+section { overflow-x:auto }
+table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums }
+td, th { text-align:right; padding:.55em; white-space:nowrap; border-bottom:1px solid #d5e0e5 }
+td:first-child, th:first-child { text-align:left }
+meter { width:140px; vertical-align:middle }
+</style>
+<h1>COCO val2017 → YOLO Detect</h1>
+<p><strong>$images images · $boxes boxes · $size bytes</strong> in a common detection-only JSON file.
+Only images with non-crowd labels are included. Masks, decoding images and dataset preparation are outside the timing interval.</p>
+<h2>Median of six runs</h2>
+<section><table>
+<tr><th>Converter</th><th>Elapsed (ms)</th><th>Relative duration</th><th>Peak RSS (MiB)</th><th>Max edge error (px)</th></tr>
+$summary
+</table></section>
+<p>Elapsed time includes reading the JSON and writing the text files. DidPix also reopens its staged outputs. Package imports and the independent checker are excluded. Peak RSS covers the whole child process including imports. Filesystem caches are left in place.</p>
+<h2>Individual runs</h2>
+<section><table><tr><th>Order</th>$head</tr>$runs</table></section>
+<p>Each run uses a fresh directory. The checker verifies the file set, exact class and row correspondence, and all four pixel edges against COCO within 0.0005 px. Ultralytics version $version.</p>
+<a href="results.json">Raw timings, error bounds and binary hashes</a>
+</html>

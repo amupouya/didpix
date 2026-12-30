@@ -73,7 +73,7 @@ didpix_library(fmt.coco
     BACKEND cmake/parsers.cmake
     HEADERS include/didpix/fmt/coco.hpp
     SOURCES src/coco.cpp src/coco.hpp src/coco_json.hpp src/coco_probe.cpp src/coco_index.cpp
-            src/coco_read.cpp src/coco_scan.cpp src/coco_attach.cpp src/coco_panoptic.cpp
+            src/coco_read.cpp src/coco_scan.cpp src/coco_document.cpp src/coco_attach.cpp src/coco_panoptic.cpp
             src/coco_check.cpp src/coco_write.cpp
     TESTS tests/coco.cpp tests/coco_write.cpp
 )
