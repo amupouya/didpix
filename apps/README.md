@@ -6,8 +6,8 @@ the result through a terminal, an API or an editor. The host application owns
 project persistence, including autosave, conflict checks against saved revisions
 and recovery after a restart. Workflows accept inputs in memory.
 
-**Status · dev** — Explorer, Doctor, Converter, Splitter, Cleaner, Annotator, Review, Evaluator, Playground, Augmentor, Pipeline Debugger and PixelProbe are C++20 libraries.
-The other 4 tools have dependency declarations only.
+**Status · dev** — Explorer, Doctor, Converter, Splitter, Cleaner, Annotator, Review, Evaluator, Playground, Augmentor, Pipeline Debugger, PixelProbe and Model Inspector are C++20 libraries.
+The other 3 tools have dependency declarations only.
 
 ## Explorer
 
@@ -643,6 +643,71 @@ nearest when the pixel-index conventions agree for both dimensions.
 A frozen profile contains the full input and reference arrays. Store it
 privately. The host owns file access and revision identity. CI can accept
 only `Verdict::pass`. A changed calibration input requires a separate baseline.
+
+## Model Inspector
+
+Link `didpix::apps.inspector` and include `<didpix/apps/inspector.hpp>`.
+Select `DIDPIX_COMPONENTS=apps.inspector` for an independent build.
+With `DIDPIX_WITH_ORT=OFF`, the offline reader works without ONNX Runtime.
+The host supplies the ONNX bytes and any external resources.
+
+This example inspects a local model and lists outputs that need a role.
+It never creates a session. Try it with `modules/model/tests/models/affine.onnx`.
+
+```cpp
+#include <didpix/apps/inspector.hpp>
+#include <iostream>
+
+int main(int argc, char **argv) {
+    namespace inspector = didpix::apps::inspector;
+    if (argc != 2) return 2;
+
+    didpix::io::File file(argv[1]);
+    inspector::Artifact model{didpix::io::Reader(file)};
+    auto report = inspector::inspect(model);
+    std::cout << inspector::summary(report) << '\n';
+    for (const auto &finding : report.mapping.issues) {
+        std::cerr << "Provide a role for " << finding.subject << '\n';
+    }
+}
+```
+
+| API | Use |
+| --- | --- |
+| [Artifact](inspector/include/didpix/apps/inspector/artifact.hpp) | Pin the original ONNX bytes and digest. Read producer metadata, opsets and structural limitations. |
+| [Files](inspector/include/didpix/apps/inspector/files.hpp) | Group referenced weight ranges by location and distinguish missing, short, invalid, present and checksum-verified files. |
+| [Ports](inspector/include/didpix/apps/inspector/ports.hpp) | Resolve named dimensions under shared constraints and retain unknown ranks and unresolved sizes. |
+| [Graph](inspector/include/didpix/apps/inspector/graph.hpp) | Trace an output or intermediate value to main-graph nodes, inputs and initializers. |
+| [Quant](inspector/include/didpix/apps/inspector/quant.hpp) | Classify available scales, zero points and axes. Keep missing coefficients explicit. |
+| [Memory](inspector/include/didpix/apps/inspector/memory.hpp) | Estimate logical storage for a given worker count and weight-sharing policy. |
+| [Adapter](inspector/include/didpix/apps/inspector/adapter.hpp) | Check an explicit role, axes and scalar type for each output. |
+| [Spatial](inspector/include/didpix/apps/inspector/spatial.hpp) | Inspect dynamic point counts, ordered fields, units, coordinate frames, camera order and missing calibration. |
+| [Compat](inspector/include/didpix/apps/inspector/compat.hpp) | Assess a supplied runtime profile and bind findings to the model, sidecars and output roles. |
+| [Trial](inspector/include/didpix/apps/inspector/trial.hpp) | Request one execution on a matching session. Bound logical I/O, output count and retained values. |
+| [Parity](inspector/include/didpix/apps/inspector/parity.hpp) | Compare named full input and raw output tensors with separate tolerances. |
+| [Report](inspector/include/didpix/apps/inspector/report.hpp) | Combine offline findings and emit bounded aggregate JSON with an optional model digest. |
+
+### Reading the evidence
+
+Read names, types, declared dimensions, node details and metadata from
+`model.info()`. Report indices refer to that artifact. For the affine example,
+setting `N` to 3 yields 32 input bytes, 48 output bytes and 8 initializer
+bytes per worker. Two workers sharing weights account for 168 logical bytes.
+The initializer count includes constants. The estimate excludes intermediate
+activations, allocator overhead and runtime workspaces. An unresolved
+dimension leaves the total unknown.
+
+Output names alone do not establish meaning. Supply one role per output.
+Use `raw` explicitly for tensor-only inspection. Check `Assessment::ready()`
+before creating a session. Runtime compilation can still reject an unsupported
+kernel. Only `trial` invokes the prepared worker. A changed external resource
+requires a new assessment. For data-dependent results, supply concrete output
+shapes or destination buffers.
+
+Use full captures with matching names to compare two runs. A missing input
+leaves parity incomplete even when the observed outputs agree. The host owns
+capture, model execution permissions, persistence and presentation. Prediction
+decoding and task-specific postprocessing stay outside Inspector.
 
 ## Tool catalog
 
