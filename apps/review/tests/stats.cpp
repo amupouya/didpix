@@ -39,6 +39,22 @@ TEST(Stats, SeparateAuditAndIncludeCleanTime) {
     EXPECT_EQ(result.ranked.audit.per_hour(), 4);
 }
 
+TEST(Stats, CountRepeatedCategoriesAcrossUnorderedVisits) {
+    std::vector<Sample> samples;
+    for (unsigned i = 0; i < 24; ++i) {
+        samples.push_back({{{1, i}, 1}, i % 3, 4, Partition::train, true});
+    }
+    Scope scope({1, 7}, samples);
+    auto q = choose(scope, {8, 12, {24, 0}});
+    std::vector<Visit> visits;
+    for (const auto &item : q.items) {
+        visits.push_back({item.sample.ref, 10, {}});
+    }
+    const auto report = summary(Audit(std::move(q), std::move(visits)));
+    EXPECT_EQ(report.work.classes, 3u);
+    EXPECT_EQ(report.work.visits, 24u);
+}
+
 TEST(Stats, NoComparisonForPartialOrUnequalSpending) {
     auto u = session(Mode::uniform), r = session(Mode::ranked);
     Audit empty(r.queue(), {});

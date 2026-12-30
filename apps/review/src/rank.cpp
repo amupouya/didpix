@@ -7,39 +7,51 @@ namespace didpix::apps::review {
 
 namespace {
 
-void percentiles(std::span<const Member> members, std::span<Score> scores, size_t k,
-                 std::vector<size_t> &index, data::Limits limits) {
-    index.clear();
-    for (size_t i = 0; i < members.size(); ++i) {
-        if (scores[i].raw[k] && members[i].exclusion == Exclusion::none) {
-            index.push_back(i);
+// A missing signal has no rank. Partition only this cohort, because
+// each signal has its own denominator and may exclude different members.
+void percentiles(std::span<size_t> indices, std::span<Score> scores, size_t k) {
+    auto present = [&](size_t i) { return scores[i].raw[k].has_value(); };
+    auto end = std::partition(indices.begin(), indices.end(), present);
+    auto active = indices.first(static_cast<size_t>(end - indices.begin()));
+    auto value = [&](size_t i) { return *scores[i].raw[k]; };
+    if (!std::ranges::is_sorted(active, {}, value)) {
+        std::ranges::sort(active, {}, value);
+    }
+    for (size_t i = 0; i < active.size();) {
+        size_t j = i + 1;
+        while (j < active.size() && value(active[i]) == value(active[j])) {
+            ++j;
+        }
+        const double p =
+            active.size() == 1 ? .5 : (double(i) + double(j - 1)) / (2. * (active.size() - 1));
+        while (i < j) {
+            scores[active[i++]].percentile[k] = p;
         }
     }
+}
+
+// Group once for all signals. The per-signal sorts move only indices
+// inside the current cohort, leaving canonical output positions intact.
+void rank_cohorts(std::span<const Member> members, std::span<Score> scores, std::span<size_t> index,
+                  const data::Limits &limits) {
     auto cohort = [&](size_t i) {
-        auto &s = members[i].sample;
+        const auto &s = members[i].sample;
         return std::pair{s.category, s.source};
     };
-    auto value = [&](size_t i) { return *scores[i].raw[k]; };
-    std::ranges::sort(index, {}, [&](size_t i) { return std::pair{cohort(i), value(i)}; });
-    for (size_t begin = 0; begin < index.size();) {
-        limits.check();
-        size_t end = begin + 1;
-        while (end < index.size() && cohort(index[begin]) == cohort(index[end])) {
-            ++end;
+    if (!std::ranges::is_sorted(index, {}, cohort)) {
+        std::ranges::sort(index, {}, cohort);
+    }
+    while (!index.empty()) {
+        const auto key = cohort(index.front());
+        size_t count = 1;
+        while (count < index.size() && cohort(index[count]) == key) {
+            ++count;
         }
-        for (size_t i = begin; i < end;) {
-            size_t j = i + 1;
-            while (j < end && value(index[i]) == value(index[j])) {
-                ++j;
-            }
-            double p = end - begin == 1
-                           ? .5
-                           : (double(i - begin) + double(j - 1 - begin)) / (2. * (end - begin - 1));
-            while (i < j) {
-                scores[index[i++]].percentile[k] = p;
-            }
+        for (size_t k = 0; k < Signals{}.size(); ++k) {
+            limits.check();
+            percentiles(index.first(count), scores, k);
         }
-        begin = end;
+        index = index.subspan(count);
     }
 }
 
@@ -68,9 +80,17 @@ std::vector<Score> rank(const Scope &scope, std::span<const Evidence> evidence, 
         return scores;
     }
     std::vector<bool> seen(members.size());
+    std::vector<size_t> index;
+    index.reserve(std::min(scope.eligible(), evidence.size()));
+    // Dense evidence often follows the canonical scope. An exact identity
+    // check (including revision) replaces a binary search in that case.
+    size_t position = 0;
     for (auto &row : evidence) {
         limits.check();
-        auto i = scope.index(row.ref);
+        const auto i = position < members.size() && members[position].sample.ref == row.ref
+                           ? position
+                           : scope.index(row.ref);
+        position = i + 1;
         if (seen[i]) {
             throw std::invalid_argument("Repeated score evidence");
         }
@@ -82,13 +102,10 @@ std::vector<Score> rank(const Scope &scope, std::span<const Evidence> evidence, 
         }
         if (members[i].exclusion == Exclusion::none) {
             scores[i].raw = row.values;
+            index.push_back(i);
         }
     }
-    std::vector<size_t> index;
-    index.reserve(scope.eligible());
-    for (size_t k = 0; k < 3; ++k) {
-        percentiles(members, scores, k, index, limits);
-    }
+    rank_cohorts(members, scores, index, limits);
     for (auto &s : scores) {
         double sum = 0, weight = 0;
         for (size_t k = 0; k < 3; ++k) {

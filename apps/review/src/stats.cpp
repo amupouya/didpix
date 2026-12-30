@@ -52,7 +52,9 @@ Rates measure(const Audit &report, size_t start, size_t end, data::Limits limits
             count(rates, d);
         }
     }
-    std::ranges::sort(classes);
+    if (!std::ranges::is_sorted(classes)) {
+        std::ranges::sort(classes);
+    }
     rates.classes = std::unique(classes.begin(), classes.end()) - classes.begin();
     return rates;
 }
