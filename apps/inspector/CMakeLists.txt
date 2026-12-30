@@ -12,15 +12,18 @@ didpix_library(apps.inspector
         include/didpix/apps/inspector/files.hpp
         include/didpix/apps/inspector/ports.hpp
         include/didpix/apps/inspector/graph.hpp
+        include/didpix/apps/inspector/quant.hpp
     SOURCES
         src/artifact.cpp
         src/files.cpp
         src/ports.cpp
         src/graph.cpp
+        src/quant.cpp
         tests/fixture.hpp
     TESTS
         tests/artifact.cpp
         tests/files.cpp
         tests/ports.cpp
         tests/graph.cpp
+        tests/quant.cpp
 )

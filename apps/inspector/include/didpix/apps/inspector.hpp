@@ -7,3 +7,4 @@
 #include <didpix/apps/inspector/files.hpp>
 #include <didpix/apps/inspector/ports.hpp>
 #include <didpix/apps/inspector/graph.hpp>
+#include <didpix/apps/inspector/quant.hpp>
