@@ -113,3 +113,11 @@ didpix_library(predict.tiles
     SOURCES src/tiles.cpp
     TESTS tests/tiles.cpp
 )
+
+didpix_declare(predict.local predict.contract predict.segment predict.spatial predict.prompt model.run img.prep)
+didpix_library(predict.local
+    PUBLIC predict.contract predict.segment predict.spatial predict.prompt model.run img.prep
+    HEADERS include/didpix/predict/local.hpp
+    SOURCES src/local.cpp src/guidance.cpp
+    TESTS tests/local.cpp
+)
