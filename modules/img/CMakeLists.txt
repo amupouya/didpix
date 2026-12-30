@@ -11,11 +11,11 @@ didpix_library(img.view
     TESTS tests/view.cpp
 )
 
-didpix_declare(img.prep img.view tensor.view buf tensor.cast)
+didpix_declare(img.prep img.view tensor.view buf tensor.cast tensor.quant)
 didpix_library(img.prep
-    PUBLIC img.view tensor.view
+    PUBLIC img.view tensor.view tensor.quant
     PRIVATE buf tensor.cast
-    HEADERS include/didpix/img/prep.hpp
+    HEADERS include/didpix/img/prep.hpp include/didpix/img/pack.hpp
     SOURCES src/prep.cpp
     TESTS tests/prep.cpp
 )
