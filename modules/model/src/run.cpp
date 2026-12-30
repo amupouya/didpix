@@ -1,4 +1,4 @@
-#include <didpix/model/run.hpp>
+#include <didpix/model/invocation.hpp>
 
 namespace didpix::model {
 tensor::View Product::read() const & {
@@ -10,13 +10,30 @@ tensor::View Product::read() const & {
 
 Result run(Session &session, std::span<const Input> inputs, std::span<const Output> outputs,
            Limits limits, Phase phase) {
-    auto plan = prepare(session.signature(), inputs, outputs, limits);
+    return Invocation(session, inputs, outputs, limits).execute(phase);
+}
+
+Invocation::Invocation(Session &session, std::span<const Input> inputs,
+                       std::span<const Output> outputs, Limits limits)
+    : session_(session), plan_(prepare(session.signature(), inputs, outputs, limits)),
+      limits_(limits) {
+    const auto &plan = plan_;
     // Enforce the worker's combined limit before allocating host outputs.
     if (const auto &gpu = session.identity().cuda;
         gpu && (plan.input_bytes > gpu->io_bytes ||
                 plan.output_bytes > gpu->io_bytes - plan.input_bytes)) {
         throw std::length_error("CUDA I/O budget exceeded");
     }
+}
+
+Result Invocation::execute(Phase phase) {
+    if (consumed_) {
+        throw std::logic_error("Model binding already consumed");
+    }
+    consumed_ = true;
+    auto &plan = plan_;
+    auto &session = session_;
+    const auto &limits = limits_;
     Result result{{}, plan.input_bytes, plan.output_bytes, plan.owned_bytes, phase, false};
     // Keep owners stable while the backend borrows their buffers.
     result.outputs.reserve(plan.outputs.size());

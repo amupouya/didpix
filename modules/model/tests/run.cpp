@@ -1,3 +1,4 @@
+#include <didpix/model/invocation.hpp>
 #include <didpix/model/run.hpp>
 #include <gtest/gtest.h>
 #include <algorithm>
@@ -18,6 +19,34 @@ tensor::View view(const std::array<T, N> &values, tensor::Shape shape) {
     return {std::as_bytes(std::span(values)), DType::f32, tensor::Layout(std::move(shape))};
 }
 } // namespace
+
+TEST(Run, ResolveOutputsBeforeFillingTheBoundInput) {
+    const auto cpu = onnx_cpu();
+    if (!cpu) {
+        GTEST_SKIP();
+    }
+    auto artifact = fixture();
+    Session session(*cpu, Graph(artifact), artifact, {{"y", "response"}, {"positive", "raw"}});
+    std::array<float, 2> x{}, bias{2, 1};
+    const std::array inputs{Input{"bias", view(bias, {2})}, Input{"x", view(x, {1, 2})}};
+    const std::array outputs{Output{"y"}};
+    EXPECT_THROW((void)Invocation(session, inputs, outputs, {.outputs = 7}), std::length_error);
+    Invocation call(session, inputs, outputs);
+    ASSERT_EQ(call.outputs().size(), 1u);
+    EXPECT_EQ(call.outputs()[0].shape, (tensor::Shape{1, 2}));
+    EXPECT_EQ(session.history().inferences, 0u);
+    x = {3, 5};
+    const auto result = call.execute();
+    const std::array<float, 2> expected{8, -4};
+    EXPECT_TRUE(
+        std::ranges::equal(result.outputs.at(0).read().flat(), std::as_bytes(std::span(expected))));
+    EXPECT_THROW((void)call.execute(), std::logic_error);
+    std::stop_source stop;
+    Invocation cancelled(session, inputs, outputs, {.stop = stop.get_token()});
+    stop.request_stop();
+    EXPECT_ANY_THROW((void)cancelled.execute());
+    EXPECT_EQ(session.history().inferences, 1u);
+}
 
 TEST(Run, ExplicitOutputOrderAndMixedOwnershipSurviveAnotherCall) {
     const auto cpu = onnx_cpu();

@@ -93,7 +93,7 @@ didpix_declare(model.run
 didpix_library(model.run
     PUBLIC model.session model.bind model.backend tensor.view
     PRIVATE io.reader model.graph model.meta tensor.layout
-    HEADERS include/didpix/model/run.hpp
+    HEADERS include/didpix/model/run.hpp include/didpix/model/invocation.hpp
     SOURCES src/run.cpp
     TESTS tests/run.cpp ${cuda_run_tests}
 )
