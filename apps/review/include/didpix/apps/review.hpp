@@ -14,3 +14,4 @@
 #include <didpix/apps/review/decision.hpp>
 #include <didpix/apps/review/audit.hpp>
 #include <didpix/apps/review/stats.hpp>
+#include <didpix/apps/review/rules.hpp>
