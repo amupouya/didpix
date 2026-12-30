@@ -9,9 +9,12 @@ didpix_library(apps.inspector
     HEADERS
         include/didpix/apps/inspector.hpp
         include/didpix/apps/inspector/artifact.hpp
+        include/didpix/apps/inspector/files.hpp
     SOURCES
         src/artifact.cpp
+        src/files.cpp
         tests/fixture.hpp
     TESTS
         tests/artifact.cpp
+        tests/files.cpp
 )
