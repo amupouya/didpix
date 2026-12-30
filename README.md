@@ -486,6 +486,9 @@ To limit a build, pass a quoted list such as
 `-DDIDPIX_COMPONENTS="geo.boxes;mask.runs"` in a separate build directory.
 CMake adds the required providers.
 
+See [Native benchmarks](benches/README.md) for per-file scenario timings,
+isolated workloads and paired comparisons.
+
 ## Contributing
 
 Start with the owning module's public header and its tests. Include a small

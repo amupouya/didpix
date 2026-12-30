@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{title}}</title>
+<style>
+:root { color-scheme:light dark; font:15px/1.5 system-ui; --line:#83929745; --good:#15917d; --bad:#d55745 }
+body { margin:3% auto; padding:0 20px; max-width:1200px }
+h1 { font-size:clamp(22px,3vw,34px); letter-spacing:-.03em; margin:0 }
+p { margin:.6em 0; max-width:90ch }
+input,select { font:inherit; border:1px solid var(--line); padding:7px; border-radius:5px }
+section { margin-top:1em; overflow:auto }
+table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums }
+td,th { text-align:right; border-bottom:1px solid var(--line); padding:.6rem; white-space:nowrap }
+td:first-child,th:first-child { text-align:left }
+td:first-child { white-space:pre-wrap; overflow-wrap:anywhere; min-width:17rem }
+small { opacity:.75; display:block }
+strong { color:var(--good) }
+.bad { color:var(--bad) }
+.bar { height:4px; background:var(--good); display:block }
+.bar.bad { background:var(--bad) }
+</style>
+<h1>{{title}}</h1>
+<p id="info"></p>
+<p id="note"></p>
+<p>Median and median absolute deviation (MAD) are in nanoseconds per operation. The change is the median paired time ratio minus one. Positive values indicate more time. Bars below each median show the repetitions relative to that case’s maximum. Small changes may be noise.</p>
+<input id="search" placeholder="Filter by file or case" aria-label="Filter">
+<select id="order" aria-label="Order"><option value="file">File</option><option value="median_ns">Highest time</option><option value="change_pct">Largest regression</option><option value="mad_ns">Highest MAD</option></select>
+<a href="results.json">Raw samples</a>
+<section><table>
+<thead><tr><th>Workload</th><th>Median</th><th>MAD</th><th>Baseline</th><th>Change</th><th>Slower pairs</th></tr></thead>
+<tbody></tbody></table></section>
+<script type="application/json" id="data">{{data}}</script>
+<script>
+const {info, rows} = JSON.parse(document.getElementById('data').textContent);
+const input = document.getElementById('search'), sort = document.getElementById('order');
+const failed = rows.filter(r => r.status !== 'passed').length;
+document.getElementById('info').textContent =
+  [rows.length + ' cases', failed + ' failed or skipped',rows.filter(r=>r.regression).length+' over budget', info.repeats + ' repetitions', info.clock + ' time', info.system].join(' · ');
+document.getElementById('note').textContent = info.clock === 'wall'
+  ? 'Scenario times include fixture setup, assertions and teardown. The first repetition is excluded.'
+  : 'Google Benchmark measures the named workload with prepared inputs. Each timed run checks its output.';
+function render() {
+  const body = document.querySelector('tbody');
+  body.replaceChildren();
+  const data = rows.filter(r => (r.file + ' ' + r.name).toLowerCase().includes(input.value.toLowerCase()));
+  data.sort((a,b) => sort.value === 'file' ? a.file.localeCompare(b.file) : (b[sort.value] ?? -Infinity) - (a[sort.value] ?? -Infinity));
+  for (const r of data) {
+    const row = body.insertRow();
+    const label = row.insertCell();
+    label.textContent = r.name;
+    const source = document.createElement('small');
+    const name = document.createElement('span');
+    name.textContent = r.file + (r.clock ? ' · ' + r.clock : '');
+    source.append(name);
+    label.append(source);
+    if (r.status !== 'passed') {
+      const status = row.insertCell();
+      status.colSpan = 5;
+      status.className = 'bad';
+      status.textContent = r.status;
+      continue;
+    }
+    for (const n of [r.median_ns,r.mad_ns,r.baseline_ns])
+      row.insertCell().textContent = n?.toLocaleString('en',{maximumFractionDigits:1}) ?? '—';
+    const spark = document.createElement('span');
+    const max = Math.max(...r.times,1);
+    spark.style.cssText = 'height:17px;display:flex;gap:2px;align-items:end;justify-content:end';
+    for (const value of r.times) {
+      const col = document.createElement('i');
+      col.style.cssText = 'width:5px;background:#15917d;height:'+Math.max(1,16*value/max)+'px';
+      col.title = Math.round(value)+' ns';
+      spark.append(col);
+    }
+    row.cells[1].append(spark);
+    const delta = row.insertCell();
+    delta.textContent = '—';
+    if (r.change_pct !== undefined) {
+      delta.textContent = r.change_pct.toFixed(1) + '%' + (r.regression ? ' · FAIL' : '');
+      if (r.regression) delta.className = 'bad';
+      const bar = document.createElement('span');
+      bar.className = 'bar' + (r.change_pct > 0 ? ' bad' : '');
+      bar.style.width = Math.min(120, Math.abs(r.change_pct)*2) + 'px';
+      delta.append(bar);
+    }
+    row.insertCell().textContent = r.slower_pairs === undefined ? '—' : r.slower_pairs+'/'+r.times.length;
+  }
+}
+input.oninput = sort.onchange = render;
+render();
+</script>
+</html>
