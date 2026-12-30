@@ -9,3 +9,4 @@
 #include <didpix/apps/playground/preview.hpp>
 #include <didpix/apps/playground/diff.hpp>
 #include <didpix/apps/playground/labels.hpp>
+#include <didpix/apps/playground/spatial.hpp>
