@@ -1,5 +1,5 @@
 #include <didpix/apps/inference/tune.hpp>
-#include <algorithm>
+#include <set>
 
 namespace didpix::apps::inference {
 
@@ -14,13 +14,14 @@ Decision tune(const predict::Profile &p, std::span<const predict::Region> rows, 
         (void)predict::probability(*policy.confidence, predict::Activation::probability);
     }
     std::vector<double> floors;
-    size_t mapped = 0;
+    floors.reserve(p.recipe.channels.size());
+    std::set<ann::ClassId> mapped;
     for (const auto &channel : p.recipe.channels) {
         auto threshold = policy.confidence.value_or(channel.threshold);
         if (channel.label) {
             if (auto it = policy.classes.find(*channel.label); it != policy.classes.end()) {
                 threshold = predict::probability(it->second, predict::Activation::probability);
-                ++mapped;
+                mapped.insert(*channel.label);
             }
             if (threshold < channel.threshold) {
                 throw std::invalid_argument("Cutoff below recorded floor requires new decoding");
@@ -28,17 +29,11 @@ Decision tune(const predict::Profile &p, std::span<const predict::Region> rows, 
         }
         floors.push_back(threshold);
     }
-    if (!policy.classes.empty()) {
-        for (auto [label, value] : policy.classes) {
-            if (!mapped || std::ranges::none_of(p.recipe.channels, [label](const auto &c) {
-                    return c.label == label;
-                })) {
-                throw std::invalid_argument("Unmapped threshold class");
-            }
-        }
+    if (mapped.size() != policy.classes.size()) {
+        throw std::invalid_argument("Unmapped threshold class");
     }
     Decision result{std::move(policy), {}, {}, {}};
-    std::vector<size_t> index;
+
     for (size_t i = 0; i < rows.size(); ++i) {
         if (stop.stop_requested()) {
             throw std::runtime_error("Tuning cancelled");
@@ -51,16 +46,26 @@ Decision tune(const predict::Profile &p, std::span<const predict::Region> rows, 
         }
         if (s.value < floors.at(s.channel)) {
             result.below.push_back(i);
-        } else {
-            index.push_back(i);
         }
     }
     if (result.below.empty()) {
         result.selection = predict::nms(rows, result.policy.nms, stop);
     } else {
         std::vector<predict::Region> eligible;
-        eligible.reserve(index.size());
-        for (auto i : index) {
+        // Preserve the original index space only when a cutoff removed rows.
+        std::vector<size_t> index;
+        index.reserve(rows.size() - result.below.size());
+        eligible.reserve(rows.size() - result.below.size());
+        auto skip = result.below.begin();
+        for (size_t i = 0; i < rows.size(); ++i) {
+            if (skip != result.below.end() && i == *skip) {
+                ++skip;
+                continue;
+            }
+            if (stop.stop_requested()) {
+                throw std::runtime_error("Tuning cancelled");
+            }
+            index.push_back(i);
             eligible.push_back(rows[i]);
         }
         auto selected = predict::nms(eligible, result.policy.nms, stop);

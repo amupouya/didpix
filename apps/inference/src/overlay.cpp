@@ -15,6 +15,9 @@ Overlay overlay(Key key, std::span<const predict::Region> rows, std::span<const 
         }
         out.contours.push_back({out.vertices.size(), points.size(), hole});
         for (auto point : points) {
+            if (stop.stop_requested()) {
+                throw std::runtime_error("Overlay cancelled");
+            }
             if (!std::isfinite(point.x) || !std::isfinite(point.y)) {
                 throw std::invalid_argument("Invalid overlay point");
             }

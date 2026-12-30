@@ -34,4 +34,11 @@ TEST(Handoff, DeniesStaleContextsWrongRowsAndUnboundedPayloads) {
     EXPECT_THROW((void)handoff(e, 0, pin, ids, none), std::invalid_argument);
 }
 
+TEST(Handoff, EmptyResultsAlsoRequireTheCurrentResourceRevision) {
+    auto b = test::saved({});
+    Pin pin{b.keys[0], {1, 2, 3, 4, 5, 6, 7, 8}, "model"};
+    Evidence evidence(std::move(b), {pin});
+    ++pin.key.revision;
+    EXPECT_THROW((void)handoff(evidence, 0, pin, {}, ann::Rejections({})), std::invalid_argument);
+}
 } // namespace didpix::apps::inference

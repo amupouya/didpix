@@ -38,19 +38,14 @@ Batch restore(predict::Profile profile, const ann::Schema &schema, std::vector<K
               std::vector<predict::Prediction> results, Timing stages, size_t limit,
               std::stop_token stop) {
     auto &r = profile.recipe;
-    const auto &runtime = profile.runtime;
-    if (keys.empty() || keys.size() != results.size() || keys.size() > limit || r.digest.empty() ||
-        r.digest != runtime.digest || r.files != runtime.files ||
-        !runtime.roles.contains(r.output.name) ||
-        runtime.roles.at(r.output.name) != r.output.role || r.output.name != r.detector.name ||
-        r.output.role != r.detector.role ||
-        r.output.axes != (r.detector.transposed ? "BFN" : "BNF") ||
-        r.input.axes != (r.packing.axes == img::Axes::chw ? "NCHW" : "NHWC") ||
-        schema.version() != profile.classes.version()) {
+    if (keys.empty() || keys.size() != results.size()) {
         throw std::invalid_argument("Inconsistent saved batch");
     }
+    if (keys.size() > limit) {
+        throw std::length_error("Saved batch limit");
+    }
     (void)stages.work();
-    profile.classes = predict::Classes(schema, r.channels, r.activation);
+    predict::validate(profile, schema);
     std::set<uint64_t> ids;
     for (size_t i = 0; i < keys.size(); ++i) {
         if (stop.stop_requested()) {
@@ -58,7 +53,7 @@ Batch restore(predict::Profile profile, const ann::Schema &schema, std::vector<K
         }
         const auto &p = results[i];
         const auto origin = p.path.origin();
-        const auto size = p.path.input();
+        const auto support = p.support();
         if (!ids.insert(p.id).second || keys[i].source != origin.source ||
             keys[i].revision != origin.revision || p.path.output().width != r.size.width ||
             p.path.output().height != r.size.height) {
@@ -76,8 +71,8 @@ Batch restore(predict::Profile profile, const ann::Schema &schema, std::vector<K
             const auto &b = item.bounds;
             if (!score || score->label != item.score.label || item.origin != origin ||
                 item.tile != p.tile ||
-                !(0 <= b.x1 && b.x1 < b.x2 && b.x2 <= size.width && 0 <= b.y1 && b.y1 < b.y2 &&
-                  b.y2 <= size.height)) {
+                !(support.x1 <= b.x1 && b.x1 < b.x2 && b.x2 <= support.x2 && support.y1 <= b.y1 &&
+                  b.y1 < b.y2 && b.y2 <= support.y2)) {
                 throw std::invalid_argument("Invalid saved detection");
             }
         }

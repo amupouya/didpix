@@ -1,6 +1,6 @@
 #pragma once
 #include <didpix/media/image.hpp>
-#include <array>
+#include <didpix/apps/inference/run.hpp>
 
 namespace didpix::apps::inference::test {
 /// Two RGB pixels encode one known row for the reshape fixture.
@@ -14,11 +14,7 @@ inline img::View pixels() {
     }();
     return image.view();
 }
-} // namespace didpix::apps::inference::test
 
-#include <didpix/apps/inference/run.hpp>
-
-namespace didpix::apps::inference::test {
 inline ann::Schema schema() {
     return {4, {{7, "cat"}, {8, "dog"}}};
 }

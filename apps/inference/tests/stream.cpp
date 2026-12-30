@@ -40,4 +40,20 @@ TEST(Stream, BackpressureRetainsOwnershipAndNewestDropIsExplicit) {
     EXPECT_THROW((void)Stream(1, 1, 0, media::Overflow::wait), std::invalid_argument);
 }
 
+TEST(Stream, VirtualCameraTransfersEveryUpstreamOrdinal) {
+    media::Live feed({media::SourceKind::pattern, "", 1, media::Overflow::wait});
+    Stream queue(42, 1, 2, media::Overflow::drop_oldest);
+    size_t lost = 0;
+    while (auto frame = feed.next()) {
+        auto status = queue.offer(std::move(*frame));
+        if (status.dropped) {
+            EXPECT_EQ(status.dropped->ordinal, lost);
+            EXPECT_EQ(status.dropped->pts, static_cast<int64_t>(lost));
+            ++lost;
+        }
+    }
+    EXPECT_EQ(feed.backlog().dropped, 0u);
+    EXPECT_EQ(lost, 8u);
+    EXPECT_EQ(queue.counts().pending, 2u);
+}
 } // namespace didpix::apps::inference

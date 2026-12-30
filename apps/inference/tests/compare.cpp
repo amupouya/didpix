@@ -22,4 +22,9 @@ TEST(Compare, TolerancesNeverExcuseMismatchedFrames) {
     EXPECT_THROW((void)compare(a, a, {}, {}, {.absolute = -1}), std::invalid_argument);
 }
 
+TEST(Compare, SharedKeysCannotHideAnUnrelatedSource) {
+    auto a = test::saved({}), b = test::saved({}, {3, 8, 7, 10});
+    b.keys = a.keys;
+    EXPECT_THROW((void)compare(a, b), std::invalid_argument);
+}
 } // namespace didpix::apps::inference

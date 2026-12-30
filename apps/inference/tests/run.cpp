@@ -24,4 +24,14 @@ TEST(Run, SavedRowsRequireTheSameClassMapSourceAndDecoder) {
     EXPECT_THROW((void)test::saved({test::region(.2)}), std::invalid_argument);
 }
 
+TEST(Run, SavedGeometryMustRemainInItsSourceSupport) {
+    auto row = test::region();
+    row.bounds.x2 = 21;
+    EXPECT_THROW((void)test::saved({row}), std::invalid_argument);
+    auto b = test::saved();
+    auto profile = *b.profile;
+    profile.recipe.detector.head.top = 2;
+    EXPECT_THROW((void)restore(profile, test::schema(), b.keys, b.predictions),
+                 std::invalid_argument);
+}
 } // namespace didpix::apps::inference

@@ -54,7 +54,9 @@ Comparison compare(const Batch &a, const Batch &b, const Policy &pa, const Polic
             throw std::runtime_error("Comparison cancelled");
         }
         const auto &x = a.predictions[i], &y = b.predictions[i];
-        if (x.tile != y.tile || x.path.origin() != y.path.origin() ||
+        if (x.tile != y.tile || x.support() != y.support() ||
+            x.path.origin().source != a.keys[i].source ||
+            x.path.origin().revision != a.keys[i].revision || x.path.origin() != y.path.origin() ||
             x.path.input().width != y.path.input().width ||
             x.path.input().height != y.path.input().height) {
             throw std::invalid_argument("Mismatched source frames");
