@@ -6,3 +6,4 @@
 #include <didpix/apps/probe/target.hpp>
 #include <didpix/apps/probe/capture.hpp>
 #include <didpix/apps/probe/layout.hpp>
+#include <didpix/apps/probe/geometry.hpp>
