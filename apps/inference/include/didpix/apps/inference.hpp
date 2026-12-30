@@ -6,3 +6,4 @@
 #include <didpix/apps/inference/source.hpp>
 #include <didpix/apps/inference/sample.hpp>
 #include <didpix/apps/inference/stream.hpp>
+#include <didpix/apps/inference/timing.hpp>

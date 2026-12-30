@@ -10,13 +10,16 @@ didpix_library(apps.inference
         include/didpix/apps/inference/source.hpp
         include/didpix/apps/inference/sample.hpp
         include/didpix/apps/inference/stream.hpp
+        include/didpix/apps/inference/timing.hpp
     SOURCES
         src/source.cpp
         src/sample.cpp
         src/stream.cpp
+        src/timing.cpp
         tests/fixture.hpp
     TESTS
         tests/source.cpp
         tests/sample.cpp
         tests/stream.cpp
+        tests/timing.cpp
 )
