@@ -20,15 +20,15 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `PickVisibleVoxels/1024` | CPU | 17.56 µs | 989.7 ns | 17.58 µs | 58,322,302 |
-| `PickVisibleVoxels/16384` | CPU | 341.77 µs | 15.42 µs | 341.73 µs | 47,939,115 |
+| `PickVisibleVoxels/1024` | CPU | 13.66 µs | 515.5 ns | 13.73 µs | 74,948,698 |
+| `PickVisibleVoxels/16384` | CPU | 292.86 µs | 21.03 µs | 292.85 µs | 55,945,554 |
 
 <details>
 <summary>Debug scenarios (1)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Cloud.VisibleVoxelRetainsOriginalPointAndAllContributorIdentities` | 63.59 µs | 731.0 ns |
+| `Cloud.VisibleVoxelRetainsOriginalPointAndAllContributorIdentities` | 67.18 µs | 8.01 µs |
 
 </details>
 
@@ -38,17 +38,17 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `CollectSnapshot/1024` | CPU | 98.36 µs | 6.38 µs | 98.35 µs | 10,410,508 |
-| `CollectSnapshot/16384` | CPU | 2.045 ms | 86.36 µs | 2.045 ms | 8,010,885 |
+| `CollectSnapshot/1024` | CPU | 71.55 µs | 4.46 µs | 71.54 µs | 14,311,694 |
+| `CollectSnapshot/16384` | CPU | 1.533 ms | 170.66 µs | 1.533 ms | 10,687,247 |
 
 <details>
 <summary>Debug scenarios (3)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Handoff.ExplicitScanRejectsPartialMembershipAndInsufficientBudgets` | 123.67 µs | 352.0 ns |
-| `Handoff.NoSilentReplacementsOrPartialQueue` | 55.73 µs | 40.0 ns |
-| `Handoff.ObjectAmbiguityAndIndependentParentRevisions` | 38.62 µs | 2.65 µs |
+| `Handoff.ExplicitScanRejectsPartialMembershipAndInsufficientBudgets` | 107.22 µs | 5.32 µs |
+| `Handoff.NoSilentReplacementsOrPartialQueue` | 45.72 µs | 89.0 ns |
+| `Handoff.ObjectAmbiguityAndIndependentParentRevisions` | 31.75 µs | 291.0 ns |
 
 </details>
 
@@ -58,20 +58,20 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `PairInventory/1024` | CPU | 461.01 µs | 25.27 µs | 461.00 µs | 2,221,189 |
-| `PairInventory/16384` | CPU | 12.156 ms | 690.66 µs | 12.156 ms | 1,347,819 |
+| `PairInventory/1024` | CPU | 351.47 µs | 18.12 µs | 351.44 µs | 2,913,482 |
+| `PairInventory/16384` | CPU | 9.052 ms | 308.06 µs | 9.052 ms | 1,810,013 |
 
 <details>
 <summary>Debug scenarios (6)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Inventory.CompetingFolderConventionsStayVisible` | 66.68 µs | 1.43 µs |
-| `Inventory.MixedPatchReportsRemovalAndAddition` | 29.50 µs | 140.0 ns |
-| `Inventory.ResolveOnlyWithCompleteStructuralEvidence` | 156.82 µs | 1.85 µs |
-| `Inventory.SameStemNeverPicksTheFirstImage` | 45.60 µs | 601.0 ns |
-| `Inventory.RefreshSharesOtherBlocksAndPreservesOriginal` | 58.41 µs | 260.0 ns |
-| `Inventory.CompetingExtensionsAndOrphanCountEveryResource` | 31.17 µs | 702.0 ns |
+| `Inventory.CompetingFolderConventionsStayVisible` | 53.82 µs | 370.0 ns |
+| `Inventory.MixedPatchReportsRemovalAndAddition` | 24.05 µs | 480.0 ns |
+| `Inventory.ResolveOnlyWithCompleteStructuralEvidence` | 138.71 µs | 15.44 µs |
+| `Inventory.SameStemNeverPicksTheFirstImage` | 36.48 µs | 611.0 ns |
+| `Inventory.RefreshSharesOtherBlocksAndPreservesOriginal` | 49.38 µs | 872.0 ns |
+| `Inventory.CompetingExtensionsAndOrphanCountEveryResource` | 31.22 µs | 6.25 µs |
 
 </details>
 
@@ -81,18 +81,18 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `ReadSnapshotPage/1024` | CPU | 69.50 µs | 6.57 µs | 69.49 µs | 14,732,956 |
-| `ReadSnapshotPage/16384` | CPU | 1.334 ms | 116.36 µs | 1.334 ms | 12,283,958 |
+| `ReadSnapshotPage/1024` | CPU | 43.23 µs | 3.82 µs | 43.22 µs | 23,689,989 |
+| `ReadSnapshotPage/16384` | CPU | 1.020 ms | 127.33 µs | 1.020 ms | 16,059,021 |
 
 <details>
 <summary>Debug scenarios (4)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Page.SparseKeysRetainDatasetAndOwningSnapshot` | 65.48 µs | 220.0 ns |
-| `Page.EmptyWindowAdvancesAndRejectsChangedInputs` | 81.57 µs | 591.0 ns |
-| `Page.MissingFileAndUnknownCoverageRemainDistinct` | 27.59 µs | 652.0 ns |
-| `Page.BoundedInvalidAndCancelledRequests` | 42.82 µs | 71.0 ns |
+| `Page.SparseKeysRetainDatasetAndOwningSnapshot` | 53.88 µs | 491.0 ns |
+| `Page.EmptyWindowAdvancesAndRejectsChangedInputs` | 73.15 µs | 9.38 µs |
+| `Page.MissingFileAndUnknownCoverageRemainDistinct` | 22.88 µs | 561.0 ns |
+| `Page.BoundedInvalidAndCancelledRequests` | 34.52 µs | 381.0 ns |
 
 </details>
 
@@ -102,20 +102,20 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `PreviewPng/32/0` | CPU | 8.82 µs | 552.5 ns | 9.00 µs | 116,104,553 |
-| `PreviewPng/512/0` | CPU | 1.142 ms | 74.71 µs | 1.142 ms | 229,586,473 |
-| `PreviewPng/32/1` | CPU | 12.21 µs | 936.1 ns | 12.21 µs | 83,862,001 |
-| `PreviewPng/512/1` | CPU | 1.286 ms | 125.68 µs | 1.286 ms | 203,852,468 |
+| `PreviewPng/32/0` | CPU | 6.41 µs | 572.1 ns | 6.41 µs | 159,680,465 |
+| `PreviewPng/512/0` | CPU | 896.98 µs | 44.19 µs | 899.83 µs | 292,250,904 |
+| `PreviewPng/32/1` | CPU | 8.12 µs | 647.1 ns | 8.12 µs | 126,063,500 |
+| `PreviewPng/512/1` | CPU | 907.08 µs | 83.10 µs | 907.09 µs | 288,998,317 |
 
 <details>
 <summary>Debug scenarios (4)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Preview.JPEGMetadataDrivesRotatedThumbnail` | 174.47 µs | 1.66 µs |
-| `Preview.DecodeOnlyVisibleAssetAndOrientOnce` | 308.59 µs | 39.74 µs |
-| `Preview.TileReadsUseSourceCoordinatesAndBoundScratch` | 208.07 µs | 5.16 µs |
-| `Preview.LinkedViewsPreserveMissingSensorsAndOriginalPoint` | 49.65 µs | 31.0 ns |
+| `Preview.JPEGMetadataDrivesRotatedThumbnail` | 180.48 µs | 18.73 µs |
+| `Preview.DecodeOnlyVisibleAssetAndOrientOnce` | 294.13 µs | 11.31 µs |
+| `Preview.TileReadsUseSourceCoordinatesAndBoundScratch` | 219.94 µs | 13.03 µs |
+| `Preview.LinkedViewsPreserveMissingSensorsAndOriginalPoint` | 51.73 µs | 5.09 µs |
 
 </details>
 
@@ -125,18 +125,18 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `IndexMultilabelGallery/1024` | CPU | 1.375 ms | 164.00 µs | 1.376 ms | 744,591 |
-| `IndexMultilabelGallery/16384` | CPU | 34.305 ms | 3.350 ms | 34.306 ms | 477,596 |
+| `IndexMultilabelGallery/1024` | CPU | 958.73 µs | 36.26 µs | 958.72 µs | 1,068,082 |
+| `IndexMultilabelGallery/16384` | CPU | 25.003 ms | 2.626 ms | 25.004 ms | 655,276 |
 
 <details>
 <summary>Debug scenarios (4)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Search.ClassCountsDoNotDuplicateMultilabelObjects` | 93.41 µs | 641.0 ns |
-| `Search.InvalidateOnlyChangedViewsAcrossRevisions` | 48.71 µs | 802.0 ns |
-| `Search.StableBoundedRankingAgreesWithFullSort` | 2.233 ms | 29.02 µs |
-| `Search.ConstantGrayImageHasZeroPerceptualHash` | 63.89 µs | 511.0 ns |
+| `Search.ClassCountsDoNotDuplicateMultilabelObjects` | 106.92 µs | 3.33 µs |
+| `Search.InvalidateOnlyChangedViewsAcrossRevisions` | 48.09 µs | 2.06 µs |
+| `Search.StableBoundedRankingAgreesWithFullSort` | 1.974 ms | 53.48 µs |
+| `Search.ConstantGrayImageHasZeroPerceptualHash` | 59.38 µs | 1.33 µs |
 
 </details>
 

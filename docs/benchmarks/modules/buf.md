@@ -20,20 +20,20 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `CheckDisjointRanges/64` | CPU | 92.1 ns | 1.3 ns | 92.2 ns | 1,390,246,127 |
-| `CheckDisjointRanges/4096` | CPU | 4.81 µs | 111.4 ns | 4.80 µs | 1,704,815,859 |
+| `CheckDisjointRanges/64` | CPU | 73.3 ns | 9.4 ns | 73.3 ns | 1,746,012,399 |
+| `CheckDisjointRanges/4096` | CPU | 3.93 µs | 706.6 ns | 3.93 µs | 2,083,400,878 |
 
 <details>
 <summary>Debug scenarios (6)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Alias.MatchesAnIndependentByteMembershipTableForAllSubranges` | 1.190 ms | 3.63 µs |
-| `Alias.CrossTypeContactDetectsASingleSharedByte` | 12.81 µs | 1.88 µs |
-| `Alias.IndependentAllocationsDoNotOverlap` | 40.02 µs | 421.0 ns |
-| `Alias.FootprintIncludesGapsAndExcludesTheUnusedTail` | 4.78 µs | 321.0 ns |
-| `Output.RestrictsWritableCapacityWithoutTouchingTheTail` | 8.47 µs | 301.0 ns |
-| `Output.ExactBatchRejectsMismatchedAndAliasedDestinations` | 16.53 µs | 209.0 ns |
+| `Alias.MatchesAnIndependentByteMembershipTableForAllSubranges` | 1.247 ms | 21.41 µs |
+| `Alias.CrossTypeContactDetectsASingleSharedByte` | 14.36 µs | 3.68 µs |
+| `Alias.IndependentAllocationsDoNotOverlap` | 47.98 µs | 2.38 µs |
+| `Alias.FootprintIncludesGapsAndExcludesTheUnusedTail` | 5.03 µs | 612.0 ns |
+| `Output.RestrictsWritableCapacityWithoutTouchingTheTail` | 8.27 µs | 1.33 µs |
+| `Output.ExactBatchRejectsMismatchedAndAliasedDestinations` | 12.78 µs | 321.0 ns |
 
 </details>
 
@@ -43,20 +43,20 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `PlanBatches/1024` | CPU | 5.8 ns | 0.1 ns | 5.8 ns | 177,783,490,912 |
-| `PlanBatches/1048576` | CPU | 6.16 µs | 374.0 ns | 6.17 µs | 170,188,978,748 |
+| `PlanBatches/1024` | CPU | 6.2 ns | 0.9 ns | 6.2 ns | 165,081,169,837 |
+| `PlanBatches/1048576` | CPU | 6.34 µs | 878.1 ns | 6.34 µs | 165,418,756,841 |
 
 <details>
 <summary>Debug scenarios (6)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Batch.AppliesBothLimitsAndFixedOverhead` | 15.40 µs | 61.0 ns |
-| `Batch.LargeCountsDoNotRequireAFullSizeProduct` | 6.70 µs | 39.0 ns |
-| `Batch.MatchesAnIncrementalBudgetOracle` | 2.207 ms | 11.44 µs |
-| `Batch.ProcessesAnUnevenDatasetWithinCallerStorage` | 11.577 ms | 262.93 µs |
-| `Workspace.VerifiesExactWorstCaseAndOverflow` | 42.25 µs | 741.0 ns |
-| `Workspace.EveryStartingOffsetFitsWithWorstCaseSlack` | 31.99 µs | 20.0 ns |
+| `Batch.AppliesBothLimitsAndFixedOverhead` | 12.44 µs | 751.0 ns |
+| `Batch.LargeCountsDoNotRequireAFullSizeProduct` | 5.93 µs | 551.0 ns |
+| `Batch.MatchesAnIncrementalBudgetOracle` | 2.562 ms | 548.91 µs |
+| `Batch.ProcessesAnUnevenDatasetWithinCallerStorage` | 12.825 ms | 14.26 µs |
+| `Workspace.VerifiesExactWorstCaseAndOverflow` | 41.91 µs | 3.93 µs |
+| `Workspace.EveryStartingOffsetFitsWithWorstCaseSlack` | 36.60 µs | 1.08 µs |
 
 </details>
 
@@ -66,19 +66,19 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `CheckedShapes/64` | CPU | 458.5 ns | 33.7 ns | 458.5 ns | 139,575,913 |
-| `CheckedShapes/4096` | CPU | 28.18 µs | 1.35 µs | 28.18 µs | 145,351,942 |
+| `CheckedShapes/64` | CPU | 382.4 ns | 12.2 ns | 382.6 ns | 167,361,677 |
+| `CheckedShapes/4096` | CPU | 23.37 µs | 1.36 µs | 23.37 µs | 175,250,301 |
 
 <details>
 <summary>Debug scenarios (5)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Size.ExactArithmeticAtTheLimit` | 15.63 µs | 21.0 ns |
-| `Size.ScalarEmptyAndOverflowingShapes` | 7.89 µs | 240.0 ns |
-| `Size.RoundingHandlesAnAlignedMaximumWithoutAddingPadding` | 15.79 µs | 69.0 ns |
-| `Range.SliceAliasesOnlyTheRequestedElements` | 4.38 µs | 141.0 ns |
-| `Range.ChecksBoundsBeforeAddingOffsets` | 14.10 µs | 200.0 ns |
+| `Size.ExactArithmeticAtTheLimit` | 15.94 µs | 2.97 µs |
+| `Size.ScalarEmptyAndOverflowingShapes` | 8.47 µs | 1.23 µs |
+| `Size.RoundingHandlesAnAlignedMaximumWithoutAddingPadding` | 15.82 µs | 1.83 µs |
+| `Range.SliceAliasesOnlyTheRequestedElements` | 4.60 µs | 991.0 ns |
+| `Range.ChecksBoundsBeforeAddingOffsets` | 16.45 µs | 1.34 µs |
 
 </details>
 
@@ -88,24 +88,24 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `ViewStrided/64` | CPU | 57.1 ns | 1.6 ns | 57.1 ns | 1,121,127,699 |
-| `ViewStrided/4096` | CPU | 2.71 µs | 30.2 ns | 2.71 µs | 1,511,227,083 |
+| `ViewStrided/64` | CPU | 47.0 ns | 3.1 ns | 47.0 ns | 1,360,586,581 |
+| `ViewStrided/4096` | CPU | 2.42 µs | 330.6 ns | 2.42 µs | 1,694,614,279 |
 
 <details>
 <summary>Debug scenarios (10)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Storage.VerifiesByteCapacityAndAddressBeforeTypedAccess` | 15.89 µs | 461.0 ns |
-| `View.CompactLayoutIsBorrowedAndMetadataIsCopied` | 14.15 µs | 99.0 ns |
-| `View.ReadOnlyAccessCannotEscalateOrBorrowATemporaryContainer` | 11.77 µs | 3.90 µs |
-| `View.OwnerRetainedAcrossDeferredUse` | 5.89 µs | 110.0 ns |
-| `View.PaddedReversedRowsKeepSentinels` | 8.52 µs | 80.0 ns |
-| `View.ScalarEmptyAndSingletonAxes` | 16.52 µs | 49.0 ns |
-| `View.RejectsOverrunOverflowAndWritableAlias` | 38.38 µs | 1.42 µs |
-| `View.RejectsOversizedLogicalCountsEvenWithRepeatedAddresses` | 12.60 µs | 251.0 ns |
-| `View.PermutedVolumeAgreesWithEnumeratedSourceIndices` | 8.16 µs | 190.0 ns |
-| `View.EveryAcceptedSmallWritableLayoutHasDistinctAddresses` | 791.51 µs | 120.0 ns |
+| `Storage.VerifiesByteCapacityAndAddressBeforeTypedAccess` | 15.65 µs | 2.72 µs |
+| `View.CompactLayoutIsBorrowedAndMetadataIsCopied` | 14.22 µs | 2.27 µs |
+| `View.ReadOnlyAccessCannotEscalateOrBorrowATemporaryContainer` | 8.29 µs | 1.63 µs |
+| `View.OwnerRetainedAcrossDeferredUse` | 6.46 µs | 761.0 ns |
+| `View.PaddedReversedRowsKeepSentinels` | 10.92 µs | 1.69 µs |
+| `View.ScalarEmptyAndSingletonAxes` | 17.26 µs | 3.21 µs |
+| `View.RejectsOverrunOverflowAndWritableAlias` | 37.01 µs | 8.16 µs |
+| `View.RejectsOversizedLogicalCountsEvenWithRepeatedAddresses` | 12.62 µs | 2.54 µs |
+| `View.PermutedVolumeAgreesWithEnumeratedSourceIndices` | 8.85 µs | 1.57 µs |
+| `View.EveryAcceptedSmallWritableLayoutHasDistinctAddresses` | 868.90 µs | 72.09 µs |
 
 </details>
 

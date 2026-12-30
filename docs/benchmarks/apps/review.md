@@ -20,17 +20,17 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `LookupReviewedRows/1024` | CPU | 3.40 µs | 367.2 ns | 3.41 µs | 301,154,011 |
-| `LookupReviewedRows/16384` | CPU | 49.48 µs | 1.41 µs | 49.48 µs | 331,154,171 |
+| `LookupReviewedRows/1024` | CPU | 2.19 µs | 136.5 ns | 2.19 µs | 468,512,497 |
+| `LookupReviewedRows/16384` | CPU | 41.10 µs | 5.20 µs | 41.51 µs | 398,599,889 |
 
 <details>
 <summary>Debug scenarios (3)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Audit.TraceOriginalCellThroughCorrectionAndPreserveOmissions` | 65.88 µs | 912.0 ns |
-| `Audit.RejectDuplicateOrForeignVisitsAndFindingIds` | 64.64 µs | 4.46 µs |
-| `Audit.RejectModifiedEligibilityAndInflatedBudget` | 36.10 µs | 862.0 ns |
+| `Audit.TraceOriginalCellThroughCorrectionAndPreserveOmissions` | 81.70 µs | 12.05 µs |
+| `Audit.RejectDuplicateOrForeignVisitsAndFindingIds` | 55.37 µs | 3.14 µs |
+| `Audit.RejectModifiedEligibilityAndInflatedBudget` | 32.21 µs | 791.0 ns |
 
 </details>
 
@@ -40,16 +40,16 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `EstimateFromHistory/4096` | CPU | 4.47 µs | 49.7 ns | 4.47 µs | 915,473,383 |
-| `EstimateFromHistory/65536` | CPU | 72.54 µs | 1.80 µs | 72.54 µs | 903,401,551 |
+| `EstimateFromHistory/4096` | CPU | 3.02 µs | 163.4 ns | 3.02 µs | 1,354,721,309 |
+| `EstimateFromHistory/65536` | CPU | 49.22 µs | 3.27 µs | 49.22 µs | 1,331,388,310 |
 
 <details>
 <summary>Debug scenarios (2)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Budget.EstimateFromHistoryOrExplicitRate` | 4.11 µs | 110.0 ns |
-| `Budget.FullWidthAndInvalidInputs` | 13.93 µs | 350.0 ns |
+| `Budget.EstimateFromHistoryOrExplicitRate` | 3.94 µs | 161.0 ns |
+| `Budget.FullWidthAndInvalidInputs` | 12.61 µs | 231.0 ns |
 
 </details>
 
@@ -59,17 +59,17 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `RecordCorrections/4096` | CPU | 681.31 µs | 23.64 µs | 681.24 µs | 6,011,980 |
-| `RecordCorrections/65536` | CPU | 11.365 ms | 183.91 µs | 11.365 ms | 5,766,539 |
+| `RecordCorrections/4096` | CPU | 545.37 µs | 9.16 µs | 545.35 µs | 7,510,506 |
+| `RecordCorrections/65536` | CPU | 8.308 ms | 405.15 µs | 8.454 ms | 7,888,582 |
 
 <details>
 <summary>Debug scenarios (3)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Decision.CorrectionKeepsPriorApprovalInHistoryOnly` | 24.28 µs | 431.0 ns |
-| `Decision.ModelAndAnchorAreEvidenceOnly` | 21.10 µs | 311.0 ns |
-| `Decision.InvalidOverlapPolicyCannotBeRecorded` | 8.44 µs | 11.0 ns |
+| `Decision.CorrectionKeepsPriorApprovalInHistoryOnly` | 28.38 µs | 31.0 ns |
+| `Decision.ModelAndAnchorAreEvidenceOnly` | 20.76 µs | 2.29 µs |
+| `Decision.InvalidOverlapPolicyCannotBeRecorded` | 8.36 µs | 1.06 µs |
 
 </details>
 
@@ -79,24 +79,24 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `MatchReviewedBoxes/1024` | CPU | 304.74 µs | 17.61 µs | 304.72 µs | 3,360,237 |
-| `MatchReviewedBoxes/8192` | CPU | 2.859 ms | 401.72 µs | 2.859 ms | 2,865,523 |
-| `ReconcileRows/512` | CPU | 174.32 µs | 8.75 µs | 174.30 µs | 2,937,169 |
-| `ReconcileRows/4096` | CPU | 1.557 ms | 289.81 µs | 1.557 ms | 2,630,250 |
-| `ReviewAtlas` | CPU | 1.006 s | 24.001 ms | 1.006 s | 36,121 |
+| `MatchReviewedBoxes/1024` | CPU | 231.76 µs | 21.14 µs | 231.74 µs | 4,418,335 |
+| `MatchReviewedBoxes/8192` | CPU | 2.318 ms | 95.89 µs | 2.318 ms | 3,534,209 |
+| `ReconcileRows/512` | CPU | 130.05 µs | 7.71 µs | 130.13 µs | 3,936,846 |
+| `ReconcileRows/4096` | CPU | 1.181 ms | 233.79 µs | 1.181 ms | 3,468,635 |
+| `ReviewAtlas` | CPU | 843.800 ms | 37.954 ms | 850.629 ms | 43,061 |
 
 <details>
 <summary>Debug scenarios (7)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Match.SameBoxDifferentClassReachesReview` | 36.38 µs | 992.0 ns |
-| `Match.ExactClassFirstAndResidualGeometryUsesSharedBudget` | 52.73 µs | 1.56 µs |
-| `Match.UnpairedAndMalformedObjects` | 15.59 µs | 302.0 ns |
-| `Match.StableIdentitiesResolveTiesAndRejectDuplicateRevisions` | 22.29 µs | 80.0 ns |
-| `Match.OneSidedResidualsKeepScoreOrderAndUseOneInputBuffer` | 42.93 µs | 451.0 ns |
-| `Match.VerticalClassDisagreementsKeepIdentitiesAndSharedPairLimit` | 2.205 ms | 37.02 µs |
-| `Match.ProjectionCannotHideUnionOverflowOnDisjointBoxes` | 106.03 µs | 301.0 ns |
+| `Match.SameBoxDifferentClassReachesReview` | 34.66 µs | 1.07 µs |
+| `Match.ExactClassFirstAndResidualGeometryUsesSharedBudget` | 55.38 µs | 3.46 µs |
+| `Match.UnpairedAndMalformedObjects` | 14.40 µs | 542.0 ns |
+| `Match.StableIdentitiesResolveTiesAndRejectDuplicateRevisions` | 20.72 µs | 1.94 µs |
+| `Match.OneSidedResidualsKeepScoreOrderAndUseOneInputBuffer` | 37.90 µs | 852.0 ns |
+| `Match.VerticalClassDisagreementsKeepIdentitiesAndSharedPairLimit` | 2.315 ms | 106.04 µs |
+| `Match.ProjectionCannotHideUnionOverflowOnDisjointBoxes` | 104.29 µs | 3.64 µs |
 
 </details>
 
@@ -106,16 +106,16 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `ResolveIndependentOpinions/4096` | CPU | 1.174 ms | 43.81 µs | 1.174 ms | 3,489,342 |
-| `ResolveIndependentOpinions/65536` | CPU | 18.271 ms | 604.43 µs | 18.271 ms | 3,586,822 |
+| `ResolveIndependentOpinions/4096` | CPU | 696.61 µs | 5.11 µs | 696.58 µs | 5,879,928 |
+| `ResolveIndependentOpinions/65536` | CPU | 12.842 ms | 1.758 ms | 12.842 ms | 5,103,297 |
 
 <details>
 <summary>Debug scenarios (2)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Passes.PreserveMinorityEvenWhenMajorityDisagreesWithReference` | 38.12 µs | 881.0 ns |
-| `Passes.AbsenceIsAVoteButDuplicateReviewersAreNot` | 12.64 µs | 340.0 ns |
+| `Passes.PreserveMinorityEvenWhenMajorityDisagreesWithReference` | 51.15 µs | 681.0 ns |
+| `Passes.AbsenceIsAVoteButDuplicateReviewersAreNot` | 14.77 µs | 2.71 µs |
 
 </details>
 
@@ -125,19 +125,19 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `SampleQueue/64/0` | CPU | 4.15 µs | 378.4 ns | 4.15 µs | 15,423,737 |
-| `SampleQueue/4096/0` | CPU | 169.09 µs | 1.21 µs | 169.10 µs | 24,223,073 |
-| `SampleQueue/64/1` | CPU | 4.32 µs | 273.9 ns | 4.32 µs | 14,814,961 |
-| `SampleQueue/4096/1` | CPU | 197.91 µs | 13.46 µs | 197.90 µs | 20,696,211 |
+| `SampleQueue/64/0` | CPU | 3.18 µs | 207.8 ns | 3.18 µs | 20,149,757 |
+| `SampleQueue/4096/0` | CPU | 135.36 µs | 3.10 µs | 135.36 µs | 30,259,853 |
+| `SampleQueue/64/1` | CPU | 3.21 µs | 107.1 ns | 3.21 µs | 19,928,034 |
+| `SampleQueue/4096/1` | CPU | 163.09 µs | 20.03 µs | 163.07 µs | 25,114,911 |
 
 <details>
 <summary>Debug scenarios (3)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Queue.SameAuditAcrossModesAndReorderedInputs` | 666.44 µs | 8.46 µs |
-| `Queue.CorrelatedRowsWaitUntilDistinctGroupsAreUsed` | 44.91 µs | 751.0 ns |
-| `Queue.BoundedDiversityAndMissingQuota` | 85.43 µs | 4.15 µs |
+| `Queue.SameAuditAcrossModesAndReorderedInputs` | 573.33 µs | 87.03 µs |
+| `Queue.CorrelatedRowsWaitUntilDistinctGroupsAreUsed` | 41.94 µs | 4.18 µs |
+| `Queue.BoundedDiversityAndMissingQuota` | 74.43 µs | 8.05 µs |
 
 </details>
 
@@ -147,20 +147,20 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `RankFlaggedSamples/1024` | CPU | 35.41 µs | 888.8 ns | 35.41 µs | 28,914,635 |
-| `RankFlaggedSamples/16384` | CPU | 1.141 ms | 70.56 µs | 1.141 ms | 14,362,825 |
-| `RankCohorts/65536/0` | CPU | 24.895 ms | 3.599 ms | 24.897 ms | 2,632,529 |
-| `RankCohorts/65536/1` | CPU | 29.916 ms | 5.129 ms | 29.916 ms | 2,190,651 |
+| `RankFlaggedSamples/1024` | CPU | 34.26 µs | 2.11 µs | 34.26 µs | 29,889,528 |
+| `RankFlaggedSamples/16384` | CPU | 803.44 µs | 128.10 µs | 803.40 µs | 20,392,209 |
+| `RankCohorts/65536/0` | CPU | 21.088 ms | 1.636 ms | 21.087 ms | 3,107,715 |
+| `RankCohorts/65536/1` | CPU | 24.128 ms | 2.039 ms | 24.127 ms | 2,716,163 |
 
 <details>
 <summary>Debug scenarios (4)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Rank.TiesMissingAndFrozenRows` | 28.17 µs | 672.0 ns |
-| `Rank.ShuffledPartialEvidenceResumesCanonicalOrderAndChecksRevisions` | 47.22 µs | 301.0 ns |
-| `Rank.CompareShuffledCohortsWithIndependentPairCounts` | 11.456 ms | 26.59 µs |
-| `Rank.RejectAmbiguousAndMalformedEvidence` | 60.82 µs | 3.76 µs |
+| `Rank.TiesMissingAndFrozenRows` | 26.29 µs | 761.0 ns |
+| `Rank.ShuffledPartialEvidenceResumesCanonicalOrderAndChecksRevisions` | 42.64 µs | 482.0 ns |
+| `Rank.CompareShuffledCohortsWithIndependentPairCounts` | 10.353 ms | 64.09 µs |
+| `Rank.RejectAmbiguousAndMalformedEvidence` | 66.04 µs | 1.21 µs |
 
 </details>
 
@@ -170,16 +170,16 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `ResumeReviewQueue/1024` | CPU | 19.58 µs | 1.55 µs | 19.58 µs | 52,295,372 |
-| `ResumeReviewQueue/16384` | CPU | 491.62 µs | 76.08 µs | 491.28 µs | 33,326,705 |
+| `ResumeReviewQueue/1024` | CPU | 17.39 µs | 376.7 ns | 17.39 µs | 58,869,629 |
+| `ResumeReviewQueue/16384` | CPU | 374.64 µs | 75.15 µs | 374.64 µs | 43,732,861 |
 
 <details>
 <summary>Debug scenarios (2)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Resume.PinQueueAndSampleUntilHostCommits` | 32.60 µs | 221.0 ns |
-| `Resume.StopAtUnknownOrOverBudgetWithoutOverflow` | 19.92 µs | 321.0 ns |
+| `Resume.PinQueueAndSampleUntilHostCommits` | 30.70 µs | 2.09 µs |
+| `Resume.StopAtUnknownOrOverBudgetWithoutOverflow` | 19.71 µs | 2.39 µs |
 
 </details>
 
@@ -189,17 +189,17 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `InferClassCorrections/1024` | CPU | 286.52 µs | 19.46 µs | 286.50 µs | 3,573,970 |
-| `InferClassCorrections/16384` | CPU | 10.006 ms | 1.080 ms | 10.006 ms | 1,637,404 |
+| `InferClassCorrections/1024` | CPU | 234.38 µs | 18.72 µs | 234.36 µs | 4,369,017 |
+| `InferClassCorrections/16384` | CPU | 6.876 ms | 907.25 µs | 6.875 ms | 2,382,869 |
 
 <details>
 <summary>Debug scenarios (3)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Rules.OneExamplePerBurstAndNoFrozenImpact` | 74.08 µs | 59.0 ns |
-| `Rules.ExcludeAuditAndNeverLearnFromOneCorrection` | 99.10 µs | 361.0 ns |
-| `Rules.RespectCancellationAndOutputCaps` | 63.21 µs | 110.0 ns |
+| `Rules.OneExamplePerBurstAndNoFrozenImpact` | 72.72 µs | 2.98 µs |
+| `Rules.ExcludeAuditAndNeverLearnFromOneCorrection` | 91.52 µs | 12.77 µs |
+| `Rules.RespectCancellationAndOutputCaps` | 58.19 µs | 7.99 µs |
 
 </details>
 
@@ -209,16 +209,16 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `IndexReviewEligibility/4096` | CPU | 658.12 µs | 43.30 µs | 658.59 µs | 6,223,822 |
-| `IndexReviewEligibility/65536` | CPU | 15.269 ms | 705.09 µs | 15.270 ms | 4,292,048 |
+| `IndexReviewEligibility/4096` | CPU | 542.00 µs | 85.61 µs | 541.97 µs | 7,557,200 |
+| `IndexReviewEligibility/65536` | CPU | 13.870 ms | 2.076 ms | 13.870 ms | 4,725,026 |
 
 <details>
 <summary>Debug scenarios (2)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Scope.EligibilityIsExplicit` | 30.37 µs | 141.0 ns |
-| `Scope.ConfirmedBurstsRemainExpandable` | 20.37 µs | 230.0 ns |
+| `Scope.EligibilityIsExplicit` | 27.80 µs | 1.61 µs |
+| `Scope.ConfirmedBurstsRemainExpandable` | 19.09 µs | 280.0 ns |
 
 </details>
 
@@ -228,19 +228,19 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `MeasureSensorResiduals/4096` | CPU | 494.70 µs | 21.72 µs | 494.67 µs | 8,279,723 |
-| `MeasureSensorResiduals/65536` | CPU | 7.670 ms | 201.08 µs | 7.670 ms | 8,544,153 |
-| `MeasureSensorResiduals/262144` | CPU | 32.162 ms | 1.679 ms | 32.188 ms | 8,150,698 |
-| `MeasureSensorGaps/262144` | CPU | 18.850 ms | 702.57 µs | 18.851 ms | 13,906,483 |
+| `MeasureSensorResiduals/4096` | CPU | 452.16 µs | 50.56 µs | 452.12 µs | 9,058,756 |
+| `MeasureSensorResiduals/65536` | CPU | 6.728 ms | 100.58 µs | 6.728 ms | 9,741,287 |
+| `MeasureSensorResiduals/262144` | CPU | 27.168 ms | 966.35 µs | 27.167 ms | 9,649,153 |
+| `MeasureSensorGaps/262144` | CPU | 17.733 ms | 2.024 ms | 17.734 ms | 14,782,502 |
 
 <details>
 <summary>Debug scenarios (3)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Spatial.ResidualsAndHumanOcclusionSurviveBlockBoundary` | 319.98 µs | 13.62 µs |
-| `Spatial.BehindAndMissingDoNotCreateDepthEvidence` | 17.19 µs | 39.0 ns |
-| `Spatial.DepthUsesMetricCameraFrameOnlyForVisiblePoints` | 575.16 µs | 19.92 µs |
+| `Spatial.ResidualsAndHumanOcclusionSurviveBlockBoundary` | 290.12 µs | 952.0 ns |
+| `Spatial.BehindAndMissingDoNotCreateDepthEvidence` | 14.56 µs | 121.0 ns |
+| `Spatial.DepthUsesMetricCameraFrameOnlyForVisiblePoints` | 505.03 µs | 29.53 µs |
 
 </details>
 
@@ -250,19 +250,19 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `SummarizeVisits/1024` | CPU | 10.23 µs | 962.3 ns | 10.23 µs | 100,125,091 |
-| `SummarizeVisits/16384` | CPU | 347.29 µs | 31.35 µs | 347.30 µs | 47,176,980 |
+| `SummarizeVisits/1024` | CPU | 7.98 µs | 1.24 µs | 7.98 µs | 128,280,908 |
+| `SummarizeVisits/16384` | CPU | 328.29 µs | 126.67 µs | 328.26 µs | 49,907,310 |
 
 <details>
 <summary>Debug scenarios (5)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Stats.SeparateAuditAndIncludeCleanTime` | 81.10 µs | 802.0 ns |
-| `Stats.CountRepeatedCategoriesAcrossUnorderedVisits` | 114.36 µs | 662.0 ns |
-| `Stats.NoComparisonForPartialOrUnequalSpending` | 205.79 µs | 2.91 µs |
-| `Stats.TimeOverflowIsReported` | 50.37 µs | 340.0 ns |
-| `Stats.ExcludedCohortsMustReferToTheSameSamples` | 76.45 µs | 672.0 ns |
+| `Stats.SeparateAuditAndIncludeCleanTime` | 73.91 µs | 230.0 ns |
+| `Stats.CountRepeatedCategoriesAcrossUnorderedVisits` | 110.51 µs | 7.75 µs |
+| `Stats.NoComparisonForPartialOrUnequalSpending` | 205.30 µs | 20.61 µs |
+| `Stats.TimeOverflowIsReported` | 57.78 µs | 12.37 µs |
+| `Stats.ExcludedCohortsMustReferToTheSameSamples` | 87.99 µs | 20.66 µs |
 
 </details>
 

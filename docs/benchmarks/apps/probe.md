@@ -20,17 +20,17 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `EstimateChannelScaling/65536` | CPU | 1.548 ms | 31.16 µs | 1.550 ms | 42,325,339 |
-| `EstimateChannelScaling/1048576` | CPU | 24.109 ms | 333.26 µs | 24.109 ms | 43,492,621 |
+| `EstimateChannelScaling/65536` | CPU | 1.226 ms | 38.10 µs | 1.228 ms | 53,470,438 |
+| `EstimateChannelScaling/1048576` | CPU | 20.562 ms | 759.78 µs | 20.563 ms | 50,995,503 |
 
 <details>
 <summary>Debug scenarios (3)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Affine.IdentifyReverseChannelsAndOutputPadding` | 19.70 µs | 40.0 ns |
-| `Affine.FlatEvidenceIsInsufficient` | 14.72 µs | 40.0 ns |
-| `Affine.NegativeStrideAndNonfiniteSample` | 16.24 µs | 131.0 ns |
+| `Affine.IdentifyReverseChannelsAndOutputPadding` | 24.43 µs | 301.0 ns |
+| `Affine.FlatEvidenceIsInsufficient` | 14.39 µs | 1.03 µs |
+| `Affine.NegativeStrideAndNonfiniteSample` | 15.00 µs | 230.0 ns |
 
 </details>
 
@@ -40,16 +40,16 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `InspectNpyInput/65536` | CPU | 1.064 ms | 11.68 µs | 1.064 ms | 61,588,312 |
-| `InspectNpyInput/1048576` | CPU | 17.268 ms | 562.81 µs | 17.268 ms | 60,723,285 |
+| `InspectNpyInput/65536` | CPU | 849.37 µs | 11.90 µs | 849.35 µs | 77,158,321 |
+| `InspectNpyInput/1048576` | CPU | 14.155 ms | 159.25 µs | 14.155 ms | 74,076,868 |
 
 <details>
 <summary>Debug scenarios (2)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Capture.NumericNpyAndWrongCapturePoint` | 44.77 µs | 1.34 µs |
-| `Capture.KnownPerChannelQuantization` | 32.37 µs | 111.0 ns |
+| `Capture.NumericNpyAndWrongCapturePoint` | 57.97 µs | 9.61 µs |
+| `Capture.KnownPerChannelQuantization` | 45.27 µs | 7.43 µs |
 
 </details>
 
@@ -59,16 +59,16 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `VerifyHeldInput/65536` | CPU | 2.030 ms | 61.51 µs | 2.030 ms | 32,287,128 |
-| `VerifyHeldInput/1048576` | CPU | 31.331 ms | 1.301 ms | 31.331 ms | 33,467,552 |
+| `VerifyHeldInput/65536` | CPU | 1.424 ms | 75.83 µs | 1.424 ms | 46,036,683 |
+| `VerifyHeldInput/1048576` | CPU | 24.159 ms | 1.480 ms | 24.583 ms | 43,403,863 |
 
 <details>
 <summary>Debug scenarios (2)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Check.FailDoubleScaleOnHeldInput` | 594.60 µs | 160.0 ns |
-| `Check.RejectUnrelatedSourceStaleProfileAndPredictionOnly` | 620.32 µs | 10.11 µs |
+| `Check.FailDoubleScaleOnHeldInput` | 606.25 µs | 22.01 µs |
+| `Check.RejectUnrelatedSourceStaleProfileAndPredictionOnly` | 588.85 µs | 29.48 µs |
 
 </details>
 
@@ -78,17 +78,17 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `DiffProbe/1024` | CPU | 29.33 µs | 2.16 µs | 29.33 µs | 34,914,507 |
-| `DiffProbe/65536` | CPU | 1.833 ms | 99.25 µs | 1.833 ms | 35,744,238 |
+| `DiffProbe/1024` | CPU | 22.63 µs | 1.31 µs | 22.62 µs | 45,257,541 |
+| `DiffProbe/65536` | CPU | 1.489 ms | 77.85 µs | 1.496 ms | 44,022,388 |
 
 <details>
 <summary>Debug scenarios (3)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Diff.ExtraScaleIsSupportedOnlyByVaryingSignals` | 21.85 µs | 251.0 ns |
-| `Diff.EqualPixelsInDifferentOrders` | 21.15 µs | 290.0 ns |
-| `Diff.MixedNumericRepresentationsPreserveTheSameMismatch` | 1.473 ms | 22.45 µs |
+| `Diff.ExtraScaleIsSupportedOnlyByVaryingSignals` | 22.58 µs | 3.52 µs |
+| `Diff.EqualPixelsInDifferentOrders` | 20.04 µs | 30.0 ns |
+| `Diff.MixedNumericRepresentationsPreserveTheSameMismatch` | 1.458 ms | 14.53 µs |
 
 </details>
 
@@ -98,16 +98,16 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `GenerateOpenCvRecipes/1024` | CPU | 8.112 ms | 872.48 µs | 8.112 ms | 126,238 |
-| `GenerateOpenCvRecipes/16384` | CPU | 122.971 ms | 7.352 ms | 122.985 ms | 133,235 |
+| `GenerateOpenCvRecipes/1024` | CPU | 6.893 ms | 322.48 µs | 6.892 ms | 148,564 |
+| `GenerateOpenCvRecipes/16384` | CPU | 101.278 ms | 8.886 ms | 101.282 ms | 161,773 |
 
 <details>
 <summary>Debug scenarios (2)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Export.GuardAmbiguityAndUnsupportedInputs` | 42.03 µs | 231.0 ns |
-| `Export.FixedNearestCropEmitsBothBackends` | 60.62 µs | 551.0 ns |
+| `Export.GuardAmbiguityAndUnsupportedInputs` | 37.90 µs | 2.72 µs |
+| `Export.FixedNearestCropEmitsBothBackends` | 52.90 µs | 1.78 µs |
 
 </details>
 
@@ -117,16 +117,16 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `RenderLetterbox/512` | CPU | 312.14 µs | 18.99 µs | 312.14 µs | 839,826,658 |
-| `RenderLetterbox/2048` | CPU | 5.713 ms | 133.24 µs | 5.714 ms | 734,116,003 |
+| `RenderLetterbox/512` | CPU | 307.51 µs | 55.94 µs | 307.52 µs | 852,477,191 |
+| `RenderLetterbox/2048` | CPU | 5.741 ms | 789.65 µs | 5.741 ms | 730,623,888 |
 
 <details>
 <summary>Debug scenarios (2)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Geometry.OddPaddingAndCentralCropUseActualRoundedExtents` | 22.76 µs | 501.0 ns |
-| `Geometry.RenderActualCropAndLimitWorkspace` | 39.67 µs | 91.0 ns |
+| `Geometry.OddPaddingAndCentralCropUseActualRoundedExtents` | 26.60 µs | 712.0 ns |
+| `Geometry.RenderActualCropAndLimitWorkspace` | 47.61 µs | 1.10 µs |
 
 </details>
 
@@ -136,19 +136,19 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `RecoverPreprocessing/224` | CPU | 5.670 ms | 516.48 µs | 5.670 ms | 8,848,675 |
-| `RecoverPreprocessing/640` | CPU | 43.597 ms | 771.38 µs | 43.598 ms | 9,395,137 |
+| `RecoverPreprocessing/224` | CPU | 4.586 ms | 251.09 µs | 4.586 ms | 10,940,922 |
+| `RecoverPreprocessing/640` | CPU | 37.730 ms | 1.529 ms | 37.729 ms | 10,856,223 |
 
 <details>
 <summary>Debug scenarios (5)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Infer.DistinguishSixSpatialAndChannelCombinations` | 11.352 ms | 15.82 µs |
-| `Infer.GrayRequestsColorAndSquareResizeNeedsDifferentAspect` | 477.81 µs | 882.0 ns |
-| `Infer.OutOfFamilyEvidenceDoesNotForceBestGuess` | 687.58 µs | 4.52 µs |
-| `Infer.UnscaledViewsKeepEveryEquivalentHypothesisWithoutScratch` | 230.07 µs | 5.01 µs |
-| `Infer.SinglePlaneAndMissingColorInformation` | 27.55 µs | 330.0 ns |
+| `Infer.DistinguishSixSpatialAndChannelCombinations` | 10.075 ms | 182.50 µs |
+| `Infer.GrayRequestsColorAndSquareResizeNeedsDifferentAspect` | 490.34 µs | 33.70 µs |
+| `Infer.OutOfFamilyEvidenceDoesNotForceBestGuess` | 582.85 µs | 14.09 µs |
+| `Infer.UnscaledViewsKeepEveryEquivalentHypothesisWithoutScratch` | 205.26 µs | 2.54 µs |
+| `Infer.SinglePlaneAndMissingColorInformation` | 23.70 µs | 1.18 µs |
 
 </details>
 
@@ -158,16 +158,16 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `SelectBatchImages/4096` | CPU | 2.147 ms | 105.90 µs | 2.146 ms | 1,908,215 |
-| `SelectBatchImages/65536` | CPU | 34.348 ms | 1.256 ms | 34.348 ms | 1,907,981 |
+| `SelectBatchImages/4096` | CPU | 1.605 ms | 71.16 µs | 1.605 ms | 2,551,441 |
+| `SelectBatchImages/65536` | CPU | 26.051 ms | 2.566 ms | 26.052 ms | 2,515,675 |
 
 <details>
 <summary>Debug scenarios (2)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Layout.TwoCompatibleOrdersStayAmbiguous` | 21.01 µs | 101.0 ns |
-| `Layout.SelectSecondNchwSampleWithoutPacking` | 13.93 µs | 71.0 ns |
+| `Layout.TwoCompatibleOrdersStayAmbiguous` | 25.00 µs | 1.72 µs |
+| `Layout.SelectSecondNchwSampleWithoutPacking` | 16.08 µs | 451.0 ns |
 
 </details>
 
@@ -177,17 +177,17 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `RestoreCalibrationProfile/65536` | CPU | 2.798 ms | 94.31 µs | 2.798 ms | 23,425,979 |
-| `RestoreCalibrationProfile/1048576` | CPU | 42.924 ms | 890.89 µs | 42.924 ms | 24,428,889 |
+| `RestoreCalibrationProfile/65536` | CPU | 2.307 ms | 28.02 µs | 2.317 ms | 28,409,466 |
+| `RestoreCalibrationProfile/1048576` | CPU | 35.045 ms | 2.614 ms | 35.045 ms | 29,920,746 |
 
 <details>
 <summary>Debug scenarios (3)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Profile.ArchivePinsSourceReferenceAndTolerance` | 827.77 µs | 36.72 µs |
-| `Profile.BfloatBitsAndNonfiniteBaseline` | 595.55 µs | 18.29 µs |
-| `Profile.UnknownArchiveRevisionIsRejected` | 684.17 µs | 3.44 µs |
+| `Profile.ArchivePinsSourceReferenceAndTolerance` | 908.13 µs | 69.05 µs |
+| `Profile.BfloatBitsAndNonfiniteBaseline` | 666.99 µs | 33.48 µs |
+| `Profile.UnknownArchiveRevisionIsRejected` | 828.18 µs | 98.35 µs |
 
 </details>
 
@@ -197,16 +197,16 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `DiagnoseAmbiguousChannels/224` | CPU | 3.608 ms | 82.91 µs | 3.608 ms | 13,906,792 |
-| `DiagnoseAmbiguousChannels/640` | CPU | 29.235 ms | 2.014 ms | 29.236 ms | 14,010,497 |
+| `DiagnoseAmbiguousChannels/224` | CPU | 3.104 ms | 215.16 µs | 3.108 ms | 16,163,485 |
+| `DiagnoseAmbiguousChannels/640` | CPU | 23.262 ms | 1.139 ms | 23.271 ms | 17,608,228 |
 
 <details>
 <summary>Debug scenarios (2)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Report.AmbiguousSignalsDoNotPublishAUniqueEstimate` | 156.52 µs | 3.80 µs |
-| `Report.UnknownOutputAndMissingCheckAreExplicit` | 90.68 µs | 5.91 µs |
+| `Report.AmbiguousSignalsDoNotPublishAUniqueEstimate` | 132.92 µs | 2.23 µs |
+| `Report.UnknownOutputAndMissingCheckAreExplicit` | 80.81 µs | 1.07 µs |
 
 </details>
 
@@ -216,17 +216,17 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `InferDepthUnits/65536` | CPU | 422.74 µs | 9.53 µs | 422.70 µs | 155,027,739 |
-| `InferDepthUnits/1048576` | CPU | 6.937 ms | 246.53 µs | 6.938 ms | 151,146,798 |
+| `InferDepthUnits/65536` | CPU | 248.75 µs | 19.51 µs | 248.71 µs | 263,456,307 |
+| `InferDepthUnits/1048576` | CPU | 5.973 ms | 75.11 µs | 6.021 ms | 175,548,754 |
 
 <details>
 <summary>Debug scenarios (3)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Spatial.DepthAndHalfPixelEvidence` | 19.83 µs | 1.06 µs |
-| `Spatial.VoxelAxesAndIndexBase` | 18.01 µs | 440.0 ns |
-| `Spatial.PointAliasesRemainVisible` | 46.13 µs | 3.82 µs |
+| `Spatial.DepthAndHalfPixelEvidence` | 21.18 µs | 1.87 µs |
+| `Spatial.VoxelAxesAndIndexBase` | 17.09 µs | 771.0 ns |
+| `Spatial.PointAliasesRemainVisible` | 48.23 µs | 821.0 ns |
 
 </details>
 
@@ -236,16 +236,16 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `MakeCalibrationImage/512` | CPU | 4.499 ms | 20.50 µs | 4.499 ms | 58,268,589 |
-| `MakeCalibrationImage/2048` | CPU | 71.627 ms | 575.48 µs | 71.628 ms | 58,557,240 |
+| `MakeCalibrationImage/512` | CPU | 4.975 ms | 406.33 µs | 4.975 ms | 52,691,308 |
+| `MakeCalibrationImage/2048` | CPU | 73.560 ms | 143.58 µs | 73.577 ms | 57,018,649 |
 
 <details>
 <summary>Debug scenarios (2)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Target.KnownSignals` | 44.20 µs | 3.22 µs |
-| `Target.RejectSmallAndOversizedTargets` | 18.59 µs | 181.0 ns |
+| `Target.KnownSignals` | 41.56 µs | 4.06 µs |
+| `Target.RejectSmallAndOversizedTargets` | 20.22 µs | 2.56 µs |
 
 </details>
 

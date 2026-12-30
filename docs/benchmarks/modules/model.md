@@ -15,8 +15,8 @@ data to the caller. Each provider uses its own build and repetition count.
 These are elapsed times on the hardware listed in the [method](../README.md#method).
 
 ```text
-CPU                  ████████████████████████    64.958 ms
-CUDA                 ██                           4.156 ms
+CPU                  ████████████████████████    40.699 ms
+CUDA                 ██                           4.087 ms
 ```
 
 ## Measurements
@@ -33,16 +33,16 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `ExecuteCpuKernel/65536/real_time` | WALL | 3.751 ms | 203.80 µs | 3.751 ms | 17,470,721 |
-| `ExecuteCpuKernel/1048576/real_time` | WALL | 67.138 ms | 4.837 ms | 67.138 ms | 15,618,112 |
+| `ExecuteCpuKernel/65536/real_time` | WALL | 2.592 ms | 193.49 µs | 2.592 ms | 25,283,310 |
+| `ExecuteCpuKernel/1048576/real_time` | WALL | 45.435 ms | 1.869 ms | 45.435 ms | 23,078,395 |
 
 <details>
 <summary>Debug scenarios (2)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Backend.ValidateBeforeCallingCompiler` | 276.56 µs | 1.36 µs |
-| `Backend.CpuConsumesInlineAndExplicitExternalWeights` | 1.622 ms | 36.26 µs |
+| `Backend.ValidateBeforeCallingCompiler` | 296.28 µs | 63.44 µs |
+| `Backend.CpuConsumesInlineAndExplicitExternalWeights` | 2.154 ms | 219.71 µs |
 
 </details>
 
@@ -52,15 +52,15 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `ProbeAbsentAccelerator/65536` | CPU | 1.643 ms | 69.46 µs | 1.643 ms | 39,881,764 |
-| `ProbeAbsentAccelerator/524288` | CPU | 13.318 ms | 290.38 µs | 13.318 ms | 39,367,292 |
+| `ProbeAbsentAccelerator/65536` | CPU | 1.258 ms | 39.47 µs | 1.258 ms | 52,094,975 |
+| `ProbeAbsentAccelerator/524288` | CPU | 9.835 ms | 285.16 µs | 9.842 ms | 53,308,172 |
 
 <details>
 <summary>Debug scenarios (1)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `CpuOnly.CudaSelectionIsUnavailableWithoutAProvider` | 4.37 µs | 220.0 ns |
+| `CpuOnly.CudaSelectionIsUnavailableWithoutAProvider` | 5.24 µs | 721.0 ns |
 
 </details>
 
@@ -70,17 +70,17 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `ExecuteCudaKernel/65536/real_time` | WALL | 401.20 µs | 2.53 µs | 401.20 µs | 163,350,401 |
-| `ExecuteCudaKernel/1048576/real_time` | WALL | 3.918 ms | 29.01 µs | 3.918 ms | 267,598,084 |
+| `ExecuteCudaKernel/65536/real_time` | WALL | 364.45 µs | 16.23 µs | 364.45 µs | 179,819,523 |
+| `ExecuteCudaKernel/1048576/real_time` | WALL | 3.725 ms | 29.83 µs | 3.725 ms | 281,509,004 |
 
 <details>
 <summary>Debug scenarios (3)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `CudaBackend.RejectInvalidConfiguration` | 1.809 ms | 36.56 µs |
-| `CudaBackend.CompileVerifiedExternalWeightsAndReuseWorker` | 17.654 ms | 180.35 µs |
-| `CudaBackend.CpuOnlyScalerCannotFallBackSilently` | 8.148 ms | 300.28 µs |
+| `CudaBackend.RejectInvalidConfiguration` | 1.815 ms | 27.67 µs |
+| `CudaBackend.CompileVerifiedExternalWeightsAndReuseWorker` | 15.622 ms | 1.756 ms |
+| `CudaBackend.CpuOnlyScalerCannotFallBackSilently` | 8.107 ms | 261.17 µs |
 
 </details>
 
@@ -90,18 +90,18 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `BatchCpu/262147/8/real_time` | WALL | 280.882 ms | 6.390 ms | 280.882 ms | 933,300 |
-| `BatchCpu/1048579/4096/real_time` | WALL | 65.370 ms | 1.972 ms | 65.370 ms | 16,040,697 |
+| `BatchCpu/262147/8/real_time` | WALL | 179.225 ms | 2.419 ms | 179.225 ms | 1,462,667 |
+| `BatchCpu/1048579/4096/real_time` | WALL | 40.058 ms | 691.02 µs | 40.058 ms | 26,176,291 |
 
 <details>
 <summary>Debug scenarios (4)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Batch.FiveRowsUseThreeRealCallsAndASharedBias` | 1.035 ms | 56.02 µs |
-| `Batch.ZeroCopyRowWindowsAndCancellationAtDelivery` | 277.50 µs | 16.92 µs |
-| `Batch.RejectUnalignedIdentityBeforeDispatchAndPropagateSinkFailure` | 779.69 µs | 27.71 µs |
-| `Batch.ReusesFullWindowsAndValidatesTailBeforeDelivery` | 56.938 ms | 57.32 µs |
+| `Batch.FiveRowsUseThreeRealCallsAndASharedBias` | 1.021 ms | 128.46 µs |
+| `Batch.ZeroCopyRowWindowsAndCancellationAtDelivery` | 288.77 µs | 7.87 µs |
+| `Batch.RejectUnalignedIdentityBeforeDispatchAndPropagateSinkFailure` | 912.09 µs | 42.23 µs |
+| `Batch.ReusesFullWindowsAndValidatesTailBeforeDelivery` | 53.884 ms | 1.077 ms |
 
 </details>
 
@@ -111,15 +111,15 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `BatchCuda/65539/128/real_time` | WALL | 28.359 ms | 253.32 µs | 28.359 ms | 2,311,022 |
-| `BatchCuda/1048579/4096/real_time` | WALL | 19.098 ms | 1.30 µs | 19.098 ms | 54,906,134 |
+| `BatchCuda/65539/128/real_time` | WALL | 26.627 ms | 1.332 ms | 26.627 ms | 2,461,350 |
+| `BatchCuda/1048579/4096/real_time` | WALL | 17.421 ms | 736.92 µs | 17.421 ms | 60,191,232 |
 
 <details>
 <summary>Debug scenarios (1)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `CudaBatch.BoundRowsBeforeRunningAndMatchCpuById` | 29.577 ms | 9.726 ms |
+| `CudaBatch.BoundRowsBeforeRunningAndMatchCpuById` | 20.715 ms | 956.46 µs |
 
 </details>
 
@@ -129,21 +129,21 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `PrepareRequests<false>/65536/1` | CPU | 24.819 ms | 670.02 µs | 24.819 ms | 2,640,528 |
-| `PrepareRequests<false>/4096/32` | CPU | 32.640 ms | 270.08 µs | 32.640 ms | 125,490 |
-| `PrepareRequests<true>/65536/1` | CPU | 36.842 ms | 379.27 µs | 36.857 ms | 1,778,852 |
-| `PrepareRequests<true>/4096/32` | CPU | 33.634 ms | 1.698 ms | 33.633 ms | 121,783 |
+| `PrepareRequests<false>/65536/1` | CPU | 16.212 ms | 991.03 µs | 16.211 ms | 4,042,416 |
+| `PrepareRequests<false>/4096/32` | CPU | 21.863 ms | 780.43 µs | 21.863 ms | 187,350 |
+| `PrepareRequests<true>/65536/1` | CPU | 23.138 ms | 386.27 µs | 23.148 ms | 2,832,422 |
+| `PrepareRequests<true>/4096/32` | CPU | 21.722 ms | 1.104 ms | 21.722 ms | 188,565 |
 
 <details>
 <summary>Debug scenarios (5)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Bind.ReorderViewsAndPlanOnlyRequestedStorage` | 63.83 µs | 401.0 ns |
-| `Bind.NestedReadsAndOverlappingWriters` | 72.37 µs | 41.0 ns |
-| `Bind.RejectImplicitPackingAndUnresolvedDimensions` | 56.21 µs | 0.0 ns |
-| `Bind.LaterExplicitShapeResolvesEarlierOutputAndExactBudget` | 49.62 µs | 381.0 ns |
-| `Bind.ReadOnlyFastPathStillRejectsUnalignedInputs` | 17.19 µs | 89.0 ns |
+| `Bind.ReorderViewsAndPlanOnlyRequestedStorage` | 55.55 µs | 1.33 µs |
+| `Bind.NestedReadsAndOverlappingWriters` | 63.08 µs | 831.0 ns |
+| `Bind.RejectImplicitPackingAndUnresolvedDimensions` | 49.13 µs | 281.0 ns |
+| `Bind.LaterExplicitShapeResolvesEarlierOutputAndExactBudget` | 42.51 µs | 11.0 ns |
+| `Bind.ReadOnlyFastPathStillRejectsUnalignedInputs` | 14.14 µs | 111.0 ns |
 
 </details>
 
@@ -153,19 +153,19 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `MatchNamedConventions/1024` | CPU | 219.01 µs | 4.21 µs | 219.22 µs | 4,675,627 |
-| `MatchNamedConventions/65536` | CPU | 53.115 ms | 1.256 ms | 53.116 ms | 1,233,841 |
+| `MatchNamedConventions/1024` | CPU | 155.72 µs | 10.67 µs | 155.71 µs | 6,576,092 |
+| `MatchNamedConventions/65536` | CPU | 36.172 ms | 4.724 ms | 36.173 ms | 1,811,804 |
 
 <details>
 <summary>Debug scenarios (5)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Compat.MissingOrMisspelledMeaningHasNoImplicitFallback` | 122.16 µs | 372.0 ns |
-| `Compat.ExplainRevisionKernelsTypesAndShapeGaps` | 120.52 µs | 90.0 ns |
-| `Compat.RequireActualSidecarEvidence` | 123.70 µs | 2.48 µs |
-| `Compat.PointFieldOrderCameraOrderUnitsAndMissingCalibrationStayDistinct` | 43.65 µs | 120.0 ns |
-| `Compat.SingleConventionRetainsIdentityAndMetadataValidation` | 19.49 µs | 461.0 ns |
+| `Compat.MissingOrMisspelledMeaningHasNoImplicitFallback` | 134.05 µs | 4.89 µs |
+| `Compat.ExplainRevisionKernelsTypesAndShapeGaps` | 116.76 µs | 2.94 µs |
+| `Compat.RequireActualSidecarEvidence` | 117.47 µs | 1.59 µs |
+| `Compat.PointFieldOrderCameraOrderUnitsAndMissingCalibrationStayDistinct` | 43.56 µs | 1.80 µs |
+| `Compat.SingleConventionRetainsIdentityAndMetadataValidation` | 19.04 µs | 1.20 µs |
 
 </details>
 
@@ -175,16 +175,16 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `ResidentAffine/65536/real_time` | WALL | 46.51 µs | 186.1 ns | 46.51 µs | 1,409,156,658 |
-| `ResidentAffine/1048576/real_time` | WALL | 508.66 µs | 7.48 µs | 508.66 µs | 2,061,448,560 |
+| `ResidentAffine/65536/real_time` | WALL | 41.65 µs | 357.9 ns | 41.65 µs | 1,573,364,107 |
+| `ResidentAffine/1048576/real_time` | WALL | 485.85 µs | 4.56 µs | 485.85 µs | 2,158,220,761 |
 
 <details>
 <summary>Debug scenarios (2)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `ResidentCuda.ChainRowViewsAndKeepIntermediatesOnDevice` | 15.962 ms | 688.05 µs |
-| `ResidentCuda.RejectInvalidBindingsBeforeDispatch` | 14.761 ms | 464.35 µs |
+| `ResidentCuda.ChainRowViewsAndKeepIntermediatesOnDevice` | 15.173 ms | 2.81 µs |
+| `ResidentCuda.RejectInvalidBindingsBeforeDispatch` | 14.161 ms | 1.159 ms |
 
 </details>
 
@@ -194,17 +194,17 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `ParseGraph/1` | CPU | 3.040 ms | 102.21 µs | 3.041 ms | 574,279 |
-| `ParseGraph/32` | CPU | 108.561 ms | 6.260 ms | 108.561 ms | 514,661 |
+| `ParseGraph/1` | CPU | 2.076 ms | 193.72 µs | 2.078 ms | 841,061 |
+| `ParseGraph/32` | CPU | 61.802 ms | 2.976 ms | 61.802 ms | 904,048 |
 
 <details>
 <summary>Debug scenarios (3)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Graph.OfflineInterfaceAndOrderedProducers` | 99.89 µs | 200.0 ns |
-| `Graph.MissingSidecarIsNotOpenedDuringInspection` | 112.95 µs | 2.13 µs |
-| `Graph.MalformedTopologyAndResourceLimits` | 148.10 µs | 1.86 µs |
+| `Graph.OfflineInterfaceAndOrderedProducers` | 121.05 µs | 22.85 µs |
+| `Graph.MissingSidecarIsNotOpenedDuringInspection` | 112.52 µs | 3.97 µs |
+| `Graph.MalformedTopologyAndResourceLimits` | 160.32 µs | 17.51 µs |
 
 </details>
 
@@ -214,20 +214,20 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `InspectPreparedGraph/1` | CPU | 103.72 µs | 9.16 µs | 103.72 µs | 16,833,684 |
-| `InspectPreparedGraph/256` | CPU | 26.247 ms | 734.17 µs | 26.248 ms | 17,029,542 |
+| `InspectPreparedGraph/1` | CPU | 65.74 µs | 2.28 µs | 65.75 µs | 26,557,248 |
+| `InspectPreparedGraph/256` | CPU | 17.517 ms | 676.22 µs | 17.518 ms | 25,516,681 |
 
 <details>
 <summary>Debug scenarios (6)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Inspect.LogicalBytesExcludeRuntimeOverhead` | 191.37 µs | 4.69 µs |
-| `Inspect.PerAxisEvidenceRemainsUnknownWhenBudgetIsExhausted` | 209.49 µs | 6.13 µs |
-| `Inspect.DataDependentOutputRemainsUnresolved` | 96.76 µs | 5.16 µs |
-| `Inspect.SharedRangesResolveOnceWithoutChangingDeclarations` | 77.92 µs | 81.0 ns |
-| `Inspect.CombinedReportPreservesDynamicPortEvidenceAndCancellation` | 144.75 µs | 6.17 µs |
-| `Inspect.MatrixProductCapturesAllThreeScalePairs` | 298.43 µs | 10.30 µs |
+| `Inspect.LogicalBytesExcludeRuntimeOverhead` | 153.28 µs | 6.87 µs |
+| `Inspect.PerAxisEvidenceRemainsUnknownWhenBudgetIsExhausted` | 196.55 µs | 1.40 µs |
+| `Inspect.DataDependentOutputRemainsUnresolved` | 91.43 µs | 10.27 µs |
+| `Inspect.SharedRangesResolveOnceWithoutChangingDeclarations` | 63.68 µs | 1.87 µs |
+| `Inspect.CombinedReportPreservesDynamicPortEvidenceAndCancellation` | 119.58 µs | 1.82 µs |
+| `Inspect.MatrixProductCapturesAllThreeScalePairs` | 227.93 µs | 99.0 ns |
 
 </details>
 
@@ -237,17 +237,17 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `SnapshotArtifacts/64` | CPU | 8.779 ms | 367.74 µs | 8.778 ms | 1,562,581,113 |
-| `SnapshotArtifacts/512` | CPU | 69.615 ms | 1.378 ms | 69.631 ms | 1,576,446,053 |
+| `SnapshotArtifacts/64` | CPU | 8.214 ms | 117.67 µs | 8.214 ms | 1,670,085,155 |
+| `SnapshotArtifacts/512` | CPU | 65.504 ms | 1.059 ms | 65.519 ms | 1,675,372,193 |
 
 <details>
 <summary>Debug scenarios (3)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Meta.SnapshotHashesOnlyTheBoundedWindow` | 26.30 µs | 350.0 ns |
-| `Meta.SharedSidecarSlicesAndWholeFileChecksum` | 61.45 µs | 340.0 ns |
-| `Meta.RejectAbsoluteLocationsTraversalAndInvalidRanges` | 81.16 µs | 592.0 ns |
+| `Meta.SnapshotHashesOnlyTheBoundedWindow` | 27.37 µs | 3.55 µs |
+| `Meta.SharedSidecarSlicesAndWholeFileChecksum` | 66.28 µs | 9.17 µs |
+| `Meta.RejectAbsoluteLocationsTraversalAndInvalidRanges` | 79.21 µs | 10.09 µs |
 
 </details>
 
@@ -257,21 +257,21 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `RunCpu/65536/real_time` | WALL | 4.090 ms | 340.77 µs | 4.090 ms | 16,023,316 |
-| `RunCpu/1048576/real_time` | WALL | 64.958 ms | 2.271 ms | 64.958 ms | 16,142,427 |
+| `RunCpu/65536/real_time` | WALL | 2.361 ms | 64.57 µs | 2.361 ms | 27,754,861 |
+| `RunCpu/1048576/real_time` | WALL | 40.699 ms | 1.155 ms | 40.699 ms | 25,764,317 |
 
 <details>
 <summary>Debug scenarios (7)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Run.ResolveOutputsBeforeFillingTheBoundInput` | 840.07 µs | 109.55 µs |
-| `Run.ExplicitOutputOrderAndMixedOwnershipSurviveAnotherCall` | 913.20 µs | 15.03 µs |
-| `Run.NonzeroRequiresAConcreteCapacityBeforeInvocation` | 780.91 µs | 15.08 µs |
-| `Run.ZeroMatchesCanProduceAnEmptyIndexTensor` | 647.65 µs | 64.33 µs |
-| `Run.RealPerAxisQuantizationSaturatesAndRoundsTiesToEven` | 516.86 µs | 28.73 µs |
-| `Run.BackendFailureCannotPublishAPartialResult` | 179.51 µs | 2.15 µs |
-| `Run.SlidingWindowsPreserveResultsAndRejectInvalidStorage` | 762.89 µs | 51.09 µs |
+| `Run.ResolveOutputsBeforeFillingTheBoundInput` | 1.271 ms | 11.97 µs |
+| `Run.ExplicitOutputOrderAndMixedOwnershipSurviveAnotherCall` | 1.375 ms | 130.98 µs |
+| `Run.NonzeroRequiresAConcreteCapacityBeforeInvocation` | 979.18 µs | 210.81 µs |
+| `Run.ZeroMatchesCanProduceAnEmptyIndexTensor` | 1.037 ms | 325.03 µs |
+| `Run.RealPerAxisQuantizationSaturatesAndRoundsTiesToEven` | 1.039 ms | 83.97 µs |
+| `Run.BackendFailureCannotPublishAPartialResult` | 238.47 µs | 5.14 µs |
+| `Run.SlidingWindowsPreserveResultsAndRejectInvalidStorage` | 1.001 ms | 50.27 µs |
 
 </details>
 
@@ -281,18 +281,18 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `RunCuda/65536/real_time` | WALL | 416.19 µs | 18.60 µs | 416.19 µs | 157,466,930 |
-| `RunCuda/1048576/real_time` | WALL | 4.156 ms | 10.89 µs | 4.156 ms | 252,281,527 |
+| `RunCuda/65536/real_time` | WALL | 390.11 µs | 3.91 µs | 390.11 µs | 167,992,761 |
+| `RunCuda/1048576/real_time` | WALL | 4.087 ms | 35.56 µs | 4.087 ms | 256,563,786 |
 
 <details>
 <summary>Debug scenarios (4)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `CudaInference.SpatialConvolutionMatchesCpuAndHandComputedValues` | 17.955 ms | 816.41 µs |
-| `CudaInference.HalfPrecisionConvolutionUsesBinary16Storage` | 18.778 ms | 180.51 µs |
-| `CudaInference.PerAxisQuantizationRoundsAndSaturates` | 17.033 ms | 406.46 µs |
-| `CudaInference.DynamicOutputUsesExplicitCallerCapacity` | 17.342 ms | 329.04 µs |
+| `CudaInference.SpatialConvolutionMatchesCpuAndHandComputedValues` | 15.377 ms | 445.36 µs |
+| `CudaInference.HalfPrecisionConvolutionUsesBinary16Storage` | 15.035 ms | 1.246 ms |
+| `CudaInference.PerAxisQuantizationRoundsAndSaturates` | 14.124 ms | 96.92 µs |
+| `CudaInference.DynamicOutputUsesExplicitCallerCapacity` | 13.830 ms | 348.39 µs |
 
 </details>
 
@@ -302,16 +302,16 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `ReuseCpuSession/1024/real_time` | WALL | 7.506 ms | 100.97 µs | 7.506 ms | 136,419 |
-| `ReuseCpuSession/32768/real_time` | WALL | 232.823 ms | 8.940 ms | 232.823 ms | 140,742 |
+| `ReuseCpuSession/1024/real_time` | WALL | 4.862 ms | 163.04 µs | 4.862 ms | 210,616 |
+| `ReuseCpuSession/32768/real_time` | WALL | 149.731 ms | 1.263 ms | 149.731 ms | 218,846 |
 
 <details>
 <summary>Debug scenarios (2)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Session.CompileOnceSeparateWarmupAndRejectReentry` | 138.06 µs | 2.27 µs |
-| `Session.FailureAndCancellationReleaseTheWorker` | 149.01 µs | 912.0 ns |
+| `Session.CompileOnceSeparateWarmupAndRejectReentry` | 130.49 µs | 2.94 µs |
+| `Session.FailureAndCancellationReleaseTheWorker` | 141.40 µs | 2.79 µs |
 
 </details>
 
@@ -321,19 +321,19 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `BindPortShapes/64` | CPU | 13.46 µs | 171.7 ns | 13.46 µs | 4,755,161 |
-| `BindPortShapes/4096` | CPU | 844.29 µs | 35.44 µs | 844.23 µs | 4,851,409 |
-| `BindPortShapes/65536` | CPU | 13.445 ms | 480.75 µs | 13.446 ms | 4,874,371 |
+| `BindPortShapes/64` | CPU | 7.36 µs | 114.4 ns | 7.36 µs | 8,695,689 |
+| `BindPortShapes/4096` | CPU | 527.81 µs | 64.95 µs | 528.29 µs | 7,760,419 |
+| `BindPortShapes/65536` | CPU | 7.806 ms | 398.04 µs | 7.806 ms | 8,395,464 |
 
 <details>
 <summary>Debug scenarios (4)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Signature.SharedPointCountAndExplicitFrame` | 41.46 µs | 301.0 ns |
-| `Signature.UnknownRankIsDifferentFromScalarAndZero` | 16.30 µs | 20.0 ns |
-| `Signature.RejectAmbiguousOrImpossibleInterfaces` | 80.49 µs | 180.0 ns |
-| `Signature.IntersectionsAreOwnedAndLookupsSurviveCopy` | 26.26 µs | 99.0 ns |
+| `Signature.SharedPointCountAndExplicitFrame` | 52.43 µs | 1.05 µs |
+| `Signature.UnknownRankIsDifferentFromScalarAndZero` | 20.62 µs | 431.0 ns |
+| `Signature.RejectAmbiguousOrImpossibleInterfaces` | 91.31 µs | 1.45 µs |
+| `Signature.IntersectionsAreOwnedAndLookupsSurviveCopy` | 28.35 µs | 40.0 ns |
 
 </details>
 

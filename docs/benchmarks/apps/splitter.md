@@ -20,24 +20,24 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `AllocateEqualPartitions/2048` | CPU | 3.217 ms | 245.15 µs | 3.226 ms | 636,581 |
-| `AllocateEqualPartitions/32768` | CPU | 100.966 ms | 462.16 µs | 100.967 ms | 324,544 |
+| `AllocateEqualPartitions/2048` | CPU | 2.686 ms | 123.25 µs | 2.686 ms | 762,544 |
+| `AllocateEqualPartitions/32768` | CPU | 90.002 ms | 5.648 ms | 90.003 ms | 364,079 |
 
 <details>
 <summary>Debug scenarios (10)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `SplitterAllocate.SeededRandomIsStableAcrossInputOrders` | 65.965 ms | 458.87 µs |
-| `SplitterAllocate.StratifyLabelsAndEnforcePerPartitionMinima` | 381.64 µs | 6.54 µs |
-| `SplitterAllocate.NewSweepFollowsDriveAndDuplicateConflictPreservesHoldout` | 186.21 µs | 1.64 µs |
-| `SplitterAllocate.ClosedHoldoutRejectsCropAndUnknownOriginsAreIncomplete` | 106.74 µs | 2.50 µs |
-| `SplitterAllocate.TemporalSplitUsesRanksAndNeverInventsMissingTime` | 221.34 µs | 310.0 ns |
-| `SplitterAllocate.ExcludedLeaderStillAllowsActiveMembersAndEmptySelections` | 151.73 µs | 2.08 µs |
-| `SplitterAllocate.ASearchLimitIsNotProofOfAnImpossibleQuota` | 173.10 µs | 2.15 µs |
-| `SplitterAllocate.ExhaustiveSmallProblemsAgreeWithIndependentOracle` | 32.096 ms | 500.28 µs |
-| `SplitterAllocate.SoftStratificationBalancesRareLabelsWithoutQuotas` | 1.392 ms | 10.16 µs |
-| `SplitterAllocate.BudgetAndCancellationApplyToTheWholeRequest` | 43.03 µs | 972.0 ns |
+| `SplitterAllocate.SeededRandomIsStableAcrossInputOrders` | 66.737 ms | 2.062 ms |
+| `SplitterAllocate.StratifyLabelsAndEnforcePerPartitionMinima` | 354.24 µs | 30.10 µs |
+| `SplitterAllocate.NewSweepFollowsDriveAndDuplicateConflictPreservesHoldout` | 174.54 µs | 23.64 µs |
+| `SplitterAllocate.ClosedHoldoutRejectsCropAndUnknownOriginsAreIncomplete` | 99.96 µs | 13.30 µs |
+| `SplitterAllocate.TemporalSplitUsesRanksAndNeverInventsMissingTime` | 191.44 µs | 28.38 µs |
+| `SplitterAllocate.ExcludedLeaderStillAllowsActiveMembersAndEmptySelections` | 152.44 µs | 30.00 µs |
+| `SplitterAllocate.ASearchLimitIsNotProofOfAnImpossibleQuota` | 168.80 µs | 17.09 µs |
+| `SplitterAllocate.ExhaustiveSmallProblemsAgreeWithIndependentOracle` | 31.496 ms | 2.961 ms |
+| `SplitterAllocate.SoftStratificationBalancesRareLabelsWithoutQuotas` | 1.287 ms | 7.08 µs |
+| `SplitterAllocate.BudgetAndCancellationApplyToTheWholeRequest` | 63.47 µs | 19.64 µs |
 
 </details>
 
@@ -47,16 +47,16 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `ScoreClassBalance/2048` | CPU | 496.56 µs | 30.66 µs | 496.57 µs | 4,124,346 |
-| `ScoreClassBalance/32768` | CPU | 10.284 ms | 891.53 µs | 10.285 ms | 3,186,303 |
+| `ScoreClassBalance/2048` | CPU | 405.66 µs | 23.45 µs | 406.01 µs | 5,048,533 |
+| `ScoreClassBalance/32768` | CPU | 8.161 ms | 269.02 µs | 8.160 ms | 4,015,439 |
 
 <details>
 <summary>Debug scenarios (2)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `SplitterBalance.CountWholeGroupsAndUndoEveryLabel` | 170.57 µs | 6.96 µs |
-| `SplitterBalance.AbsentClassAndOverflowRemainVisible` | 48.07 µs | 2.58 µs |
+| `SplitterBalance.CountWholeGroupsAndUndoEveryLabel` | 111.97 µs | 4.73 µs |
+| `SplitterBalance.AbsentClassAndOverflowRemainVisible` | 47.01 µs | 5.05 µs |
 
 </details>
 
@@ -66,16 +66,16 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `GroupSimilarityEvidence/4096` | CPU | 206.28 µs | 6.93 µs | 206.46 µs | 19,856,717 |
-| `GroupSimilarityEvidence/65536` | CPU | 6.685 ms | 571.65 µs | 6.685 ms | 9,803,410 |
+| `GroupSimilarityEvidence/4096` | CPU | 163.93 µs | 7.23 µs | 163.91 µs | 24,986,610 |
+| `GroupSimilarityEvidence/65536` | CPU | 5.623 ms | 62.78 µs | 5.623 ms | 11,654,744 |
 
 <details>
 <summary>Debug scenarios (2)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `SplitterGroups.ConfirmedSimilarityChainsThroughSynchronizedViews` | 56.54 µs | 522.0 ns |
-| `SplitterGroups.RejectContradictionsBeforeApplyingTheThreshold` | 29.39 µs | 1.98 µs |
+| `SplitterGroups.ConfirmedSimilarityChainsThroughSynchronizedViews` | 50.02 µs | 7.56 µs |
+| `SplitterGroups.RejectContradictionsBeforeApplyingTheThreshold` | 25.27 µs | 3.78 µs |
 
 </details>
 
@@ -85,16 +85,16 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `FreezeHoldoutAssignments/2048` | CPU | 690.10 µs | 52.17 µs | 689.98 µs | 2,967,685 |
-| `FreezeHoldoutAssignments/32768` | CPU | 24.611 ms | 788.20 µs | 24.611 ms | 1,331,446 |
+| `FreezeHoldoutAssignments/2048` | CPU | 541.76 µs | 21.11 µs | 541.71 µs | 3,780,247 |
+| `FreezeHoldoutAssignments/32768` | CPU | 22.411 ms | 2.107 ms | 22.412 ms | 1,462,108 |
 
 <details>
 <summary>Debug scenarios (2)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `SplitterLocks.NewFrameInheritsTrainingButCannotEnterAClosedHoldout` | 75.12 µs | 1.44 µs |
-| `SplitterLocks.RebalancingReleasesOnlyMovableRows` | 40.16 µs | 1.13 µs |
+| `SplitterLocks.NewFrameInheritsTrainingButCannotEnterAClosedHoldout` | 68.75 µs | 4.98 µs |
+| `SplitterLocks.RebalancingReleasesOnlyMovableRows` | 34.41 µs | 2.52 µs |
 
 </details>
 
@@ -104,16 +104,16 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `ShuffleAssignmentOrder/65536` | CPU | 1.693 ms | 139.86 µs | 1.693 ms | 38,699,403 |
-| `ShuffleAssignmentOrder/1048576` | CPU | 71.821 ms | 4.445 ms | 71.899 ms | 14,599,858 |
+| `ShuffleAssignmentOrder/65536` | CPU | 1.942 ms | 377.16 µs | 1.942 ms | 33,750,449 |
+| `ShuffleAssignmentOrder/1048576` | CPU | 65.422 ms | 6.734 ms | 68.024 ms | 16,027,784 |
 
 <details>
 <summary>Debug scenarios (2)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `SplitterRandom.FixedGeneratorSequenceAndEmptyInputs` | 24.79 µs | 120.0 ns |
-| `SplitterRandom.EveryUnitOccursExactlyOnce` | 4.441 ms | 139.72 µs |
+| `SplitterRandom.FixedGeneratorSequenceAndEmptyInputs` | 22.65 µs | 771.0 ns |
+| `SplitterRandom.EveryUnitOccursExactlyOnce` | 4.138 ms | 272.67 µs |
 
 </details>
 
@@ -123,17 +123,17 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `SummarizeAllocation/2048` | CPU | 11.68 µs | 403.1 ns | 11.68 µs | 175,329,779 |
-| `SummarizeAllocation/32768` | CPU | 422.55 µs | 60.66 µs | 422.57 µs | 77,547,366 |
+| `SummarizeAllocation/2048` | CPU | 9.39 µs | 746.5 ns | 9.39 µs | 218,146,921 |
+| `SummarizeAllocation/32768` | CPU | 443.01 µs | 48.13 µs | 445.36 µs | 73,966,670 |
 
 <details>
 <summary>Debug scenarios (3)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `SplitterReport.DistinguishCandidateOverlapFromConfirmedLeakage` | 225.03 µs | 732.0 ns |
-| `SplitterReport.IncompleteHoldoutNeverLooksLikeFullCoverage` | 79.29 µs | 8.90 µs |
-| `SplitterReport.ConflictingExclusionDoesNotRemoveLockedMembersEvenInPreview` | 38.08 µs | 2.62 µs |
+| `SplitterReport.DistinguishCandidateOverlapFromConfirmedLeakage` | 214.51 µs | 16.29 µs |
+| `SplitterReport.IncompleteHoldoutNeverLooksLikeFullCoverage` | 68.38 µs | 3.57 µs |
+| `SplitterReport.ConflictingExclusionDoesNotRemoveLockedMembersEvenInPreview` | 35.05 µs | 701.0 ns |
 
 </details>
 
@@ -143,18 +143,18 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `Apportion/3` | CPU | 107.7 ns | 3.9 ns | 107.7 ns | 27,843,699 |
-| `Apportion/64` | CPU | 1.09 µs | 32.3 ns | 1.09 µs | 58,717,550 |
-| `Apportion/4096` | CPU | 52.03 µs | 492.5 ns | 52.02 µs | 78,730,533 |
+| `Apportion/3` | CPU | 89.5 ns | 11.4 ns | 89.5 ns | 33,514,669 |
+| `Apportion/64` | CPU | 917.4 ns | 41.4 ns | 917.3 ns | 69,764,281 |
+| `Apportion/4096` | CPU | 45.58 µs | 1.23 µs | 45.58 µs | 89,860,956 |
 
 <details>
 <summary>Debug scenarios (3)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `SplitterTargets.FractionalSharesTieByIdAndConserveEverySample` | 15.89 µs | 1.60 µs |
-| `SplitterTargets.FullWidthTotalsAndInvalidWeights` | 29.67 µs | 431.0 ns |
-| `SplitterTargets.ApportionmentIsIndependentOfInputOrderAcrossRemainders` | 4.233 ms | 16.69 µs |
+| `SplitterTargets.FractionalSharesTieByIdAndConserveEverySample` | 15.09 µs | 2.10 µs |
+| `SplitterTargets.FullWidthTotalsAndInvalidWeights` | 24.90 µs | 2.05 µs |
+| `SplitterTargets.ApportionmentIsIndependentOfInputOrderAcrossRemainders` | 3.834 ms | 142.65 µs |
 
 </details>
 
@@ -164,16 +164,16 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `PartitionTimeline/2048` | CPU | 258.45 µs | 4.84 µs | 258.43 µs | 7,924,271 |
-| `PartitionTimeline/32768` | CPU | 6.191 ms | 503.95 µs | 6.191 ms | 5,292,891 |
+| `PartitionTimeline/2048` | CPU | 212.47 µs | 15.56 µs | 212.47 µs | 9,639,168 |
+| `PartitionTimeline/32768` | CPU | 5.154 ms | 387.89 µs | 5.154 ms | 6,357,599 |
 
 <details>
 <summary>Debug scenarios (2)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `SplitterTime.LinkedIntervalsBridgeIntermediateSweepsAndRespectExactGap` | 52.10 µs | 402.0 ns |
-| `SplitterTime.ExtremeClockRangeAndMissingEvidence` | 56.13 µs | 501.0 ns |
+| `SplitterTime.LinkedIntervalsBridgeIntermediateSweepsAndRespectExactGap` | 44.96 µs | 1.47 µs |
+| `SplitterTime.ExtremeClockRangeAndMissingEvidence` | 49.97 µs | 270.0 ns |
 
 </details>
 

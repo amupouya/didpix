@@ -2,23 +2,24 @@
 
 [Home](../../README.md) · [Tutorial](../tutor/README.md) · [Run locally](../../benches/README.md) · [Method](#method)
 
-**16 modules · 14 workflows · 365 paired source files · 850 isolated measurements · 1,312 scenarios**
+**16 modules · 14 workflows · 365 paired source files · 850 isolated measurements · 1,314 scenarios**
 
-This snapshot covers native revision [`bfc9418`](https://github.com/amupouya/didpix/commit/bfc94187268cf5452a8504aa7c8b77c6389ae0d3).
+This snapshot covers native revision [`be42d13`](https://github.com/amupouya/didpix/commit/be42d13e3d39e61d301b94eb74d3abd073180b90).
 Each report links to its benchmark and correctness sources. Select a workload
 to see its inputs, median, dispersion, elapsed time and processing rate.
 The scenario tables show the cost of the corresponding tests separately.
 
-## Dataset runs
+## Highlights
 
 | Task | Input per pass | DidPix | Comparison or check |
 |:---|:---|---:|:---|
 | [Mask measurements](modules/mask.md#dense-coco-masks) | 36,781 COCO instances | 2.783 s | OpenCV 11.384 s with additional moments |
 | [COCO → YOLO](apps/converter.md) | 4,952 images · 36,335 boxes | 768.555 ms | Ultralytics 877.723 ms with independent output checks |
-| [Inference stream](apps/inference.md#sustained-cpu-inference) | 10,240 Imagenette JPEGs · batch 8 | 450.0–454.8 shared, 577.9–594.4 isolated images/s | Identical scores over four passes with a diagnostic graph |
-| [Mask partitioning](modules/mask.md) | 5,000 prepared COCO masks | 194.459 ms | Sparse intervals in memory |
-| [Detection suppression](modules/predict.md) | 36,335 boxes on a synthetic atlas | 39.803 ms | Retained indices checked against OpenCV DNN |
-| [Review association](apps/review.md) | Two passes over the same atlas | 1.006 s | Identity and overlap checked for every pair |
+| [Inference stream](apps/inference.md#sustained-cpu-inference) | 10,240 Imagenette JPEGs · batch 8 | 576.7 images/s | Median of four passes with a diagnostic graph and identical scores |
+| [Paired 4K copy](modules/tensor.md#packing-a-padded-4k-rgb-image) | 24,883,200 bytes per frame | 4.210 ms | 4.179 ms row-wise memcpy · 192 pairs on shared buffers |
+| [Mask partitioning](modules/mask.md) | 5,000 prepared COCO masks | 139.302 ms | Sparse intervals in memory |
+| [Detection suppression](modules/predict.md) | 36,335 boxes on a synthetic atlas | 35.253 ms | Retained indices checked against OpenCV DNN |
+| [Review association](apps/review.md) | Two passes over the same atlas | 843.800 ms | Identity and overlap checked for every pair |
 
 Explore [CPU and CUDA dispatch](modules/model.md), [direct image packing](modules/img.md),
 [workspace reuse](modules/pipe.md), [padded copies](modules/tensor.md) and
@@ -44,7 +45,7 @@ one linear scale. Lower elapsed time means faster completion of the named job.
 | [predict](modules/predict.md) | 12 | 37 | 43 |
 | [raster](modules/raster.md) | 3 | 7 | 20 |
 | [scene](modules/scene.md) | 9 | 23 | 27 |
-| [tensor](modules/tensor.md) | 9 | 66 | 40 |
+| [tensor](modules/tensor.md) | 9 | 66 | 42 |
 
 ## Workflows
 
@@ -69,8 +70,10 @@ one linear scale. Lower elapsed time means faster completion of the named job.
 
 - **Machine.** Linux x86-64, AMD Ryzen 7 3750H, GeForce GTX 1650,
   GCC 15.2 and C++20. Each process was pinned to one logical CPU. The system
-  was shared and clock speeds were allowed to vary. Work on another logical
-  CPU could compete for resources on the same physical core.
+  was shared and clock speeds were allowed to vary. Dedicated copy and
+  inference comparisons ran separately from the concurrent suite builds.
+  The COCO export and dense mask results carry forward from unchanged
+  drivers. Neither executable links the changed tensor operations.
 - **Isolated measurements.** Google Benchmark, Release with `-O3 -DNDEBUG`.
   Five CPU repetitions and three for CUDA-only files, with a 12 ms minimum
   target per run unless the case specifies iterations. Each case checks a
@@ -85,7 +88,7 @@ one linear scale. Lower elapsed time means faster completion of the named job.
   rates. CPU time measures processor work. Wall time includes waits. Small
   samples and high dispersion limit the precision of comparisons.
 - **Coverage.** All 365 component test sources have a measured benchmark
-  counterpart. The Debug suite passed 1,367 tests including 61 architecture
+  counterpart. The Debug suite passed 1,369 tests including 61 architecture
   checks. Duplicate CPU cases from the device build are counted once. These
   numbers describe exercised inputs and providers. They establish no
   universal speed ranking or latency guarantee.
@@ -112,3 +115,4 @@ to check both pairs of reports. Separate guides cover [COCO export](../../benche
 [dense mask statistics](../../benches/README.md#dense-coco-masks) and
 [sustained inference](../../benches/README.md#sustained-image-inference).
 For a same-version repeat, pass the same executable for both inference runs.
+Use the [paired copy driver](../../benches/README.md#tensor-row-copies) for the shared-buffer measurements.

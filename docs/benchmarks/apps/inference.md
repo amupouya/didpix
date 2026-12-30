@@ -9,29 +9,51 @@ Prepared detection sessions, tiling, frame selection, postprocessing and evidenc
 ### Sustained CPU inference
 
 The [volume driver](../../../apps/inference/benches/volume/compare.py)
-uses 10,240 distinct Imagenette JPEG images in batches of eight. Each pass
-creates one session before timing. Reading, decoding, packing and the first
-dispatch are included. The diagnostic ONNX graph emits a box with a score
-derived from mean intensity. A trained detector will have different costs.
-Both passes use the **same executable** and produce identical score streams.
+processes 10,240 distinct Imagenette JPEGs in 1,280 batches of eight per pass.
+The host constructs one ONNX session before timing and reuses it across the
+entire pass. The first dispatch is timed. The graph derives a full-frame
+score from mean intensity. A trained detector will have different costs.
 
-| Pass | Elapsed | Images/s | Batch p95 | Peak RSS |
-|:---|---:|---:|---:|---:|
-| 1 | 22.754 s | 450.04 | 24.26 ms | 56.2 MiB |
-| 2 | 22.514 s | 454.83 | 22.41 ms | 56.1 MiB |
+Each pass below is the current executable in a pair of runs with alternating
+build order. All eight streams matched byte for byte. The driver checked frame
+IDs, classes, bounds, cold-start state and the session invocation count.
+The read column includes decoding. Dispatch includes preprocessing, execution
+and restoring predictions. Elapsed time also includes result handling.
+Peak RSS covers the whole process.
 
-### CPU contention
+| Pass | Order | Read | Dispatch | Elapsed | Images/s | Batch p95 | Peak RSS |
+|---:|:---|---:|---:|---:|---:|---:|---:|
+| 1 | First | 2.233 s | 16.262 s | 18.513 s | 553.13 | 18.51 ms | 55.2 MiB |
+| 2 | Second | 2.066 s | 15.068 s | 17.150 s | 597.09 | 15.77 ms | 55.5 MiB |
+| 3 | First | 2.093 s | 15.824 s | 17.934 s | 570.99 | 17.06 ms | 55.7 MiB |
+| 4 | Second | 2.078 s | 15.486 s | 17.581 s | 582.46 | 16.99 ms | 55.5 MiB |
 
-The two passes above shared a physical core with other work. In two further
-passes the benchmark ran without a concurrent build or device benchmark.
-The executable, session settings and input order stayed fixed. All four
-score streams matched. The difference between conditions illustrates why
-a throughput figure needs its execution context.
+Median throughput was **576.7 images/s**. Individual passes ranged
+from 553.1 to 597.1 images/s.
+One pass per build cannot separate changes in CPU availability from changes
+in execution cost. [Repeat with alternating order](../../../benches/README.md#sustained-image-inference)
+and keep the same physical core free of competing work.
 
-| Separate pass | Elapsed | Images/s | Batch p95 | Peak RSS |
-|:---|---:|---:|---:|---:|
-| 1 | 17.227 s | 594.42 | 15.95 ms | 56.1 MiB |
-| 2 | 17.720 s | 577.87 | 16.52 ms | 56.0 MiB |
+### Sharing a physical core
+
+The same executable ran alone, then two copies ran concurrently on the two
+logical CPUs of one physical core, then one ran alone again. Each process
+had its own session, buffers and output stream. All four read the same packed
+10,240 images, checked the full set of frame identities and matched the
+score digest from the alternating runs. Throughput and memory below are
+**per process**.
+
+| Placement | Images/s | Batch p95 | Peak RSS |
+|:---|---:|---:|---:|
+| Alone, first | 566.29 | 17.04 ms | 56.0 MiB |
+| Concurrent, thread A | 384.88 | 23.20 ms | 55.2 MiB |
+| Concurrent, thread B | 385.15 | 22.95 ms | 55.3 MiB |
+| Alone, last | 590.59 | 17.10 ms | 56.2 MiB |
+
+Logical CPUs can share execution and cache resources. Report worker placement
+when comparing latency or capacity. With two simultaneous streams this test
+measures contention and process scheduling on this machine. It does not
+establish scaling across physical cores or different model architectures.
 
 ## Measurements
 
@@ -47,17 +69,17 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `CompareFrames/1024` | CPU | 648.18 µs | 7.56 µs | 648.11 µs | 1,579,819 |
-| `CompareFrames/16384` | CPU | 10.702 ms | 375.11 µs | 10.702 ms | 1,530,957 |
+| `CompareFrames/1024` | CPU | 452.50 µs | 46.31 µs | 452.48 µs | 2,262,964 |
+| `CompareFrames/16384` | CPU | 7.323 ms | 1.196 ms | 7.323 ms | 2,237,271 |
 
 <details>
 <summary>Debug scenarios (3)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Compare.ThresholdAloneChangesOnlyTheFinalStage` | 105.46 µs | 952.0 ns |
-| `Compare.TolerancesNeverExcuseMismatchedFrames` | 119.74 µs | 220.0 ns |
-| `Compare.SharedKeysCannotHideAnUnrelatedSource` | 94.22 µs | 230.0 ns |
+| `Compare.ThresholdAloneChangesOnlyTheFinalStage` | 102.69 µs | 7.51 µs |
+| `Compare.TolerancesNeverExcuseMismatchedFrames` | 111.62 µs | 4.33 µs |
+| `Compare.SharedKeysCannotHideAnUnrelatedSource` | 84.50 µs | 49.0 ns |
 
 </details>
 
@@ -67,16 +89,16 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `RecordEvidence/1024` | CPU | 470.45 µs | 3.83 µs | 470.44 µs | 2,176,623 |
-| `RecordEvidence/16384` | CPU | 12.989 ms | 434.41 µs | 12.990 ms | 1,261,393 |
+| `RecordEvidence/1024` | CPU | 362.69 µs | 41.57 µs | 362.66 µs | 2,823,322 |
+| `RecordEvidence/16384` | CPU | 13.269 ms | 583.46 µs | 13.269 ms | 1,234,754 |
 
 <details>
 <summary>Debug scenarios (2)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Evidence.NegativeFramesRetainAnExplicitDecisionAndProfile` | 119.16 µs | 10.55 µs |
-| `Evidence.RejectsChangedModelOrFrameBeforeRecording` | 80.42 µs | 872.0 ns |
+| `Evidence.NegativeFramesRetainAnExplicitDecisionAndProfile` | 111.65 µs | 22.24 µs |
+| `Evidence.RejectsChangedModelOrFrameBeforeRecording` | 75.68 µs | 3.14 µs |
 
 </details>
 
@@ -86,17 +108,17 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `HandOffFrames/1024` | CPU | 700.46 µs | 25.06 µs | 700.49 µs | 1,461,891 |
-| `HandOffFrames/16384` | CPU | 11.550 ms | 344.76 µs | 11.550 ms | 1,418,503 |
+| `HandOffFrames/1024` | CPU | 562.25 µs | 75.37 µs | 562.80 µs | 1,821,268 |
+| `HandOffFrames/16384` | CPU | 8.931 ms | 955.87 µs | 8.931 ms | 1,834,525 |
 
 <details>
 <summary>Debug scenarios (3)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Handoff.SuggestionsRequireHumanReviewAndRejectionsSurviveNewIds` | 105.88 µs | 1.61 µs |
-| `Handoff.DeniesStaleContextsWrongRowsAndUnboundedPayloads` | 84.68 µs | 281.0 ns |
-| `Handoff.EmptyResultsAlsoRequireTheCurrentResourceRevision` | 62.20 µs | 9.0 ns |
+| `Handoff.SuggestionsRequireHumanReviewAndRejectionsSurviveNewIds` | 105.73 µs | 6.18 µs |
+| `Handoff.DeniesStaleContextsWrongRowsAndUnboundedPayloads` | 76.55 µs | 9.0 ns |
+| `Handoff.EmptyResultsAlsoRequireTheCurrentResourceRevision` | 56.58 µs | 20.0 ns |
 
 </details>
 
@@ -106,16 +128,16 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `BoxOverlays/4096` | CPU | 96.29 µs | 1.74 µs | 96.29 µs | 42,536,822 |
-| `BoxOverlays/131072` | CPU | 17.259 ms | 821.97 µs | 17.259 ms | 7,594,539 |
+| `BoxOverlays/4096` | CPU | 71.67 µs | 1.99 µs | 71.66 µs | 57,151,674 |
+| `BoxOverlays/131072` | CPU | 13.096 ms | 1.366 ms | 13.095 ms | 10,008,697 |
 
 <details>
 <summary>Debug scenarios (2)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Overlay.KeepsExactOutlineIncludingHolesAndProvenance` | 13.96 µs | 120.0 ns |
-| `Overlay.BoundsStayHalfOpenAndSourceMustMatch` | 16.84 µs | 201.0 ns |
+| `Overlay.KeepsExactOutlineIncludingHolesAndProvenance` | 12.87 µs | 190.0 ns |
+| `Overlay.BoundsStayHalfOpenAndSourceMustMatch` | 14.70 µs | 320.0 ns |
 
 </details>
 
@@ -125,18 +147,18 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `RestoreFrames/4096` | CPU | 458.43 µs | 35.78 µs | 458.41 µs | 8,934,776 |
-| `RestoreFrames/65536` | CPU | 11.074 ms | 1.098 ms | 11.075 ms | 5,917,848 |
+| `RestoreFrames/4096` | CPU | 320.60 µs | 49.54 µs | 320.59 µs | 12,775,909 |
+| `RestoreFrames/65536` | CPU | 9.031 ms | 421.45 µs | 9.031 ms | 7,256,884 |
 
 <details>
 <summary>Debug scenarios (4)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Run.SavedNegativeHasIdentityWithoutInventedTiming` | 79.90 µs | 350.0 ns |
-| `Run.SavedRowsRequireTheSameClassMapSourceAndDecoder` | 218.62 µs | 851.0 ns |
-| `Run.SavedGeometryMustRemainInItsSourceSupport` | 125.98 µs | 432.0 ns |
-| `Run.UnorderedSavedIdsRetainFrameOrderAndMustStillBeUnique` | 109.46 µs | 591.0 ns |
+| `Run.SavedNegativeHasIdentityWithoutInventedTiming` | 82.94 µs | 6.27 µs |
+| `Run.SavedRowsRequireTheSameClassMapSourceAndDecoder` | 214.80 µs | 2.12 µs |
+| `Run.SavedGeometryMustRemainInItsSourceSupport` | 115.48 µs | 2.06 µs |
+| `Run.UnorderedSavedIdsRetainFrameOrderAndMustStillBeUnique` | 100.69 µs | 651.0 ns |
 
 </details>
 
@@ -146,16 +168,16 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `SelectTimestamps/65536` | CPU | 1.933 ms | 220.90 µs | 1.933 ms | 33,907,729 |
-| `SelectTimestamps/1048576` | CPU | 31.471 ms | 697.81 µs | 31.472 ms | 33,318,520 |
+| `SelectTimestamps/65536` | CPU | 1.659 ms | 71.37 µs | 1.659 ms | 39,499,570 |
+| `SelectTimestamps/1048576` | CPU | 26.450 ms | 749.71 µs | 26.450 ms | 39,643,636 |
 
 <details>
 <summary>Debug scenarios (2)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Sample.TimeWindowSeparatesUnknownTimesFromDeliberateSkips` | 12.37 µs | 100.0 ns |
-| `Sample.StrideDoesNotWrapAndCapacityNeverSilentlyTruncates` | 16.60 µs | 90.0 ns |
+| `Sample.TimeWindowSeparatesUnknownTimesFromDeliberateSkips` | 12.99 µs | 921.0 ns |
+| `Sample.StrideDoesNotWrapAndCapacityNeverSilentlyTruncates` | 14.99 µs | 1.08 µs |
 
 </details>
 
@@ -165,16 +187,16 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `ReadFrames/4096` | CPU | 7.207 ms | 79.84 µs | 7.208 ms | 568,303 |
-| `ReadFrames/32768` | CPU | 57.682 ms | 775.41 µs | 57.683 ms | 568,076 |
+| `ReadFrames/4096` | CPU | 5.825 ms | 695.85 µs | 5.825 ms | 703,187 |
+| `ReadFrames/32768` | CPU | 43.852 ms | 1.480 ms | 43.852 ms | 747,235 |
 
 <details>
 <summary>Debug scenarios (2)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Source.FolderPreservesMissingRepeatedAndCorruptSlots` | 137.81 µs | 9.62 µs |
-| `Source.RealVideoReportsRequestsPastTheEnd` | 665.68 µs | 11.60 µs |
+| `Source.FolderPreservesMissingRepeatedAndCorruptSlots` | 136.04 µs | 2.52 µs |
+| `Source.RealVideoReportsRequestsPastTheEnd` | 641.59 µs | 45.02 µs |
 
 </details>
 
@@ -184,17 +206,17 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `MatchSensors/16384` | CPU | 1.619 ms | 103.19 µs | 1.619 ms | 20,244,882 |
-| `MatchSensors/262144` | CPU | 91.608 ms | 2.527 ms | 94.136 ms | 5,723,179 |
+| `MatchSensors/16384` | CPU | 1.377 ms | 24.33 µs | 1.378 ms | 23,796,574 |
+| `MatchSensors/262144` | CPU | 64.997 ms | 975.60 µs | 64.997 ms | 8,066,366 |
 
 <details>
 <summary>Debug scenarios (3)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Spatial.MissingSensorAndTimeGapAreDistinct` | 29.70 µs | 1.01 µs |
-| `Spatial.VersionedLidarBoxesLandInTheCameraFrame` | 83.55 µs | 150.0 ns |
-| `Spatial.PreserveQueryMajorOrderAcrossChunkAndTail` | 1.833 ms | 8.51 µs |
+| `Spatial.MissingSensorAndTimeGapAreDistinct` | 35.68 µs | 6.00 µs |
+| `Spatial.VersionedLidarBoxesLandInTheCameraFrame` | 82.45 µs | 6.12 µs |
+| `Spatial.PreserveQueryMajorOrderAcrossChunkAndTail` | 1.783 ms | 13.64 µs |
 
 </details>
 
@@ -204,17 +226,17 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `RecycleFrames/65536` | CPU | 13.433 ms | 247.45 µs | 13.433 ms | 4,878,803 |
-| `RecycleFrames/262144` | CPU | 49.570 ms | 3.955 ms | 49.571 ms | 5,288,375 |
+| `RecycleFrames/65536` | CPU | 7.584 ms | 152.58 µs | 7.584 ms | 8,640,845 |
+| `RecycleFrames/262144` | CPU | 31.034 ms | 717.68 µs | 31.034 ms | 8,446,930 |
 
 <details>
 <summary>Debug scenarios (3)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Stream.SlowConsumerAccountsForEveryFrameIncludingEqualTimestamps` | 357.03 µs | 15.40 µs |
-| `Stream.BackpressureRetainsOwnershipAndNewestDropIsExplicit` | 27.97 µs | 220.0 ns |
-| `Stream.VirtualCameraTransfersEveryUpstreamOrdinal` | 986.02 µs | 16.90 µs |
+| `Stream.SlowConsumerAccountsForEveryFrameIncludingEqualTimestamps` | 292.00 µs | 4.10 µs |
+| `Stream.BackpressureRetainsOwnershipAndNewestDropIsExplicit` | 24.75 µs | 721.0 ns |
+| `Stream.VirtualCameraTransfersEveryUpstreamOrdinal` | 934.50 µs | 7.03 µs |
 
 </details>
 
@@ -224,16 +246,16 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `TiledDetector/128/real_time` | WALL | 15.618 ms | 497.62 µs | 15.618 ms | 262,267 |
-| `TiledDetector/512/real_time` | WALL | 294.369 ms | 18.750 ms | 294.369 ms | 222,632 |
+| `TiledDetector/128/real_time` | WALL | 10.296 ms | 627.80 µs | 10.296 ms | 397,831 |
+| `TiledDetector/512/real_time` | WALL | 163.542 ms | 3.908 ms | 163.542 ms | 400,729 |
 
 <details>
 <summary>Debug scenarios (2)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Tiles.EdgeAnchorCoversTheLastPixelWithoutExtraPadding` | 29.41 µs | 590.0 ns |
-| `Tiles.PartialOverlapSuppressesDuplicateAndKeepsTouchingNeighbor` | 76.19 µs | 14.15 µs |
+| `Tiles.EdgeAnchorCoversTheLastPixelWithoutExtraPadding` | 31.01 µs | 1.66 µs |
+| `Tiles.PartialOverlapSuppressesDuplicateAndKeepsTouchingNeighbor` | 58.41 µs | 150.0 ns |
 
 </details>
 
@@ -243,16 +265,16 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `AggregateStages/65536` | CPU | 1.510 ms | 124.90 µs | 1.510 ms | 43,400,999 |
-| `AggregateStages/1048576` | CPU | 24.713 ms | 1.385 ms | 24.714 ms | 42,430,327 |
+| `AggregateStages/65536` | CPU | 985.59 µs | 30.73 µs | 985.61 µs | 66,493,987 |
+| `AggregateStages/1048576` | CPU | 15.899 ms | 544.18 µs | 15.900 ms | 65,954,149 |
 
 <details>
 <summary>Debug scenarios (2)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Timing.UnknownDiffersFromMeasuredZero` | 17.53 µs | 121.0 ns |
-| `Timing.RejectsNegativeDurationsAndTotalOverflow` | 9.52 µs | 100.0 ns |
+| `Timing.UnknownDiffersFromMeasuredZero` | 30.88 µs | 6.11 µs |
+| `Timing.RejectsNegativeDurationsAndTotalOverflow` | 9.40 µs | 1.25 µs |
 
 </details>
 
@@ -262,16 +284,16 @@ for full test times including fixtures and assertions.
 
 | Case | Clock | Median | MAD | Wall | Units/s |
 |:---|:---|---:|---:|---:|---:|
-| `TuneDetections/64` | CPU | 3.31 µs | 86.7 ns | 3.31 µs | 19,332,425 |
-| `TuneDetections/4096` | CPU | 166.80 µs | 3.73 µs | 166.80 µs | 24,555,895 |
+| `TuneDetections/64` | CPU | 1.91 µs | 46.7 ns | 1.92 µs | 33,493,043 |
+| `TuneDetections/4096` | CPU | 106.57 µs | 5.24 µs | 106.56 µs | 38,433,719 |
 
 <details>
 <summary>Debug scenarios (2)</summary>
 
 | Scenario | Median wall | MAD |
 |:---|---:|---:|
-| `Tune.ClassOverrideIncludesEqualityAndPreservesWitnessIndices` | 68.40 µs | 150.0 ns |
-| `Tune.RetainedRowsCannotSupportAnUnobservedLowerThreshold` | 65.34 µs | 10.0 ns |
+| `Tune.ClassOverrideIncludesEqualityAndPreservesWitnessIndices` | 68.11 µs | 1.38 µs |
+| `Tune.RetainedRowsCannotSupportAnUnobservedLowerThreshold` | 60.97 µs | 982.0 ns |
 
 </details>
 
