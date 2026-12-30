@@ -80,6 +80,14 @@ TEST_F(Run, NearestResizeUsesTheRecordedPixelEdgeMap) {
     EXPECT_EQ(result.images.at(0).regions.at(0).bounds, (geo::XYXY{0, 0, 4, 1}));
 }
 
+TEST_F(Run, SavedProfilesUseTheSameDetectorRulesWithoutDispatch) {
+    auto profile = Worker(*session, recipe, schema).profile();
+    validate(profile, schema);
+    profile.recipe.detector.head.top = 2;
+    EXPECT_THROW(validate(profile, schema), std::invalid_argument);
+    EXPECT_EQ(session->history().inferences, 0u);
+}
+
 TEST_F(Run, RejectsAmbiguityAndBudgetsBeforeDispatch) {
     auto bad = recipe;
     bad.output.axes = "BFN";

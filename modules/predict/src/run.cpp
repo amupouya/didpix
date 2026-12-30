@@ -10,11 +10,8 @@ namespace {
 using Type = tensor::DType;
 using Clock = std::chrono::steady_clock;
 
-void numeric(Type type, const std::optional<pipe::Quantization> &q, bool decode) {
-    if (type == Type::boolean || type == Type::u64 || type == Type::i64 ||
-        (type < Type::f16) != q.has_value()) {
-        throw std::invalid_argument("Explicit quantization required for integer ports only");
-    }
+void calibration(const std::optional<pipe::Quantization> &q, bool decode) {
+
     if (!q) {
         return;
     }
@@ -29,6 +26,14 @@ void numeric(Type type, const std::optional<pipe::Quantization> &q, bool decode)
     }
 }
 
+void numeric(Type type, const std::optional<pipe::Quantization> &q, bool decode) {
+    if (type == Type::boolean || type == Type::u64 || type == Type::i64 ||
+        (type < Type::f16) != q.has_value()) {
+        throw std::invalid_argument("Explicit quantization required for integer ports only");
+    }
+    calibration(q, decode);
+}
+
 tensor::Shape shape(const Recipe &r, size_t count) {
     const auto c = r.packing.channels.size();
     if (r.packing.axes == img::Axes::chw) {
@@ -37,7 +42,7 @@ tensor::Shape shape(const Recipe &r, size_t count) {
     return {count, r.size.height, r.size.width, c};
 }
 
-void validate_head(const Recipe &r, const Classes &classes, const model::Port &out) {
+void validate_head(const Recipe &r, const Classes &classes, const model::Port *out) {
     const auto &h = r.detector.head;
     if ((h.final && r.activation != Activation::probability) ||
         (h.normalized_to &&
@@ -46,9 +51,11 @@ void validate_head(const Recipe &r, const Classes &classes, const model::Port &o
     }
     const auto fields = (h.format == Format::rotated ? 5u : 4u) +
                         (h.final ? 2 : classes.size() + h.objectness.has_value());
-    const auto &dim = out.shape->at(r.detector.transposed ? 1 : 2);
-    if (fields < dim.min || fields > dim.max) {
-        throw std::invalid_argument("Wrong detection field count");
+    if (out) {
+        const auto &dim = out->shape->at(r.detector.transposed ? 1 : 2);
+        if (fields < dim.min || fields > dim.max) {
+            throw std::invalid_argument("Wrong detection field count");
+        }
     }
     // Validate the same head rules as the decoder, without a model invocation.
     (void)detect(Matrix({}, 0, fields), h, classes);
@@ -121,15 +128,13 @@ Prepared prepare(const Recipe &r, std::span<const Request> batch, size_t limit, 
     }
     return {std::move(packed), std::move(predictions), std::move(ids)};
 }
-} // namespace
 
-Worker::Worker(model::Session &s, Recipe r, const ann::Schema &schema)
-    : session_(s), recipe_(std::move(r)), classes_(schema, recipe_.channels, recipe_.activation) {
-    const auto &p = recipe_;
-    const auto &sig = s.signature();
-    const auto contract = describe(sig, {&p.input, 1}, {&p.output, 1});
-    if (s.identity().digest != p.digest || s.identity().files != p.files ||
-        s.identity().roles != contract.outputs || p.detector.name != p.output.name ||
+void interpretation(const Recipe &p, const model::Identity &runtime) {
+    if (runtime.digest != p.digest || runtime.files != p.files || p.digest.empty() ||
+        p.input.name.empty() || p.input.role.empty() || p.output.name.empty() ||
+        p.output.role.empty() || runtime.roles.size() != 1 ||
+        !runtime.roles.contains(p.output.name) ||
+        runtime.roles.at(p.output.name) != p.output.role || p.detector.name != p.output.name ||
         p.detector.role != p.output.role ||
         p.output.axes != (p.detector.transposed ? "BFN" : "BNF") ||
         (p.packing.axes != img::Axes::chw && p.packing.axes != img::Axes::hwc) ||
@@ -137,7 +142,7 @@ Worker::Worker(model::Session &s, Recipe r, const ann::Schema &schema)
         throw std::invalid_argument("Conflicting session or detector interpretation");
     }
     if (!p.size.width || !p.size.height || p.size.width > INT_MAX || p.size.height > INT_MAX ||
-        p.packing.channels.empty()) {
+        p.packing.channels.empty() || p.packing.channels.size() > 4) {
         throw std::invalid_argument("Invalid image dimensions");
     }
     for (auto c : p.packing.channels) {
@@ -146,9 +151,40 @@ Worker::Worker(model::Session &s, Recipe r, const ann::Schema &schema)
             throw std::invalid_argument("Invalid image channel");
         }
     }
+}
+} // namespace
+
+geo::XYXY Prediction::support() const noexcept {
+    const auto steps = path.steps();
+    if (!steps.empty() && steps.front().placement.source) {
+        return *steps.front().placement.source;
+    }
+    const auto frame = path.input();
+    return {0, 0, double(frame.width), double(frame.height)};
+}
+
+void validate(Profile &profile, const ann::Schema &schema) {
+    if (profile.classes.version() != schema.version()) {
+        throw std::invalid_argument("Changed class schema");
+    }
+    const auto &r = profile.recipe;
+    interpretation(r, profile.runtime);
+    Classes classes(schema, r.channels, r.activation);
+    validate_head(r, classes, nullptr);
+    calibration(r.encode, false);
+    calibration(r.decode, true);
+    profile.classes = std::move(classes);
+}
+
+Worker::Worker(model::Session &s, Recipe r, const ann::Schema &schema)
+    : session_(s), recipe_(std::move(r)), classes_(schema, recipe_.channels, recipe_.activation) {
+    const auto &p = recipe_;
+    const auto &sig = s.signature();
+    (void)describe(sig, {&p.input, 1}, {&p.output, 1});
+    interpretation(p, s.identity());
     numeric(*sig.inputs().front().dtype, p.encode, false);
     numeric(*sig.outputs().front().dtype, p.decode, true);
-    validate_head(p, classes_, sig.outputs().front());
+    validate_head(p, classes_, &sig.outputs().front());
 }
 
 Difference difference(const Trace &a, const Trace &b, bool output, Tolerance tolerance,

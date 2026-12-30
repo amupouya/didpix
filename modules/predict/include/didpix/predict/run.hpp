@@ -35,6 +35,10 @@ struct Profile {
     model::Identity runtime;
 };
 
+/// Validate an archived interpretation and rebuild its lookup against a pinned schema.
+/// A saved profile cannot establish model port types without the original signature.
+void validate(Profile &profile, const ann::Schema &schema);
+
 /// The prepared session must outlive this worker. No implicit model loading.
 class Worker {
 public:
@@ -72,6 +76,9 @@ struct Prediction {
     uint64_t id, tile;
     pipe::Path path;
     std::vector<Region> regions;
+
+    /// Compare original frame support independently of model resolution or padding.
+    [[nodiscard]] geo::XYXY support() const noexcept;
 };
 
 struct Trace {
