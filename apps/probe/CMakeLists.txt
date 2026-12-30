@@ -14,6 +14,7 @@ didpix_library(apps.probe
         include/didpix/apps/probe/affine.hpp
         include/didpix/apps/probe/infer.hpp
         include/didpix/apps/probe/diff.hpp
+        include/didpix/apps/probe/spatial.hpp
     SOURCES
         src/target.cpp
         src/capture.cpp
@@ -22,6 +23,7 @@ didpix_library(apps.probe
         src/affine.cpp
         src/infer.cpp
         src/diff.cpp
+        src/spatial.cpp
     TESTS
         tests/target.cpp
         tests/capture.cpp
@@ -30,4 +32,5 @@ didpix_library(apps.probe
         tests/affine.cpp
         tests/infer.cpp
         tests/diff.cpp
+        tests/spatial.cpp
 )
