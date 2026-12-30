@@ -30,4 +30,15 @@ TEST(Report, ExplicitContractAndShapeAssumptions) {
     EXPECT_THROW((void)inspect(a, {.symbols = {{"n", 3}}}), std::invalid_argument);
 }
 
+TEST(Report, QuantizationBudgetAndCancellationAreVisible) {
+    Artifact a(test::reader("quant.onnx"), {.coefficients = 0});
+    auto report = inspect(a);
+    ASSERT_EQ(report.coefficients.size(), 1u);
+    EXPECT_EQ(report.coefficients[0].state, QuantState::unresolved);
+    EXPECT_NE(summary(report).find("\"unresolved_quantization\":1"), std::string::npos);
+    std::stop_source cancelled;
+    cancelled.request_stop();
+    EXPECT_THROW((void)inspect(a, {.stop = cancelled.get_token()}), std::runtime_error);
+}
+
 } // namespace didpix::apps::inspector

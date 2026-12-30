@@ -55,4 +55,52 @@ TEST(Trial, NoInvocationOnUnknownRolesStaleMappingOrLimits) {
     EXPECT_EQ(s.history().inferences, 0u);
 }
 
+TEST(Trial, RejectReplacedExternalWeightsBeforeDispatch) {
+    auto cpu = model::onnx_cpu();
+    if (!cpu) {
+        GTEST_SKIP();
+    }
+    Artifact a(test::reader("external.onnx"));
+    Meaning outputs[]{{"y", "raw"}, {"positive", "raw"}};
+    std::array<float, 3> weights{0, 2, -1};
+    model::Files files;
+    files.try_emplace("w.bin", io::Reader(std::as_bytes(std::span(weights))));
+    Assessment first(a, cpu->profile(), {outputs}, files);
+    model::Session session(*cpu, a.graph(), a.snapshot(), first.mapping().roles, files);
+    weights[1] = 7;
+    files.clear();
+    files.try_emplace("w.bin", io::Reader(std::as_bytes(std::span(weights))));
+    Assessment changed(a, cpu->profile(), {outputs}, files);
+    ASSERT_TRUE(changed.ready());
+    ASSERT_NE(changed.resources(), session.identity().files);
+    std::array<float, 2> x{1, 2};
+    model::Input inputs[]{
+        {"x", {std::as_bytes(std::span(x)), tensor::DType::f32, tensor::Layout({1, 2})}},
+        {"bias", {std::as_bytes(std::span(x)), tensor::DType::f32, tensor::Layout({2})}}};
+    EXPECT_THROW((void)trial(changed, session, inputs), std::invalid_argument);
+    EXPECT_EQ(session.history().inferences, 0u);
+    auto valid = trial(first, session, inputs, std::array{model::Output{"y"}});
+    EXPECT_EQ(valid.samples.at(0).prefix, (std::vector<long double>{3, 0}));
+}
+
+TEST(Trial, RequireExplicitDataDependentOutputCapacity) {
+    auto cpu = model::onnx_cpu();
+    if (!cpu) {
+        GTEST_SKIP();
+    }
+    Artifact a(test::reader("nonzero.onnx"));
+    Meaning output{"indices", "raw"};
+    Assessment ready(a, cpu->profile(), {{&output, 1}});
+    ASSERT_TRUE(ready.ready());
+    model::Session session(*cpu, a.graph(), a.snapshot(), ready.mapping().roles);
+    std::array<float, 4> data{0, 7, 5, 0};
+    model::Input inputs[]{
+        {"x", {std::as_bytes(std::span(data)), tensor::DType::f32, tensor::Layout({2, 2})}}};
+    EXPECT_THROW((void)trial(ready, session, inputs), std::invalid_argument);
+    EXPECT_EQ(session.history().inferences, 0u);
+    auto run =
+        trial(ready, session, inputs, std::array{model::Output{"indices", tensor::Shape{2, 2}}});
+    EXPECT_EQ(run.samples.at(0).prefix, (std::vector<long double>{0, 1, 1, 0}));
+}
+
 } // namespace didpix::apps::inspector

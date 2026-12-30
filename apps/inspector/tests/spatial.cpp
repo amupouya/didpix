@@ -1,4 +1,5 @@
 #include <didpix/apps/inspector/spatial.hpp>
+#include <array>
 #include <gtest/gtest.h>
 
 namespace didpix::apps::inspector {
@@ -42,6 +43,22 @@ TEST(Spatial, CameraOrderAndUnclassifiedPointFields) {
     EXPECT_EQ(r.issues[0].issue, model::Issue::sensors);
     req.kind = Kind::points;
     EXPECT_FALSE(spatial(s, {&req, 1}, {&views, 1}).issues.empty());
+}
+
+TEST(Spatial, CalibrationShapeAndNumericTypeMustFitTheGraph) {
+    model::Port pose{"pose", tensor::DType::f32, std::vector<model::Dim>(2, model::Dim::fixed(4))};
+    model::Signature s({pose}, {{"out", {}, {}}});
+    Requirement req{Kind::calibration, pose};
+    auto wrong = pose;
+    wrong.shape->at(0) = model::Dim::fixed(3);
+    auto result = spatial(s, {&req, 1}, {&wrong, 1});
+    ASSERT_EQ(result.issues.size(), 1u);
+    EXPECT_EQ(result.issues[0].issue, model::Issue::dynamic);
+    wrong = pose;
+    wrong.dtype = tensor::DType::u8;
+    auto bad = spatial(s, {&req, 1}, {&wrong, 1});
+    ASSERT_EQ(bad.issues.size(), 1u);
+    EXPECT_EQ(bad.issues[0].issue, model::Issue::type);
 }
 
 } // namespace didpix::apps::inspector

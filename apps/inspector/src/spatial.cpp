@@ -2,20 +2,51 @@
 #include <didpix/tensor/view.hpp>
 #include <unordered_set>
 #include <iterator>
-#include <array>
+#include <algorithm>
 
 namespace didpix::apps::inspector {
+
+namespace {
+// Numeric declarations can be partial. Flag only contradictions between
+// the supplied envelope and the dimensions supported by the model.
+std::optional<model::Issue> conflict(const model::Port &model_port, const model::Port &offered) {
+    if (offered.dtype && model_port.dtype && offered.dtype != model_port.dtype) {
+        return model::Issue::type;
+    }
+    if (!offered.shape || !model_port.shape) {
+        return {};
+    }
+    if (offered.shape->size() != model_port.shape->size()) {
+        return model::Issue::rank;
+    }
+    for (size_t i = 0; i < offered.shape->size(); ++i) {
+        auto &a = offered.shape->at(i);
+        auto &b = model_port.shape->at(i);
+        if (std::max(a.min, b.min) > std::min(a.max, b.max)) {
+            return model::Issue::dynamic;
+        }
+    }
+    return {};
+}
+} // namespace
 
 Spatial spatial(const model::Signature &s, std::span<const Requirement> requirements,
                 std::span<const model::Port> supplied, std::stop_token stop) {
     tensor::checkpoint(stop);
     Spatial result;
-    std::unordered_set<std::string_view> provided;
+    if (requirements.empty()) {
+        return result;
+    }
+    std::unordered_map<std::string_view, const model::Port *> provided;
     for (auto &input : supplied) {
-        provided.insert(input.name);
+        tensor::checkpoint(stop);
+        if (input.name.empty() || !provided.emplace(input.name, &input).second) {
+            throw std::invalid_argument("Ambiguous spatial input");
+        }
     }
     std::unordered_map<std::string_view, const model::Port *> ports;
     for (auto &p : s.inputs()) {
+        tensor::checkpoint(stop);
         ports.emplace(p.name, &p);
     }
     std::vector<model::Port> expected;
@@ -37,8 +68,15 @@ Spatial spatial(const model::Signature &s, std::span<const Requirement> requirem
             continue;
         }
         auto &p = *it->second;
-        if (decl.dtype && decl.dtype != p.dtype) {
-            issue(model::Issue::type);
+        if (auto code = conflict(p, decl)) {
+            issue(*code);
+        }
+        if (auto source = provided.find(decl.name); source != provided.end()) {
+            if (auto code = conflict(p, *source->second)) {
+                issue(*code);
+            } else if (auto code = conflict(decl, *source->second)) {
+                issue(*code);
+            }
         }
         if ((r.kind == Kind::points || r.kind == Kind::depth) && decl.unit.empty()) {
             issue(model::Issue::unit);
@@ -69,7 +107,8 @@ Spatial spatial(const model::Signature &s, std::span<const Requirement> requirem
                 valid = false;
             }
             if (auto f = axis('F')) {
-                if (decl.fields.size() < f->min || decl.fields.size() > f->max) {
+                if (!decl.fields.empty() &&
+                    (decl.fields.size() < f->min || decl.fields.size() > f->max)) {
                     issue(model::Issue::fields);
                 }
             } else {
@@ -78,7 +117,8 @@ Spatial spatial(const model::Signature &s, std::span<const Requirement> requirem
         }
         if (r.kind == Kind::cameras) {
             if (auto v = axis('V')) {
-                if (decl.sensors.size() < v->min || decl.sensors.size() > v->max) {
+                if (!decl.sensors.empty() &&
+                    (decl.sensors.size() < v->min || decl.sensors.size() > v->max)) {
                     issue(model::Issue::sensors);
                 }
             } else if (decl.sensors.size() != 1) {
