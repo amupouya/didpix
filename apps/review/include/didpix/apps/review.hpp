@@ -7,3 +7,4 @@
 #include <didpix/apps/review/budget.hpp>
 #include <didpix/apps/review/rank.hpp>
 #include <didpix/apps/review/queue.hpp>
+#include <didpix/apps/review/resume.hpp>
