@@ -1,6 +1,7 @@
 #include <didpix/geo/frames.hpp>
 #include <gtest/gtest.h>
 #include <numbers>
+#include <limits>
 
 namespace {
 
@@ -50,6 +51,18 @@ TEST(Pose, InterpolationRequiresComparableFramesAndTimes) {
     near(mid.apply({1, 0, 0}) - Point3{}, {1, 3, 0});
     EXPECT_THROW((void)interpolate(a, b, 10, 20, 21), std::invalid_argument);
     EXPECT_THROW((void)interpolate(a, inverse(b), 10, 20, 15), std::invalid_argument);
+}
+
+TEST(Pose, DestinationScaleKeepsHandednessAndOverflowChecks) {
+    const Pose meters(lidar, {5, 1, Hand::left}, {}, {1, 0, 1});
+    const Pose centimeters(lidar, {5, .01, Hand::left}, {}, {1, 0, 1});
+    EXPECT_EQ(meters.apply({1000, 0, 2000}), (Point3{2, 0, -3}));
+    EXPECT_EQ(centimeters.apply({1000, 0, 2000}), (Point3{200, 0, -300}));
+    const auto max = std::numeric_limits<double>::max();
+    const Pose shifted(rig, cam, {}, {max, 0, 0});
+    EXPECT_THROW((void)shifted.apply({max, 0, 0}), std::range_error);
+    const Pose scaled(rig, {7, .01});
+    EXPECT_THROW((void)scaled.apply({0, 0, max}), std::range_error);
 }
 
 } // namespace

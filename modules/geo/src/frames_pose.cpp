@@ -16,7 +16,9 @@ Vec3 orient(Vec3 v, Hand hand) {
 
 Vec3 from_metric(Vec3 p, Frame f) {
     const double s = f.meters_per_unit;
-    auto out = orient({p.x / s, p.y / s, p.z / s}, f.hand);
+    // Metric destinations already use the translation and rotation units.
+    // Keep division for other scales to preserve rounding and overflow behavior.
+    const auto out = orient(s == 1 ? p : Vec3{p.x / s, p.y / s, p.z / s}, f.hand);
     if (!finite(Point3{out.x, out.y, out.z})) {
         throw std::range_error("Pose result out of range");
     }
