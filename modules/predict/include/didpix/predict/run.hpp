@@ -104,8 +104,8 @@ struct Budget {
     bool capture = false;
 };
 
-/// One synchronous dispatch. The workspace covers packed inputs, conversion
-/// storage and one reusable resize buffer. Raw capture moves existing storage.
+/// One synchronous dispatch. The workspace covers the final typed input and
+/// at most one reusable resize buffer. Raw capture moves existing storage.
 [[nodiscard]] Execution run(const Worker &worker, std::span<const Request> batch,
                             Budget budget = {}, std::stop_token stop = {});
 } // namespace didpix::predict

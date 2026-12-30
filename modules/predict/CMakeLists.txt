@@ -96,9 +96,10 @@ didpix_library(predict.proposal
     TESTS tests/proposal.cpp
 )
 
-didpix_declare(predict.run predict.batch predict.map pipe.image tensor.compare)
+didpix_declare(predict.run predict.batch predict.map pipe.image tensor.compare model.run img.prep)
 didpix_library(predict.run
     PUBLIC predict.batch predict.map pipe.image tensor.compare
+    PRIVATE model.run img.prep
     HEADERS include/didpix/predict/run.hpp
     SOURCES src/run.cpp
     TESTS tests/run.cpp

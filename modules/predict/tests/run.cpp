@@ -64,7 +64,14 @@ TEST(QuantizedRun, ChannelFirstInputAndFieldFirstOutputUseIndependentScales) {
     img::View image{{std::as_bytes(std::span(bytes)), tensor::DType::u8, tensor::Layout({1, 2, 3})},
                     img::Format::rgb};
     Request item{4, {10, 9}, image};
-    auto result = run(Worker(session, r, schema), {&item, 1}, {.capture = true});
+    // The entire input budget is six bytes. A temporary float batch would need 24.
+    Worker worker(session, r, schema);
+    EXPECT_THROW((void)run(worker, {&item, 1}, {.workspace = 5}), std::length_error);
+    auto result = run(worker, {&item, 1}, {.workspace = 6, .capture = true});
+    ASSERT_TRUE(result.trace);
+    constexpr std::array<uint8_t, 6> expected{0, 4, 0, 4, 4, 0};
+    EXPECT_TRUE(
+        std::ranges::equal(result.trace->input.read().flat(), std::as_bytes(std::span(expected))));
     const auto &region = result.images.at(0).regions.at(0);
     EXPECT_EQ(region.score.value, .5);
     EXPECT_EQ(region.bounds, (geo::XYXY{0, 0, 2, 1}));

@@ -1,4 +1,6 @@
 #include <didpix/predict/run.hpp>
+#include <didpix/img/pack.hpp>
+#include <didpix/model/invocation.hpp>
 
 #include <cmath>
 #include <climits>
@@ -62,16 +64,20 @@ void validate_head(const Recipe &r, const Classes &classes, const model::Port *o
 }
 
 struct Prepared {
-    tensor::Tensor pixels;
     std::vector<Prediction> predictions;
     std::vector<uint64_t> ids;
 };
 
-Prepared prepare(const Recipe &r, std::span<const Request> batch, size_t limit, Type type,
-                 std::stop_token stop) {
-    const auto dims = shape(r, batch.size());
-    tensor::Tensor packed(Type::f32, dims, limit);
-    limit -= packed.read().flat().size();
+std::optional<tensor::Quant> coefficients(const std::optional<pipe::Quantization> &q) {
+    if (!q) {
+        return {};
+    }
+    return tensor::Quant{q->scales, q->zeros, q->axis};
+}
+
+Prepared prepare(const Recipe &r, std::span<const Request> batch, size_t limit,
+                 const tensor::Writable &dest, std::stop_token stop) {
+    limit -= dest.flat().size();
     std::optional<tensor::Tensor> scratch;
     std::vector<Prediction> predictions;
     std::vector<uint64_t> ids;
@@ -79,11 +85,10 @@ Prepared prepare(const Recipe &r, std::span<const Request> batch, size_t limit, 
     ids.reserve(batch.size());
     std::set<uint64_t> seen;
     const auto width = static_cast<int>(r.size.width), height = static_cast<int>(r.size.height);
-    const auto stride = packed.read().flat().size() / batch.size();
-    const tensor::Layout single(shape(r, 1));
-    auto dest = packed.write().flat();
-    for (const auto &item : batch) {
-        tensor::checkpoint(stop);
+    // The packer consumes each resized frame before requesting the next one.
+    // Even mixed crop sizes therefore need at most one scratch image.
+    auto next = [&](size_t index) {
+        const auto &item = batch[index];
         auto view = item.image;
         if (!seen.insert(item.id).second || view.format() != r.format ||
             view.dtype() != batch.front().image.dtype()) {
@@ -110,23 +115,14 @@ Prepared prepare(const Recipe &r, std::span<const Request> batch, size_t limit, 
                 {2, pipe::transform(view, resized, warp, r.sampling, pipe::Plane::color, stop)});
             view = resized.read();
         }
-        pipe::pack({&view, 1}, {dest.first(stride), Type::f32, single}, r.packing, stop);
-        dest = dest.subspan(stride);
         ids.push_back(item.id);
         predictions.push_back(
             {item.id, item.tile, pipe::Path(item.origin, frame, std::move(steps)), {}});
-    }
-    scratch.reset();
-    if (type != Type::f32) {
-        tensor::Tensor converted(type, dims, limit);
-        pipe::Conversion op = pipe::Cast{};
-        if (r.encode) {
-            op = *r.encode;
-        }
-        (void)pipe::convert(packed.read(), converted.write(), op, stop);
-        packed = std::move(converted);
-    }
-    return {std::move(packed), std::move(predictions), std::move(ids)};
+        return view;
+    };
+    img::pack_batch(dest, r.format, r.packing.axes, r.packing.channels, next,
+                    coefficients(r.encode), stop);
+    return {std::move(predictions), std::move(ids)};
 }
 
 void interpretation(const Recipe &p, const model::Identity &runtime) {
@@ -203,28 +199,22 @@ Execution run(const Worker &w, std::span<const Request> batch, Budget budget,
     auto &session = w.session();
     const auto &r = w.recipe();
     const auto &input = session.signature().inputs().front();
-    model::Symbols symbols;
-    model::match(input, *input.dtype, shape(r, batch.size()), symbols);
-    const auto &port = session.signature().outputs().front();
-    auto resolved = model::resolve(port, symbols);
-    if (!resolved || resolved->front() != batch.size()) {
+    tensor::Tensor pixels(*input.dtype, shape(r, batch.size()), budget.workspace);
+    const model::Input binding{input.name, pixels.read()};
+    model::Invocation call(session, {&binding, 1}, {}, {budget.workspace, budget.output, stop});
+    const auto &resolved = call.outputs().front().shape;
+    if (resolved.empty() || resolved.front() != batch.size()) {
         throw std::invalid_argument("Detector requires a resolved output batch");
     }
     if (const auto &q = r.decode;
-        q && q->axis &&
-        resolved->at(tensor::axis(*q->axis, resolved->size())) != q->scales.size()) {
+        q && q->axis && resolved.at(tensor::axis(*q->axis, resolved.size())) != q->scales.size()) {
         throw std::invalid_argument("Output quantization does not match model axes");
     }
-    auto ready = prepare(r, batch, budget.workspace, *input.dtype, stop);
-    model::Input binding{input.name, ready.pixels.read()};
+    auto ready = prepare(r, batch, budget.workspace, pixels.write(), stop);
     const auto dispatch = Clock::now();
-    auto result = model::run(session, {&binding, 1}, {}, {budget.workspace, budget.output, stop});
+    auto result = call.execute();
     const auto finish = Clock::now();
-    std::optional<tensor::Quant> params;
-    if (const auto &q = r.decode) {
-        params = tensor::Quant{q->scales, q->zeros, q->axis};
-    }
-    auto images = decode(result, ready.ids, r.detector, w.classes(), params, stop);
+    auto images = decode(result, ready.ids, r.detector, w.classes(), coefficients(r.decode), stop);
     for (size_t i = 0; i < images.size(); ++i) {
         auto &item = ready.predictions[i];
         item.regions = restore(item.path, item.tile, images[i].detections, stop);
@@ -232,7 +222,7 @@ Execution run(const Worker &w, std::span<const Request> batch, Budget budget,
     Execution out{std::move(ready.predictions), dispatch - begin, finish - dispatch,
                   Clock::now() - finish, result.cold};
     if (budget.capture) {
-        out.trace.emplace(std::move(ready.pixels),
+        out.trace.emplace(std::move(pixels),
                           std::move(std::get<tensor::Tensor>(result.outputs.front().data)));
     }
     return out;
