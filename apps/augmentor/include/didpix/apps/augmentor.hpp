@@ -4,3 +4,4 @@
 /// @brief Resolve and inspect joint image, label and sensor augmentations.
 
 #include <didpix/apps/augmentor/recipe.hpp>
+#include <didpix/apps/augmentor/sample.hpp>

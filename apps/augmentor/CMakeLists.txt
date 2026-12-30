@@ -8,8 +8,11 @@ didpix_library(apps.augmentor
     HEADERS
         include/didpix/apps/augmentor.hpp
         include/didpix/apps/augmentor/recipe.hpp
+        include/didpix/apps/augmentor/sample.hpp
     SOURCES
         src/recipe.cpp
+        src/sample.cpp
     TESTS
         tests/recipe.cpp
+        tests/sample.cpp
 )
