@@ -1,5 +1,8 @@
 #include <didpix/mask/measure.hpp>
 #include <algorithm>
+#include <array>
+#include <bit>
+#include <cstring>
 
 namespace didpix::mask {
 
@@ -26,11 +29,17 @@ void Moments::add(Run r) {
     z_ += (r.z + .5L) * n;
 }
 
-Metrics Moments::result() const {
-    if (!count_) {
+namespace {
+Metrics finish(std::uint64_t count, Window box, long double x, long double y, long double z) {
+    if (!count) {
         return {};
     }
-    return {count_, box_, Center{double(x_ / count_), double(y_ / count_), double(z_ / count_)}};
+    return {count, box, Center{double(x / count), double(y / count), double(z / count)}};
+}
+} // namespace
+
+Metrics Moments::result() const {
+    return finish(count_, box_, x_, y_, z_);
 }
 
 namespace {
@@ -81,7 +90,102 @@ std::uint64_t count(const Tiles &t, const std::stop_token &stop) {
     return total;
 }
 
+namespace {
+struct Block {
+    std::uint8_t count = 0, sum = 0, first = 8, end = 0;
+};
+
+// Each index represents the eight binary cells in one machine word.
+constexpr auto blocks = [] {
+    std::array<Block, 256> table{};
+    for (unsigned bits = 1; bits < table.size(); ++bits) {
+        auto &b = table[bits];
+        for (std::uint8_t i = 0; i < 8; ++i) {
+            if (bits & (1u << i)) {
+                ++b.count;
+                b.sum += i;
+                b.first = std::min(b.first, i);
+                b.end = i + 1;
+            }
+        }
+    }
+    return table;
+}();
+
+struct Row {
+    std::uint32_t count = 0, first = UINT32_MAX, end = 0;
+    // The sum of all possible X indices is at most width*(width-1)/2.
+    std::uint64_t sum = 0;
+};
+
+Row reduce_row(const std::uint8_t *data, std::uint32_t width, const std::stop_token &stop) {
+    Row row;
+    std::uint32_t i = 0;
+    while (i < width) {
+        if ((i & 65535u) == 0) {
+            checkpoint(stop);
+        }
+        // Zero-fill the final partial word without reading beyond the window.
+        std::uint64_t word = 0;
+        const auto n = std::min(8u, width - i);
+        if (n == 8) {
+            std::memcpy(&word, data + i, 8);
+        } else {
+            std::memcpy(&word, data + i, n);
+        }
+        if (word) {
+            if (word & 0xfefefefefefefefeULL) {
+                throw std::invalid_argument("Nonbinary mask byte");
+            }
+            // On little-endian hosts, byte k contributes bit k of the high
+            // byte. The validated 0/1 products occupy disjoint bit positions.
+            const auto &b = blocks[(word * 0x0102040810204080ULL) >> 56];
+            row.first = std::min(row.first, i + b.first);
+            row.end = i + b.end;
+            row.count += b.count;
+            row.sum += std::uint64_t{i} * b.count + b.sum;
+        }
+        i += n;
+    }
+    return row;
+}
+
+Metrics measure_rows(const Dense &d, Window w, const std::stop_token &stop) {
+    const auto size = extent(shape(d), w);
+    checkpoint(stop);
+    if (!cells(size)) {
+        return {};
+    }
+    const auto [lo, hi] = w;
+    Window box{hi, lo};
+    std::uint64_t count = 0;
+    long double sx = 0, sy = 0, sz = 0;
+    for (auto z = lo.z; z < hi.z; ++z) {
+        for (auto y = lo.y; y < hi.y; ++y) {
+            const auto row = reduce_row(&d.at({z, y, lo.x}), size.width, stop);
+            if (!row.count) {
+                continue;
+            }
+            box.begin.x = std::min(box.begin.x, lo.x + row.first);
+            box.end.x = std::max(box.end.x, lo.x + row.end);
+            box.begin.y = std::min(box.begin.y, y);
+            box.end.y = std::max(box.end.y, y + 1);
+            box.begin.z = std::min(box.begin.z, z);
+            box.end.z = z + 1;
+            count += row.count;
+            sx += row.sum + (lo.x + .5L) * row.count;
+            sy += (y + .5L) * row.count;
+            sz += (z + .5L) * row.count;
+        }
+    }
+    return finish(count, box, sx, sy, sz);
+}
+} // namespace
+
 Metrics measure(const Dense &d, Window w, const std::stop_token &stop) {
+    if (std::endian::native == std::endian::little && d.strides()[2] == 1) {
+        return measure_rows(d, w, stop);
+    }
     Moments m;
     scan(d, w, [&](Run r) { m.add(r); }, stop);
     return m.result();

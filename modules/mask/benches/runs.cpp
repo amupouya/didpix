@@ -19,6 +19,6 @@ void ScanOccupancy(benchmark::State &state) {
     });
 }
 
-BENCHMARK(ScanOccupancy)->Arg(64)->Arg(4096);
+BENCHMARK(ScanOccupancy)->Arg(64)->Arg(4096)->Arg(262144);
 } // namespace
 } // namespace didpix::mask

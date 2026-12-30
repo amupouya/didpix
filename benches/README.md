@@ -143,3 +143,33 @@ a small diagnostic graph. It gives no estimate of trained detector speed.
 The report records every batch, checks the complete score streams for
 equality, and includes the initial dispatch. Repeat in both orders to
 investigate small differences.
+
+## Dense COCO masks
+
+Measure area, tight bounds and pixel-center centroid on every COCO val2017
+instance, including crowd masks. Prepare the input once using NumPy and
+pycocotools in the local environment. Enable OpenCV core and imgproc, zlib
+and benchmarks. Build the same driver against the baseline and current
+mask libraries. Use the same compiler, build type and CPU affinity.
+
+```sh
+set -e
+cmake --build --preset release --target bench.mask.coco --parallel 1
+d=build/results/mask
+mkdir -p "$d"
+python modules/mask/benches/coco/prepare.py /path/to/instances_val2017.json "$d/input.bin"
+old=/path/to/baseline/bench.mask.coco
+new=build/release/benches/bench.mask.coco
+"$old" "$d/input.bin" > "$d/old1.txt"
+"$new" "$d/input.bin" > "$d/new1.txt"
+"$new" "$d/input.bin" > "$d/new2.txt"
+"$old" "$d/input.bin" > "$d/old2.txt"
+python modules/mask/benches/coco/report.py --pair "$d/old1.txt" "$d/new1.txt" \
+  --pair "$d/old2.txt" "$d/new2.txt" --output "$d/report"
+```
+
+Preparation checks the annotation digest and creates a new file. Each driver
+alternates DidPix and OpenCV on batches of up to 32 decoded masks and checks
+every result against NumPy outside the timer. OpenCV computes higher moments
+as well. The report saves individual batch timings and an HTML chart before
+returning a nonzero status if DidPix ties or loses to either control.

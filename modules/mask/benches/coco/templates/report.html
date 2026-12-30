@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DidPix · COCO mask measurements</title>
+<style>
+body{font:17px/1.55 system-ui;margin:5vh auto;padding:0 4vw;max-width:920px;color:#163044}
+h1{line-height:1.15} b,a{color:#056958} section{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:.8em;border-bottom:1px solid #cedae1;white-space:nowrap}
+meter{width:clamp(7rem,20vw,14rem);vertical-align:middle} small{color:#536272}
+</style>
+<main><b>DIDPIX / MASK</b>
+<h1>Area, tight bounds and centroid</h1>
+<p>COCO 2017 validation · 36,781 instance masks · 10,114,604,188 pixels · $pairs paired runs</p>
+<p>Median throughput was <b>$prior×</b> the previous build and <b>$peer×</b> the OpenCV path in the same process.</p>
+<section><table>
+<tr><th>Implementation</th><th>Each run (s)</th><th>Median (s) · lower is better</th></tr>
+$rows
+</table></section>
+<p>Each process alternates execution order every 32 masks. Both paths use the same prepared binary bytes on one thread. Timing excludes decoding and verification. Every output is checked against independent NumPy sums and extrema.</p>
+<p>OpenCV computes additional higher moments in <code>moments</code> and uses <code>boundingRect</code> for bounds. DidPix validates binary values while accumulating just the requested metrics. This comparison applies to this combination of outputs.</p>
+<small>Compare the two OpenCV rows to see run-to-run variation. <a href="results.json">Download all batch times</a>.</small>
+</main></html>
