@@ -10,3 +10,4 @@
 #include <didpix/apps/inspector/quant.hpp>
 #include <didpix/apps/inspector/memory.hpp>
 #include <didpix/apps/inspector/adapter.hpp>
+#include <didpix/apps/inspector/spatial.hpp>
