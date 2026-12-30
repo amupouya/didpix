@@ -6,15 +6,15 @@ namespace didpix::apps::cleaner {
 
 namespace {
 
-unsigned inspect(const Job &job, const Budget &budget) {
+unsigned inspect(const Job &job, const Budget &budget, io::Reader source) {
     const auto &limits = budget.media;
     limits.checkpoint();
     validate(job.output);
-    limits.check(job.source.remaining(), 1, limits.encoded);
-    auto info = media::inspect_image(job.source, limits);
+    limits.check(source.remaining(), 1, limits.encoded);
+    auto info = media::inspect_image(source, limits);
     limits.check(info.size(), 1, limits.decoded);
     const auto stored = info;
-    auto meta = media::metadata(job.source, limits);
+    auto meta = media::metadata(source, limits);
     auto orientation = job.orientation.value_or(meta.orientation.value_or(1));
     if (orientation < 1 || orientation > 8 || job.sample > img::Sample::lanczos) {
         throw std::invalid_argument("Invalid image correction");
@@ -55,21 +55,34 @@ unsigned inspect(const Job &job, const Budget &budget) {
     return orientation;
 }
 
-std::vector<unsigned> preflight(std::span<const Job> jobs, const Budget &budget) {
+struct Manifest {
+    std::vector<unsigned> orientations;
+    std::optional<media::Input> first;
+};
+
+Manifest preflight(std::span<const Job> jobs, const Budget &budget) {
     budget.media.check(jobs.size(), 1, budget.media.records);
     std::vector<pipe::Origin> keys;
-    std::vector<unsigned> orientations;
+    Manifest manifest;
     keys.reserve(jobs.size());
-    orientations.reserve(jobs.size());
-    for (auto &job : jobs) {
+    manifest.orientations.reserve(jobs.size());
+    for (const auto &job : jobs) {
         keys.push_back(job.origin);
-        orientations.push_back(inspect(job, budget));
+        auto source = job.source;
+        // A whole file that fits the header window was already required for
+        // inspection. Reuse it for metadata, keeping only the first until decode.
+        std::optional<media::Input> temporary;
+        if (!source.borrowed() && source.remaining() <= budget.media.header) {
+            auto &buffer = manifest.orientations.empty() ? manifest.first : temporary;
+            source = io::Reader(buffer.emplace(source, budget.media).bytes());
+        }
+        manifest.orientations.push_back(inspect(job, budget, source));
     }
     std::ranges::sort(keys);
     if (std::ranges::adjacent_find(keys) != keys.end()) {
         throw std::invalid_argument("Duplicate output identity");
     }
-    return orientations;
+    return manifest;
 }
 
 } // namespace
@@ -78,14 +91,18 @@ Batch run(std::span<const Job> jobs, const Stage &stage, const Reopen &reopen, B
     if (!stage || !reopen || jobs.empty()) {
         throw std::invalid_argument("Expected nonempty work and two callbacks");
     }
-    auto orientations = preflight(jobs, budget);
+    auto manifest = preflight(jobs, budget);
     Batch result{jobs.size()};
     auto &limits = budget.media;
     for (size_t i = 0; i < jobs.size(); ++i) {
         const auto &job = jobs[i];
         limits.checkpoint();
-        auto corrected = correct(job.origin, media::decode_image(job.source, limits), job.labels,
-                                 {orientations[i], job.size, job.sample}, limits, budget.labels);
+        auto input = manifest.first ? io::Reader(manifest.first->bytes()) : job.source;
+        auto image = media::decode_image(input, limits);
+        manifest.first.reset();
+        auto corrected =
+            correct(job.origin, std::move(image), job.labels,
+                    {manifest.orientations[i], job.size, job.sample}, limits, budget.labels);
         // Missing shapes, clipped objects and removed landmarks need a separate
         // approval workflow. Do not silently drop them during a format conversion.
         for (auto &row : corrected.labels) {

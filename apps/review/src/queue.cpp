@@ -84,9 +84,42 @@ struct Bucket {
     std::vector<size_t> members;
 };
 
+std::vector<Bucket> quotas(Queue &out, std::span<const Member> members,
+                           std::span<const size_t> work, std::span<Row> rows) {
+    if (out.config.quotas.empty()) {
+        return {};
+    }
+    out.coverage.reserve(out.config.quotas.size());
+    std::map<std::pair<Axis, data::Id>, size_t> index;
+    std::vector<Bucket> buckets(out.config.quotas.size());
+    for (auto q : out.config.quotas) {
+        if (q.axis < Axis::category || q.axis > Axis::source ||
+            !index.emplace(std::pair{q.axis, q.id}, index.size()).second) {
+            throw std::invalid_argument("Invalid or repeated quota");
+        }
+        out.coverage.push_back({q, 0});
+    }
+    for (auto i : work) {
+        auto &s = members[i].sample;
+        auto add = [&](Axis a, data::Id id) {
+            auto it = index.find({a, id});
+            if (it == index.end()) {
+                return;
+            }
+            rows[i].quotas[static_cast<size_t>(a)] = it->second;
+            buckets[it->second].members.push_back(i);
+        };
+        if (s.category) {
+            add(Axis::category, *s.category);
+        }
+        add(Axis::source, s.source);
+    }
+    return buckets;
+}
+
 void allocate(Queue &out, const Scope &scope, std::span<const Score> scores,
               std::vector<size_t> &pool, std::vector<Row> &rows, Slots capacity,
-              data::Limits limits) {
+              data::Limits limits, bool has_signals) {
     auto members = scope.members();
     auto take = [&](size_t i, Reason why, std::optional<Quota> quota = {}) {
         auto &row = rows[i];
@@ -113,40 +146,19 @@ void allocate(Queue &out, const Scope &scope, std::span<const Score> scores,
         return;
     }
     // Stable sorting preserves the seeded order among rows with no measurement.
-    std::stable_sort(work.begin(), work.end(), [&](size_t i, size_t j) {
-        auto a = scores[i].priority, b = scores[j].priority;
-        if (a != b) {
-            return a > b;
-        }
-        return a && i < j;
-    });
+    if (has_signals) {
+        std::stable_sort(work.begin(), work.end(), [&](size_t i, size_t j) {
+            auto a = scores[i].priority, b = scores[j].priority;
+            if (a != b) {
+                return a > b;
+            }
+            return a && i < j;
+        });
+    }
     if (out.config.shortlist) {
         diversify(work, rows, out.config, limits);
     }
-    std::map<std::pair<Axis, data::Id>, size_t> index;
-    std::vector<Bucket> buckets(out.config.quotas.size());
-    for (auto q : out.config.quotas) {
-        if (q.axis < Axis::category || q.axis > Axis::source ||
-            !index.emplace(std::pair{q.axis, q.id}, index.size()).second) {
-            throw std::invalid_argument("Invalid or repeated quota");
-        }
-        out.coverage.push_back({q, 0});
-    }
-    for (auto i : work) {
-        auto &s = members[i].sample;
-        auto add = [&](Axis a, data::Id id) {
-            auto it = index.find({a, id});
-            if (it == index.end()) {
-                return;
-            }
-            rows[i].quotas[static_cast<size_t>(a)] = it->second;
-            buckets[it->second].members.push_back(i);
-        };
-        if (s.category) {
-            add(Axis::category, *s.category);
-        }
-        add(Axis::source, s.source);
-    }
+    auto buckets = quotas(out, members, work, rows);
     for (bool repeat : {false, true}) {
         for (size_t k = 0; k < buckets.size(); ++k) {
             limits.check();
@@ -230,7 +242,8 @@ Queue choose(const Scope &scope, Config config, std::span<const Evidence> signal
             out.excluded.push_back(members[i]);
             continue;
         }
-        rows[i].group = scope.index(members[i].group);
+        rows[i].group =
+            members[i].group == members[i].sample.ref ? i : scope.index(members[i].group);
         pool.push_back(i);
     }
     size_t dimension = 0;
@@ -246,7 +259,7 @@ Queue choose(const Scope &scope, Config config, std::span<const Evidence> signal
         r.embedding = e.values;
     }
     shuffle(pool, out.config.seed);
-    allocate(out, scope, scores, pool, rows, capacity, limits);
+    allocate(out, scope, scores, pool, rows, capacity, limits, !signals.empty());
     limits.check();
     return out;
 }

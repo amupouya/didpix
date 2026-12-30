@@ -19,7 +19,7 @@ Check check(const Profile &p, uint64_t revision, tensor::View source, std::optio
     }
     auto delta = diff(*actual, {p.reference(), Site::input}, p.tolerance(), stop);
     bool changed = delta.shape || delta.dtype || !delta.values || delta.values->mismatches;
-    return {changed ? Verdict::changed : Verdict::pass, std::move(delta)};
+    return {changed ? Verdict::changed : Verdict::pass, delta};
 }
 
 } // namespace didpix::apps::probe

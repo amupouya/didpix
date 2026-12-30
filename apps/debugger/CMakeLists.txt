@@ -27,6 +27,7 @@ didpix_library(apps.debugger
         src/filter.cpp
         src/coords.cpp
         src/spatial.cpp
+        src/rows.hpp
         src/diff.cpp
         src/branch.cpp
         src/replay.cpp

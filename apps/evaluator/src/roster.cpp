@@ -14,7 +14,9 @@ Roster::Roster(data::Version cohort, eval::Split split, std::vector<Source> sour
     limits.emit(size());
     size_t bytes = 0;
     limits.charge(bytes, size(), sizeof(Source) + sizeof(eval::Sample));
-    std::ranges::sort(sources_, {}, &Source::ref);
+    if (!std::ranges::is_sorted(sources_, {}, &Source::ref)) {
+        std::ranges::sort(sources_, {}, &Source::ref);
+    }
     samples_.reserve(size());
     for (size_t i = 0; i < size(); ++i) {
         limits.check();

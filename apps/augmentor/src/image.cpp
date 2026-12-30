@@ -86,7 +86,7 @@ Image Workspace::render(const Replay &replay, Original input, std::stop_token st
             auto where = pipe::transform(out.pixels, dest, w->operation, w->sampling,
                                          pipe::Plane::color, stop);
             auto flip = std::get_if<pipe::Reflect>(&w->operation);
-            out.maps.push_back({step.id, std::move(where), flip && flip->horizontal});
+            out.maps.push_back({step.id, where, flip && flip->horizontal});
         } else {
             (void)pipe::effect(out.pixels, dest, std::get<Effect>(step.operation).operation, stop);
         }

@@ -70,7 +70,8 @@ std::optional<Preview> preview(const Page &page, std::size_t row, Request reques
     if (!input) {
         return {};
     }
-    if (media::probe(*input, limits) == media::Format::tiff) {
+    const media::EncodedImage encoded(*input, limits);
+    if (encoded.format() == media::Format::tiff) {
         media::Tiff file(*input, limits);
         const auto info = file.page(request.plane);
         auto w = window(*slot, request, info.width, info.height);
@@ -85,8 +86,8 @@ std::optional<Preview> preview(const Page &page, std::size_t row, Request reques
     if (request.plane) {
         throw std::out_of_range("Single image has one plane");
     }
-    auto meta = media::metadata(*input, limits);
-    auto image = media::decode_image(*input, limits);
+    auto meta = media::metadata(encoded);
+    auto image = media::decode_image(encoded);
     if (image.info.width > INT_MAX || image.info.height > INT_MAX) {
         throw std::length_error("Image exceeds preview coordinates");
     }

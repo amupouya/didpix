@@ -62,6 +62,21 @@ void merge(std::vector<pipe::Derived> &rows, std::span<const size_t> owners,
     }
 }
 
+void history(Labels &out, std::span<const size_t> owners, data::Id stage, size_t max_changes) {
+    std::optional<size_t> last;
+    for (auto i : owners) {
+        if (last == i) {
+            continue;
+        }
+        last = i;
+        if (out.changes.size() == max_changes) {
+            throw std::length_error("Label history limit");
+        }
+        auto &row = out.rows[i];
+        out.changes.push_back({stage, i, !row.geometry, row.evidence.visibility, row.outside});
+    }
+}
+
 } // namespace
 
 Labels labels(const Result &result, std::span<const pipe::Label> input,
@@ -83,8 +98,7 @@ Labels labels(const Result &result, std::span<const pipe::Label> input,
     Labels out;
     Batch batch;
     std::span<const pipe::Label> active = input;
-    batch.owners.resize(input.size());
-    std::iota(batch.owners.begin(), batch.owners.end(), 0);
+
     size_t index = 0;
     for (auto &step : result.recipe().steps()) {
         if (!step.enabled) {
@@ -106,23 +120,13 @@ Labels labels(const Result &result, std::span<const pipe::Label> input,
         auto mirror = reflect && reflect->horizontal ? skeleton : nullptr;
         auto mapped = pipe::labels(active, *record.placement, mirror, limits);
         if (out.rows.empty()) {
+            batch.owners.resize(input.size());
+            std::iota(batch.owners.begin(), batch.owners.end(), 0);
             out.rows = std::move(mapped);
         } else {
             merge(out.rows, batch.owners, std::move(mapped));
         }
-        std::optional<size_t> last;
-        for (auto i : batch.owners) {
-            if (last == i) {
-                continue;
-            }
-            last = i;
-            if (out.changes.size() == max_changes) {
-                throw std::length_error("Label history limit");
-            }
-            auto &row = out.rows[i];
-            out.changes.push_back(
-                {record.id, i, !row.geometry, row.evidence.visibility, row.outside});
-        }
+        history(out, batch.owners, record.id, max_changes);
     }
     // A photometric-only recipe keeps the exact source representation.
     if (out.rows.empty()) {

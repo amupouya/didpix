@@ -1,4 +1,4 @@
-#include <didpix/apps/debugger/diff.hpp>
+#include "rows.hpp"
 
 #include <algorithm>
 
@@ -83,10 +83,15 @@ Difference diff(const Timeline &a, Port left, const Timeline &b, Port right,
     if (!i || !j) {
         return {.incomplete = true};
     }
-    auto &x = a.entry(*i).event;
-    auto &y = b.entry(*j).event;
-    auto &u = a.context(*i);
-    auto &v = b.context(*j);
+    return diff_rows(a, *i, b, *j, tolerance, stop);
+}
+
+Difference diff_rows(const Timeline &a, size_t i, const Timeline &b, size_t j,
+                     tensor::Tolerance tolerance, const std::stop_token &stop) {
+    auto &x = a.entry(i).event;
+    auto &y = b.entry(j).event;
+    auto &u = a.context(i);
+    auto &v = b.context(j);
     Difference d;
     // Missing metadata cannot establish a semantic difference.
     bool typed = !x.dtype.empty() && !y.dtype.empty();
@@ -109,7 +114,7 @@ Difference diff(const Timeline &a, Port left, const Timeline &b, Port right,
     if (snapshots) {
         d.labels = !std::ranges::equal(*u.labels, *v.labels, label);
     }
-    auto actual = a.view(*i), reference = b.view(*j);
+    auto actual = a.view(i), reference = b.view(j);
     if (actual && reference && x.shape == y.shape && u.axes == v.axes) {
         d.values = tensor::compare(*actual, *reference, tolerance, stop);
     } else if ((!actual || !reference) && (!snapshots || !x.dtype.empty() || !y.dtype.empty())) {

@@ -48,39 +48,7 @@ Decision tune(const predict::Profile &p, std::span<const predict::Region> rows, 
             result.below.push_back(i);
         }
     }
-    if (result.below.empty()) {
-        result.selection = predict::nms(rows, result.policy.nms, stop);
-    } else {
-        std::vector<predict::Region> eligible;
-        // Preserve the original index space only when a cutoff removed rows.
-        std::vector<size_t> index;
-        index.reserve(rows.size() - result.below.size());
-        eligible.reserve(rows.size() - result.below.size());
-        auto skip = result.below.begin();
-        for (size_t i = 0; i < rows.size(); ++i) {
-            if (skip != result.below.end() && i == *skip) {
-                ++skip;
-                continue;
-            }
-            if (stop.stop_requested()) {
-                throw std::runtime_error("Tuning cancelled");
-            }
-            index.push_back(i);
-            eligible.push_back(rows[i]);
-        }
-        auto selected = predict::nms(eligible, result.policy.nms, stop);
-        for (auto &i : selected.kept) {
-            i = index[i];
-        }
-        for (auto &i : selected.limited) {
-            i = index[i];
-        }
-        for (auto &pair : selected.suppressed) {
-            pair.kept = index[pair.kept];
-            pair.removed = index[pair.removed];
-        }
-        result.selection = std::move(selected);
-    }
+    result.selection = predict::nms_except(rows, result.below, result.policy.nms, stop);
     result.elapsed = Clock::now() - start;
     return result;
 }

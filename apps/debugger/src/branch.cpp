@@ -1,4 +1,5 @@
 #include <didpix/apps/debugger/branch.hpp>
+#include "rows.hpp"
 
 #include <set>
 
@@ -35,7 +36,7 @@ Comparison compare(const Timeline &a, const Timeline &b, std::span<const Pair> a
             throw std::invalid_argument("Unknown or ambiguous port alias");
         }
     }
-    std::vector<bool> left(a.size(), !roots), right(b.size(), !roots);
+    std::vector<bool> left, right;
     if (roots) {
         auto x = a.route(roots->actual, limits.stop);
         auto y = b.route(roots->reference, limits.stop);
@@ -46,6 +47,8 @@ Comparison compare(const Timeline &a, const Timeline &b, std::span<const Pair> a
         }
         // Unrelated branches can have holes or be truncated after both roots.
         out.truncated = false;
+        left.resize(a.size());
+        right.resize(b.size());
         for (auto i : x.rows) {
             left[i] = true;
         }
@@ -67,7 +70,7 @@ Comparison compare(const Timeline &a, const Timeline &b, std::span<const Pair> a
     };
     for (size_t i = 0; i < a.size(); ++i) {
         limits.check();
-        if (!left[i]) {
+        if (roots && !left[i]) {
             continue;
         }
         auto &x = a.entry(i).event;
@@ -75,7 +78,7 @@ Comparison compare(const Timeline &a, const Timeline &b, std::span<const Pair> a
         Port q = mapped(p, names);
         auto &state = states[i];
         auto j = b.find(q);
-        if (!j || !right[*j]) {
+        if (!j || (roots && !right[*j])) {
             gap({p, q});
             state.unknown = true;
             continue;
@@ -104,7 +107,7 @@ Comparison compare(const Timeline &a, const Timeline &b, std::span<const Pair> a
                 wiring = true;
             }
         }
-        auto delta = diff(a, p, b, q, tolerance, limits.stop);
+        auto delta = diff_rows(a, i, b, *j, tolerance, limits.stop);
         bool operation = x.operation != y.operation;
         if (delta.incomplete) {
             gap({p, q});
@@ -119,7 +122,7 @@ Comparison compare(const Timeline &a, const Timeline &b, std::span<const Pair> a
     }
     for (size_t j = 0; j < b.size(); ++j) {
         limits.check();
-        if (!right[j] || used[j]) {
+        if ((roots && !right[j]) || used[j]) {
             continue;
         }
         auto &event = b.entry(j).event;

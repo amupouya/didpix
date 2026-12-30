@@ -8,8 +8,8 @@ namespace {
 using Type = tensor::DType;
 constexpr uint64_t format = 1;
 
-void validate_profile(tensor::View source, Capture reference, uint64_t version, tensor::Tolerance t,
-                      const media::Limits &limits) {
+void validate_profile(const tensor::View &source, const Capture &reference, uint64_t version,
+                      tensor::Tolerance t, const media::Limits &limits) {
     if (!version || !std::isfinite(t.absolute) || !std::isfinite(t.relative) || t.absolute < 0 ||
         t.relative < 0 || t.equal_nan) {
         throw std::invalid_argument("Invalid profile revision or tolerance");
@@ -17,7 +17,8 @@ void validate_profile(tensor::View source, Capture reference, uint64_t version, 
     validate(reference);
     validate({source, Site::input});
     auto room = limits.decoded;
-    for (auto &v : {source, reference.values}) {
+    for (auto ptr : {&source, &reference.values}) {
+        const auto &v = *ptr;
         room -= limits.check(v.layout().size(), tensor::width(v.dtype()), room);
         if (tensor::stats(v, limits.stop).finite != v.layout().size()) {
             throw std::invalid_argument("Nonfinite calibration evidence");

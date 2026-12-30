@@ -29,6 +29,10 @@ std::vector<std::size_t> gallery(std::span<const Item> input, Filter f, data::Li
         throw std::invalid_argument("Invalid gallery filter");
     }
     std::vector<std::size_t> out;
+    // Every match emits exactly one index. Keep incremental accounting
+    // when the budget admits a filtered subset but not the complete input.
+    const bool bounded =
+        input.size() > limits.output || input.size() > limits.bytes / sizeof(size_t);
     size_t bytes = 0;
     for (size_t i = 0; i < input.size(); ++i) {
         limits.check();
@@ -43,8 +47,10 @@ std::vector<std::size_t> gallery(std::span<const Item> input, Filter f, data::Li
                                            (f.max_area && *row.area > *f.max_area))) {
             continue;
         }
-        limits.emit(out.size() + 1);
-        limits.charge(bytes, 1, sizeof(size_t));
+        if (bounded) {
+            limits.emit(out.size() + 1);
+            limits.charge(bytes, 1, sizeof(size_t));
+        }
         out.push_back(i);
     }
     if (f.order != Order::queue) {

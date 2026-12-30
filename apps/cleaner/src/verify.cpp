@@ -65,11 +65,11 @@ Check verify(const Corrected &expected, Output policy, std::span<const std::byte
             return {Issue::label, i};
         }
     }
-    io::Reader reader(staged.bytes);
-    if (media::probe(reader, limits) != policy.codec.format) {
+    const media::EncodedImage reader(io::Reader(staged.bytes), limits);
+    if (reader.format() != policy.codec.format) {
         return {Issue::format};
     }
-    auto meta = media::metadata(reader, limits);
+    auto meta = media::metadata(reader);
     // JPEG encoders may generate an APP0 JFIF marker. Byte equality with the
     // fresh stream above also rejects any additional unrecognized segments.
     for (auto tag : meta.segments) {
@@ -77,7 +77,7 @@ Check verify(const Corrected &expected, Output policy, std::span<const std::byte
             return {Issue::metadata};
         }
     }
-    auto image = media::decode_image(reader, limits);
+    auto image = media::decode_image(reader);
     auto &a = expected.image.info;
     auto &b = image.info;
     if (a.width != b.width || a.height != b.height || a.color != b.color || a.type != b.type) {

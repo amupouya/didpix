@@ -26,7 +26,7 @@ void check_result(const Finding &f, const Correction &c) {
 } // namespace
 
 Decision::Decision(Finding f, ann::ReviewEvent event, std::optional<Correction> result)
-    : finding_(std::move(f)), event_(std::move(event)), result_(std::move(result)) {
+    : finding_(f), event_(std::move(event)), result_(result) {
     auto &item = finding_;
     auto &e = event_;
     if (item.snapshot.id != item.sample.key.dataset || item.issue < Issue::missing ||

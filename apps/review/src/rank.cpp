@@ -64,6 +64,9 @@ std::vector<Score> rank(const Scope &scope, std::span<const Evidence> evidence, 
     size_t bytes = 0;
     limits.charge(bytes, members.size(), sizeof(Score) + sizeof(size_t) + 1);
     std::vector<Score> scores(members.size());
+    if (evidence.empty()) {
+        return scores;
+    }
     std::vector<bool> seen(members.size());
     for (auto &row : evidence) {
         limits.check();

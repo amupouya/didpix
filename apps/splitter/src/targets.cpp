@@ -32,12 +32,18 @@ std::vector<Target> targets(data::Id total, std::span<const Weight> weights, dat
         order.emplace_back(sum - residual % sum, result.size());
         result.push_back({id, count, double(w) / double(sum)});
     }
-    std::ranges::sort(
-        order, {}, [&](auto item) { return std::pair(item.first, result[item.second].partition); });
+    // Only the winners matter. Their order does not affect the allocation.
+    if (left) {
+        std::ranges::nth_element(order, order.begin() + left, {}, [&](auto item) {
+            return std::pair(item.first, result[item.second].partition);
+        });
+    }
     for (size_t i = 0; i < left; ++i) {
         ++result[order[i].second].count;
     }
-    std::ranges::sort(result, {}, &Target::partition);
+    if (!std::ranges::is_sorted(result, {}, &Target::partition)) {
+        std::ranges::sort(result, {}, &Target::partition);
+    }
     if (std::ranges::adjacent_find(result, {}, &Target::partition) != result.end()) {
         throw std::invalid_argument("Duplicate partition weight");
     }

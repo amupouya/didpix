@@ -4,6 +4,45 @@
 
 namespace didpix::apps::evaluator {
 
+namespace {
+// Borrow already chronological events. Counting sort is needed only for
+// interleaved frames. The caller owns scratch until scoring completes.
+void bind_frames(std::span<eval::Frame> frames, std::span<const eval::Event> events,
+                 std::span<const Instant> timeline, std::span<const size_t> positions,
+                 std::vector<eval::Event> &scratch, const data::Limits &limits) {
+    auto position = [&](const eval::Event &e) {
+        auto id = e.reference ? e.reference->key.sample : e.predicted->key.sample;
+        return positions[id];
+    };
+    std::vector<size_t> offsets(frames.size() + 1);
+    bool sorted = true;
+    size_t previous = 0;
+    for (const auto &event : events) {
+        limits.check();
+        auto i = position(event);
+        sorted &= i >= previous;
+        previous = i;
+        ++offsets[i + 1];
+    }
+    std::partial_sum(offsets.begin(), offsets.end(), offsets.begin());
+    if (!sorted) {
+        auto cursor = offsets;
+        scratch.resize(events.size());
+        for (const auto &event : events) {
+            limits.check();
+            scratch[cursor[position(event)]++] = event;
+        }
+        events = scratch;
+    }
+    for (size_t i = 0; i < frames.size(); ++i) {
+        frames[i].events = events.subspan(offsets[i], offsets[i + 1] - offsets[i]);
+        if (timeline[i].missing && !frames[i].events.empty()) {
+            throw std::invalid_argument("Missing view contains events");
+        }
+    }
+}
+} // namespace
+
 Tracking track(const Detection &run, std::span<const Instant> timeline, std::uint64_t gap,
                data::Limits limits) {
     auto &roster = run.evidence().roster();
@@ -32,9 +71,9 @@ Tracking track(const Detection &run, std::span<const Instant> timeline, std::uin
             throw std::invalid_argument("Repeated timeline sample");
         }
         if (!frames.empty() && !t.cut) {
-            auto a = roster.source(frames.back().sample), b = roster.source(i);
-            if (a.scene != b.scene || a.source != b.source ||
-                a.ref.key.dataset != b.ref.key.dataset) {
+            const auto a = roster.source(frames.back().sample);
+            if (a.scene != source.scene || a.source != source.source ||
+                a.ref.key.dataset != source.ref.key.dataset) {
                 throw std::invalid_argument("Sequence change without cut");
             }
         }
@@ -52,28 +91,8 @@ Tracking track(const Detection &run, std::span<const Instant> timeline, std::uin
             }
         }
     }
-    // Counting sort restores frame locality with one contiguous scratch buffer.
-    auto position = [&](const eval::Event &e) {
-        auto id = e.reference ? e.reference->key.sample : e.predicted->key.sample;
-        return positions[id];
-    };
-    std::vector<size_t> offsets(frames.size() + 1);
-    for (auto &e : events) {
-        ++offsets[position(e) + 1];
-    }
-    std::partial_sum(offsets.begin(), offsets.end(), offsets.begin());
-    auto cursor = offsets;
-    std::vector<eval::Event> ordered(events.size());
-    for (auto &e : events) {
-        limits.check();
-        ordered[cursor[position(e)]++] = e;
-    }
-    for (size_t i = 0; i < frames.size(); ++i) {
-        frames[i].events = std::span(ordered).subspan(offsets[i], offsets[i + 1] - offsets[i]);
-        if (timeline[i].missing && !frames[i].events.empty()) {
-            throw std::invalid_argument("Missing view contains events");
-        }
-    }
+    std::vector<eval::Event> scratch;
+    bind_frames(frames, events, timeline, positions, scratch, limits);
     result.score = eval::track(frames, gap, limits.stop);
     limits.emit(result.score.switches.size());
     limits.charge(bytes, result.score.switches.size(), sizeof(data::Ref) + sizeof(eval::Switch));

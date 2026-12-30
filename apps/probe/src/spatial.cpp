@@ -98,6 +98,7 @@ std::vector<std::vector<size_t>> features(Capture a, Capture b, tensor::Toleranc
     }
     std::vector<std::vector<size_t>> out(y.shape()[1]);
     std::vector<tensor::View> columns;
+    columns.reserve(x.shape()[1]);
     for (size_t i = 0; i < x.shape()[1]; ++i) {
         columns.push_back(a.values.rebind(tensor::select(x, 1, i)));
     }

@@ -1,5 +1,4 @@
 #include <didpix/apps/inspector/report.hpp>
-#include <algorithm>
 #include <sstream>
 
 namespace didpix::apps::inspector {
@@ -24,6 +23,11 @@ Report inspect(const Artifact &a, const Request &r, const model::Files &resource
 }
 
 std::string summary(const Report &r, bool identify, size_t limit) {
+    size_t unresolved = 0, invalid = 0;
+    for (const auto &record : r.coefficients) {
+        unresolved += record.state == QuantState::unresolved;
+        invalid += record.state == QuantState::invalid;
+    }
     std::ostringstream s;
     s.imbue(std::locale::classic());
     s << std::boolalpha << "{\"offline\":true";
@@ -43,10 +47,8 @@ std::string summary(const Report &r, bool identify, size_t limit) {
       << ",\"files_complete\":" << r.inventory.complete()
       << ",\"mapping_issues\":" << r.mapping.issues.size()
       << ",\"spatial_issues\":" << r.spatial.issues.size()
-      << ",\"quantization_records\":" << r.coefficients.size() << ",\"unresolved_quantization\":"
-      << std::ranges::count(r.coefficients, QuantState::unresolved, &Quant::state)
-      << ",\"invalid_quantization\":"
-      << std::ranges::count(r.coefficients, QuantState::invalid, &Quant::state)
+      << ",\"quantization_records\":" << r.coefficients.size()
+      << ",\"unresolved_quantization\":" << unresolved << ",\"invalid_quantization\":" << invalid
       << ",\"initializer_elements\":" << r.storage.initializer_elements
       << ",\"workers\":" << r.storage.assumptions.workers
       << ",\"shared_weights\":" << r.storage.assumptions.shared_weights

@@ -68,6 +68,11 @@ Sample::Sample(Recipe recipe, Source source, Seed seed, std::stop_token stop)
         };
         bool active =
             stage.probability == 1 || (stage.probability > 0 && stream(0).gate(stage.probability));
+        // An active stage adds one choice and at most one transform draw.
+        if (active) {
+            spec.draws.reserve(3);
+            row.draws.reserve(3);
+        }
         add(0, pipe::DrawKind::gate, active);
         row.skipped = !active;
         if (!active) {

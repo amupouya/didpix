@@ -71,7 +71,8 @@ void files(Report &report, std::span<const Asset> assets, const media::OpenFrame
                 report.add(Rule::missing_media, where);
                 continue;
             }
-            auto type = media::probe(*reader, limits);
+            const media::EncodedImage encoded(*reader, limits);
+            const auto type = encoded.format();
             if (asset.expected != media::Format::unknown && asset.expected != type) {
                 report.add(Rule::wrong_format, where);
             }
@@ -90,7 +91,7 @@ void files(Report &report, std::span<const Asset> assets, const media::OpenFrame
                 }
             } else if (type == media::Format::png || type == media::Format::jpeg ||
                        type == media::Format::webp) {
-                auto image = media::decode_image(*reader, limits);
+                auto image = media::decode_image(encoded);
                 dimensions(report, asset, {image.info.width, image.info.height});
             } else {
                 report.add(type == media::Format::unknown ? Rule::unverified : Rule::unsupported,

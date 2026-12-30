@@ -19,26 +19,34 @@ Bindings Mapping::bind(data::Ref sample, data::Version document, std::span<const
     size_t used = 0;
     limits.charge(used, labels.size(), sizeof(ann::ObjectKey) + sizeof(Link));
     std::vector<ann::ObjectKey> keys;
-    keys.reserve(labels.size());
+    bool ordered = true;
     std::vector<fmt::Assignment> assignments;
     if (plan_) {
         limits.charge(used, labels.size(), sizeof(fmt::Assignment) + sizeof(fmt::ClassBinding));
         assignments.reserve(labels.size());
     }
-    for (const auto &label : labels) {
+    for (size_t i = 0; i < labels.size(); ++i) {
+        const auto &label = labels[i];
         limits.check();
-        keys.push_back(label.object);
+        if (i && labels[i - 1].object >= label.object) {
+            ordered = false;
+        }
         if (plan_) {
             assignments.push_back(label.category);
         } else if (label.category.choice) {
             throw std::invalid_argument("Class choice requires a schema mapping");
         }
     }
-    std::ranges::sort(keys);
-    if (std::ranges::adjacent_find(keys) != keys.end()) {
-        throw std::invalid_argument("Duplicate object identity");
+    if (!ordered) {
+        keys.reserve(labels.size());
+        for (const auto &label : labels) {
+            keys.push_back(label.object);
+        }
+        std::ranges::sort(keys);
+        if (std::ranges::adjacent_find(keys) != keys.end()) {
+            throw std::invalid_argument("Duplicate object identity");
+        }
     }
-
     std::vector<fmt::ClassBinding> resolved;
     if (plan_) {
         resolved = plan_->bind(assignments, limits);

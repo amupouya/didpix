@@ -6,7 +6,7 @@
 namespace didpix::apps::probe {
 
 namespace {
-bool divided(tensor::View actual, tensor::View ref, std::stop_token stop) {
+bool divided(const tensor::View &actual, const tensor::View &ref, const std::stop_token &stop) {
     auto lo = std::numeric_limits<long double>::infinity(), hi = -lo;
     bool ok = true;
     tensor::visit(actual.dtype(), [&]<class A>() {
