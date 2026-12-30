@@ -10,12 +10,15 @@ didpix_library(apps.playground
         include/didpix/apps/playground/recipe.hpp
         include/didpix/apps/playground/plan.hpp
         include/didpix/apps/playground/run.hpp
+        include/didpix/apps/playground/preview.hpp
     SOURCES
         src/recipe.cpp
         src/plan.cpp
         src/run.cpp
+        src/preview.cpp
     TESTS
         tests/recipe.cpp
         tests/plan.cpp
         tests/run.cpp
+        tests/preview.cpp
 )
