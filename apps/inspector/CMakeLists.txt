@@ -19,6 +19,7 @@ didpix_library(apps.inspector
         include/didpix/apps/inspector/compat.hpp
         include/didpix/apps/inspector/trial.hpp
         include/didpix/apps/inspector/parity.hpp
+        include/didpix/apps/inspector/report.hpp
     SOURCES
         src/artifact.cpp
         src/files.cpp
@@ -31,6 +32,7 @@ didpix_library(apps.inspector
         src/compat.cpp
         src/trial.cpp
         src/parity.cpp
+        src/report.cpp
         tests/fixture.hpp
     TESTS
         tests/artifact.cpp
@@ -44,4 +46,5 @@ didpix_library(apps.inspector
         tests/compat.cpp
         tests/trial.cpp
         tests/parity.cpp
+        tests/report.cpp
 )
