@@ -8,9 +8,12 @@ didpix_library(apps.inference
     HEADERS
         include/didpix/apps/inference.hpp
         include/didpix/apps/inference/source.hpp
+        include/didpix/apps/inference/sample.hpp
     SOURCES
         src/source.cpp
+        src/sample.cpp
         tests/fixture.hpp
     TESTS
         tests/source.cpp
+        tests/sample.cpp
 )
