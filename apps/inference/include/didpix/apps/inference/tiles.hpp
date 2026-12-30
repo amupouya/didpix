@@ -4,13 +4,11 @@
 /// @brief Cover one frame with overlapping crops and suppress only supported duplicates.
 
 #include <didpix/apps/inference/tune.hpp>
+#include <didpix/predict/tiles.hpp>
 
 namespace didpix::apps::inference {
 
-struct Grid {
-    int width, height, overlap_x = 0, overlap_y = 0;
-    size_t limit = 4096;
-};
+using Grid = predict::Grid;
 
 /// Anchor the last crop at the far edge. Every returned job borrows the same image.
 [[nodiscard]] std::vector<Job> tiles(Key key, img::View image, Grid grid);

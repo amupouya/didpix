@@ -9,12 +9,7 @@
 
 namespace didpix::apps::inference {
 
-struct Policy {
-    /// An absent cutoff retains the recorded channel floor.
-    std::optional<double> confidence = {};
-    std::map<ann::ClassId, double> classes = {};
-    predict::Suppression nms = {};
-};
+using Policy = predict::Cutoffs;
 
 struct Decision {
     Policy policy;

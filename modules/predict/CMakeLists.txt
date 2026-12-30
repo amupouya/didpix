@@ -89,9 +89,9 @@ didpix_library(predict.batch
     TESTS tests/batch.cpp
 )
 
-didpix_declare(predict.proposal ann.proposal predict.score)
+didpix_declare(predict.proposal ann.proposal predict.score predict.map)
 didpix_library(predict.proposal
-    PUBLIC ann.proposal predict.score
+    PUBLIC ann.proposal predict.score predict.map
     HEADERS include/didpix/predict/proposal.hpp
     SOURCES src/proposal.cpp
     TESTS tests/proposal.cpp
@@ -104,4 +104,12 @@ didpix_library(predict.run
     HEADERS include/didpix/predict/run.hpp
     SOURCES src/run.cpp
     TESTS tests/run.cpp
+)
+
+didpix_declare(predict.tiles predict.run)
+didpix_library(predict.tiles
+    PUBLIC predict.run
+    HEADERS include/didpix/predict/tiles.hpp
+    SOURCES src/tiles.cpp
+    TESTS tests/tiles.cpp
 )

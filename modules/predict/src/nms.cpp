@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <stdexcept>
 #include <numeric>
+#include <set>
 
 namespace didpix::predict {
 namespace {
@@ -178,5 +179,52 @@ Selection nms_except(std::span<const Region> regions, std::span<const size_t> ex
         }
     }
     return out;
+}
+
+Filtered retune(const Classes &classes, std::span<const Region> rows, const Cutoffs &policy,
+                std::stop_token stop) {
+    if (rows.size() > policy.nms.max_candidates) {
+        throw std::length_error("Candidate limit");
+    }
+    if (policy.confidence) {
+        (void)predict::probability(*policy.confidence, predict::Activation::probability);
+    }
+    std::vector<double> floors;
+    floors.reserve(classes.channels().size());
+    std::set<ann::ClassId> mapped;
+    for (const auto &channel : classes.channels()) {
+        auto threshold = policy.confidence.value_or(channel.threshold);
+        if (channel.label) {
+            if (auto it = policy.classes.find(*channel.label); it != policy.classes.end()) {
+                threshold = predict::probability(it->second, predict::Activation::probability);
+                mapped.insert(*channel.label);
+            }
+            if (threshold < channel.threshold) {
+                throw std::invalid_argument("Cutoff below recorded floor requires new decoding");
+            }
+        }
+        floors.push_back(threshold);
+    }
+    if (mapped.size() != policy.classes.size()) {
+        throw std::invalid_argument("Unmapped threshold class");
+    }
+    Filtered result;
+
+    for (size_t i = 0; i < rows.size(); ++i) {
+        if (stop.stop_requested()) {
+            throw std::runtime_error("Tuning cancelled");
+        }
+        const auto &s = rows[i].score;
+        auto mapped_score = classes.resolve(s.channel, s.value);
+        if (!mapped_score || mapped_score->label != s.label ||
+            rows[i].origin != rows.front().origin) {
+            throw std::invalid_argument("Incompatible detection evidence");
+        }
+        if (s.value < floors.at(s.channel)) {
+            result.below.push_back(i);
+        }
+    }
+    result.selection = predict::nms_except(rows, result.below, policy.nms, stop);
+    return result;
 }
 } // namespace didpix::predict

@@ -10,6 +10,8 @@ TEST(Handoff, SuggestionsRequireHumanReviewAndRejectionsSurviveNewIds) {
     Evidence e(std::move(b), {pin});
     std::array ids{Payload{0, 41, 9}};
     auto delivered = handoff(e, 0, pin, ids, ann::Rejections({}));
+    ASSERT_TRUE(delivered.items.at(0).region);
+    EXPECT_EQ(delivered.items.at(0).region->bounds, test::region().bounds);
     const auto &proposal = delivered.items.at(0).proposal;
     EXPECT_EQ(proposal.state(), ann::Disposition::suggested);
     std::array history{

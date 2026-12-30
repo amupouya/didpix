@@ -1,6 +1,6 @@
 #include <didpix/apps/inference/run.hpp>
 #include <algorithm>
-#include "dispatch.hpp"
+#include <didpix/predict/tiles.hpp>
 
 namespace didpix::apps::inference {
 
@@ -29,7 +29,7 @@ size_t run(const predict::Worker &w, std::span<const Job> jobs, const Delivery &
         deliver({profile, std::move(keys), std::move(output.images), timing(output),
                  std::move(output.trace)});
     };
-    return detail::dispatch(w, jobs.size(), prepare, receive, budget, stop);
+    return predict::dispatch(w, jobs.size(), prepare, receive, budget, stop);
 }
 
 Batch restore(predict::Profile profile, const ann::Schema &schema, std::vector<Key> keys,

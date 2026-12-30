@@ -4,6 +4,7 @@
 /// @brief Deterministic class-aware suppression with cross-tile evidence.
 
 #include <didpix/predict/map.hpp>
+#include <map>
 
 namespace didpix::predict {
 struct Suppression {
@@ -37,4 +38,20 @@ struct Selection {
 [[nodiscard]] Selection nms_except(std::span<const Region> regions,
                                    std::span<const size_t> excluded, Suppression policy = {},
                                    std::stop_token stop = {});
+
+struct Cutoffs {
+    /// An absent cutoff retains the recorded channel floor.
+    std::optional<double> confidence = {};
+    std::map<ann::ClassId, double> classes = {};
+    predict::Suppression nms = {};
+};
+
+struct Filtered {
+    std::vector<size_t> below;
+    Selection selection;
+};
+
+/// Re-select retained rows. Cutoffs cannot recover values excluded by the original mapping.
+[[nodiscard]] Filtered retune(const Classes &classes, std::span<const Region> rows,
+                              const Cutoffs &policy = {}, std::stop_token stop = {});
 } // namespace didpix::predict

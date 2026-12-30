@@ -5,6 +5,19 @@
 #include <algorithm>
 
 namespace didpix::predict {
+TEST(Nms, RetuningKeepsOriginalIndicesAndRejectsMissingEvidence) {
+    Classes c(ann::Schema(1, {{8, "a"}}), {{8, .3}}, Activation::probability);
+    std::array r{Region{{1, 2}, 1, 1, {8, .3, 0}, {0, 0, 10, 10}},
+                 Region{{1, 2}, 2, 0, {8, .8, 0}, {0, 0, 10, 10}},
+                 Region{{1, 2}, 2, 1, {8, .9, 0}, {0, 0, 10, 10}}};
+    auto result = retune(c, r, {.confidence = .9, .classes = {{8, .8}}});
+    EXPECT_EQ(result.below, (std::vector<size_t>{0}));
+    EXPECT_EQ(result.selection.kept, (std::vector<size_t>{2}));
+    EXPECT_EQ(result.selection.suppressed.at(0).removed, 1u);
+    EXPECT_THROW((void)retune(c, {}, {.confidence = .2}), std::invalid_argument);
+    EXPECT_THROW((void)retune(c, {}, {.classes = {{4, .8}}}), std::invalid_argument);
+}
+
 TEST(Nms, SeamMergesPartialDuplicateAndPreservesNeighbor) {
     std::array r{Region{{1, 2}, 1, 1, {8, .9, 1}, {0, 0, 10, 10}},
                  Region{{1, 2}, 2, 0, {8, .8, 1}, {6, 0, 10, 10}},

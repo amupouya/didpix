@@ -5,6 +5,7 @@
 
 #include <didpix/ann/proposal.hpp>
 #include <didpix/predict/score.hpp>
+#include <didpix/predict/map.hpp>
 
 namespace didpix::predict {
 /// The adapter supplies a persistent payload key and the full canonical
@@ -21,6 +22,8 @@ struct Suggestion {
     uint64_t tile;
     size_t row;
     Score score;
+    /// Present only for a typed region delivery. Opaque evidence requires external resolution.
+    std::shared_ptr<const Region> region = {};
 };
 
 struct Suggestions {
@@ -34,4 +37,22 @@ struct Suggestions {
                                   const Classes &classes, std::span<const Evidence> evidence,
                                   const ann::Rejections &rejected, size_t max_bytes = 1u << 26,
                                   std::stop_token stop = {});
+
+struct FrameRef {
+    uint64_t source, revision, ordinal;
+    std::optional<int64_t> pts = {};
+};
+
+struct RegionId {
+    size_t index;
+    uint64_t proposal, payload;
+};
+
+/// Bind source-space regions in selection order. The returned payloads outlive the rows.
+/// Canonical identity includes the frame and exact outline, including all holes.
+[[nodiscard]] Suggestions
+suggest_regions(const ann::Context &request, const ann::Context &current, const Classes &classes,
+                FrameRef frame, std::span<const Region> rows, std::span<const size_t> selected,
+                std::span<const RegionId> ids, const ann::Rejections &rejected,
+                size_t max_bytes = 1u << 26, std::stop_token stop = {});
 } // namespace didpix::predict

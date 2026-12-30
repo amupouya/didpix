@@ -4,7 +4,7 @@ didpix_declare(apps.inference media predict data scene ann img)
 didpix_library(apps.inference
     PUBLIC
         media.seq media.video media.live media.image media.time img.view scene.sync scene.calib predict.run
-        predict.nms predict.spatial predict.proposal ann.proposal
+        predict.tiles predict.nms predict.spatial predict.proposal ann.proposal
     HEADERS
         include/didpix/apps/inference.hpp
         include/didpix/apps/inference/source.hpp
@@ -25,7 +25,6 @@ didpix_library(apps.inference
         src/stream.cpp
         src/timing.cpp
         src/run.cpp
-        src/dispatch.hpp
         src/tune.cpp
         src/tiles.cpp
         src/compare.cpp

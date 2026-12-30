@@ -8,10 +8,7 @@
 
 namespace didpix::apps::inference {
 
-struct Payload {
-    size_t index;
-    uint64_t proposal, payload;
-};
+using Payload = predict::RegionId;
 
 /// Supply stable IDs in selection order. Exact geometry and frame identity
 /// distinguish repeated rejections from new evidence, even across reruns.

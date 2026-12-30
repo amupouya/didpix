@@ -29,6 +29,10 @@ public:
 
     [[nodiscard]] ann::SchemaVersion version() const noexcept { return version_; }
 
+    [[nodiscard]] std::span<const Channel> channels() const & noexcept { return channels_; }
+
+    std::span<const Channel> channels() const && = delete;
+
     /// Read one score vector with an explicit element stride. Objectness must
     /// already be a probability. Scratch is reused, sorted by score then channel.
     void rank(std::span<const float> values, std::vector<Score> &scratch, size_t top = 1,
