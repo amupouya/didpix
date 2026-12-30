@@ -18,6 +18,7 @@ didpix_library(apps.probe
         include/didpix/apps/probe/profile.hpp
         include/didpix/apps/probe/check.hpp
         include/didpix/apps/probe/export.hpp
+        include/didpix/apps/probe/report.hpp
     SOURCES
         src/target.cpp
         src/capture.cpp
@@ -30,6 +31,7 @@ didpix_library(apps.probe
         src/profile.cpp
         src/check.cpp
         src/export.cpp
+        src/report.cpp
     TESTS
         tests/target.cpp
         tests/capture.cpp
@@ -42,4 +44,5 @@ didpix_library(apps.probe
         tests/profile.cpp
         tests/check.cpp
         tests/export.cpp
+        tests/report.cpp
 )
