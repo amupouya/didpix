@@ -1,3 +1,15 @@
-# PixelProbe | Design probes, compare captures, rank plausible preprocessing, expose ambiguity
-# and freeze CI profiles.
+# PixelProbe | Infer effective preprocessing and check versioned evidence.
 didpix_declare(apps.probe media tensor img geo scene pipe)
+
+didpix_library(apps.probe
+    PUBLIC
+        img.prep img.view img.warp geo.maps geo.camera geo.grid media.array
+        tensor.view tensor.layout tensor.slice tensor.compare tensor.cast tensor.copy tensor.quant
+    HEADERS
+        include/didpix/apps/probe.hpp
+        include/didpix/apps/probe/target.hpp
+    SOURCES
+        src/target.cpp
+    TESTS
+        tests/target.cpp
+)
