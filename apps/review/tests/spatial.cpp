@@ -44,4 +44,24 @@ TEST(Spatial, BehindAndMissingDoNotCreateDepthEvidence) {
     EXPECT_THROW(spatial(optics, alignment, rows, out), std::invalid_argument);
 }
 
+TEST(Spatial, DepthUsesMetricCameraFrameOnlyForVisiblePoints) {
+    scene::Optics optics{geo::Camera(10, 10, 5, 5), {20, 20}};
+    scene::Alignment alignment{geo::Pose({1, .001}, {2}, {}, {0, 0, 1}), 3, 4};
+    const Observation row{{{}, 5}, geo::Point3{0, 0, 2000}, {}, 3.25};
+    std::vector<Observation> rows(513, row);
+    rows[255].point = geo::Point3{10000, 0, 2000};
+    rows[256].point.reset();
+    rows[511].depth_m.reset();
+    rows[512].depth_m = 2.5;
+    std::vector<Residual> out(rows.size());
+    spatial(optics, alignment, rows, out, {4, .25, 18});
+    EXPECT_EQ(out.front().meters, .25);
+    EXPECT_FALSE(out.front().depth);
+    EXPECT_FALSE(out[255].meters);
+    EXPECT_FALSE(out[256].meters);
+    EXPECT_FALSE(out[511].meters);
+    EXPECT_EQ(out.back().meters, -.5);
+    EXPECT_TRUE(out.back().depth);
+}
+
 } // namespace didpix::apps::review

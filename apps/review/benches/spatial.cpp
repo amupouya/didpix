@@ -3,7 +3,7 @@
 
 namespace didpix::apps::review {
 namespace {
-void MeasureSensorResiduals(benchmark::State &state) {
+void residuals(benchmark::State &state, bool mixed) {
     const auto n = static_cast<unsigned>(state.range(0));
     scene::Optics optics{geo::Camera(10, 10, 5, 5), {20, 20}};
     scene::Alignment alignment{geo::Pose({1}, {2}), 3, 4};
@@ -18,13 +18,30 @@ void MeasureSensorResiduals(benchmark::State &state) {
                     7,
                     9};
     std::vector<Observation> rows(n, row);
+    if (mixed) {
+        for (unsigned i = 0; i < n; i += 4) {
+            rows[i].view.sample.reset();
+            rows[i].view.projection.reset();
+            rows[i + 1].point.reset();
+            rows[i + 2].depth_m.reset();
+        }
+    }
     std::vector<Residual> out(n);
     bench::measure(state, n, [&] {
         spatial(optics, alignment, rows, out, {4, .25, 18});
-        return out.back().pixels == 5;
+        return out.back().pixels == 5 && out.back().meters == .5 && (!mixed || !out.front().meters);
     });
 }
 
-BENCHMARK(MeasureSensorResiduals)->Arg(4096)->Arg(65536);
+void MeasureSensorResiduals(benchmark::State &state) {
+    residuals(state, false);
+}
+
+void MeasureSensorGaps(benchmark::State &state) {
+    residuals(state, true);
+}
+
+BENCHMARK(MeasureSensorResiduals)->Arg(4096)->Arg(65536)->Arg(262144);
+BENCHMARK(MeasureSensorGaps)->Arg(262144);
 } // namespace
 } // namespace didpix::apps::review

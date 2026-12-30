@@ -1,5 +1,4 @@
 #include <didpix/apps/review/spatial.hpp>
-#include <array>
 #include <cmath>
 #include <stdexcept>
 
@@ -7,7 +6,7 @@ namespace didpix::apps::review {
 
 namespace {
 
-Residual compare(const Observation &row, const scene::Projection &projection,
+Residual compare(const Observation &row, const scene::Projector &projector,
                  const scene::Alignment &a, Tolerance t) {
     auto &v = row.view;
     Residual result{v.key, ann::resolve(v, a.to_version), a.from_version, a.to_version};
@@ -30,6 +29,7 @@ Residual compare(const Observation &row, const scene::Projection &projection,
     if (!row.point) {
         return result;
     }
+    const auto [projection, camera_z] = projector(*row.point);
     if (projection.status == scene::Sight::nonfinite) {
         throw std::invalid_argument("Nonfinite scene point");
     }
@@ -46,7 +46,7 @@ Residual compare(const Observation &row, const scene::Projection &projection,
         result.reprojection = *result.pixels > t.pixels;
     }
     if (row.depth_m && visible) {
-        result.meters = *row.depth_m - a.pose.apply(*row.point).z;
+        result.meters = *row.depth_m - camera_z;
         result.depth = std::abs(*result.meters) > t.meters;
     }
     return result;
@@ -61,32 +61,23 @@ void spatial(const scene::Optics &camera, const scene::Alignment &alignment,
         t.pixels < 0 || t.meters < 0) {
         throw std::invalid_argument("Invalid spatial batch");
     }
-    std::array<geo::Point3, 256> points{};
-    std::array<std::uint8_t, 256> present{};
-    std::array<scene::Projection, 256> projected;
-    for (size_t start = 0; start < input.size();) {
-        if (stop.stop_requested()) {
+    if (input.empty()) {
+        return;
+    }
+    if (stop.stop_requested()) {
+        throw std::runtime_error("Spatial review cancelled");
+    }
+    const scene::Projector projector(camera, alignment.pose);
+    const auto &first = input.front().view.key;
+    for (std::size_t i = 0; i < input.size(); ++i) {
+        if (i && (i & 255u) == 0 && stop.stop_requested()) {
             throw std::runtime_error("Spatial review cancelled");
         }
-        auto n = std::min(input.size() - start, points.size());
-        auto &first = input.front().view.key;
-        for (size_t j = 0; j < n; ++j) {
-            auto &row = input[start + j];
-            auto &k = row.view.key;
-            if (k.scene != first.scene || k.sensor != first.sensor || k.segment != first.segment) {
-                throw std::invalid_argument("Mixed camera or segment");
-            }
-            present[j] = row.point && row.view.sample;
-            if (present[j]) {
-                points[j] = *row.point;
-            }
+        const auto &k = input[i].view.key;
+        if (k.scene != first.scene || k.sensor != first.sensor || k.segment != first.segment) {
+            throw std::invalid_argument("Mixed camera or segment");
         }
-        scene::project(camera, alignment.pose, std::span(points).first(n),
-                       std::span(projected).first(n), std::span(present).first(n));
-        for (size_t j = 0; j < n; ++j) {
-            output[start + j] = compare(input[start + j], projected[j], alignment, t);
-        }
-        start += n;
+        output[i] = compare(input[i], projector, alignment, t);
     }
 }
 
