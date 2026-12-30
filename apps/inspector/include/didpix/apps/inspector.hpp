@@ -5,3 +5,4 @@
 
 #include <didpix/apps/inspector/artifact.hpp>
 #include <didpix/apps/inspector/files.hpp>
+#include <didpix/apps/inspector/ports.hpp>

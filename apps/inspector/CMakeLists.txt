@@ -10,11 +10,14 @@ didpix_library(apps.inspector
         include/didpix/apps/inspector.hpp
         include/didpix/apps/inspector/artifact.hpp
         include/didpix/apps/inspector/files.hpp
+        include/didpix/apps/inspector/ports.hpp
     SOURCES
         src/artifact.cpp
         src/files.cpp
+        src/ports.cpp
         tests/fixture.hpp
     TESTS
         tests/artifact.cpp
         tests/files.cpp
+        tests/ports.cpp
 )
