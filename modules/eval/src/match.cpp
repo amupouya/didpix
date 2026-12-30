@@ -1,6 +1,7 @@
 #include <didpix/eval/match.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <numeric>
 #include <stdexcept>
@@ -77,7 +78,8 @@ bool prefer(const Best &a, const Best &b, Tie ties, std::span<const Truth> refs)
     if (a.score != b.score) {
         return a.score > b.score;
     }
-    return ties == Tie::identity && refs[a.index].key < refs[b.index].key;
+    // A spatial index can visit candidates out of source order.
+    return ties == Tie::identity ? refs[a.index].key < refs[b.index].key : a.index < b.index;
 }
 
 // A fixed ranking and candidate order keeps each cache slot tied to
@@ -163,6 +165,63 @@ Index prepare(std::span<const Prediction> predictions, std::span<const Truth> re
     return index;
 }
 
+Interval projection(const IntervalAt &at, size_t i) {
+    auto range = at(i);
+    if (!std::isfinite(range.begin) || !std::isfinite(range.end) || range.begin >= range.end) {
+        throw std::invalid_argument("Invalid matching interval");
+    }
+    return range;
+}
+
+// Sort each reference group once. Prefix maxima keep long intervals
+// discoverable even when many shorter intervals finish before the query.
+void narrow(Index &index, size_t count, const IntervalAt &predicted, const IntervalAt &expected,
+            std::stop_token stop) {
+    constexpr size_t minimum = 32;
+    std::vector<Interval> bounds;
+    for (auto &[key, group] : index.groups) {
+        auto &ids = group.refs;
+        if (ids.size() < minimum || !group.seen) {
+            continue;
+        }
+        if (bounds.empty()) {
+            bounds.resize(count);
+        }
+        for (auto j : ids) {
+            if (stop.stop_requested()) {
+                throw std::runtime_error("Matching cancelled");
+            }
+            bounds[j] = projection(expected, j);
+        }
+        std::ranges::sort(ids, {}, [&](size_t j) { return bounds[j].begin; });
+        double end = bounds[ids.front()].end;
+        for (auto j : ids) {
+            end = std::max(end, bounds[j].end);
+            bounds[j].end = end;
+        }
+    }
+    if (bounds.empty()) {
+        return;
+    }
+    for (auto &row : index.rows) {
+        auto ids = row.candidates;
+        if (ids.size() < minimum) {
+            continue;
+        }
+        if (stop.stop_requested()) {
+            throw std::runtime_error("Matching cancelled");
+        }
+        auto query = projection(predicted, row.prediction);
+        // Any run before first ends at or before the query. Any run
+        // from last onwards starts at or after the query's exclusive end.
+        auto first =
+            std::ranges::upper_bound(ids, query.begin, {}, [&](size_t j) { return bounds[j].end; });
+        auto last = std::ranges::lower_bound(first, ids.end(), query.end, {},
+                                             [&](size_t j) { return bounds[j].begin; });
+        row.candidates = {first, last};
+    }
+}
+
 Matches assign(const Index &index, std::span<const Prediction> predictions,
                std::span<const Truth> refs, const Similarity &quality, Protocol protocol,
                std::span<double> cache, std::stop_token stop) {
@@ -237,6 +296,24 @@ Matches match(std::span<const Prediction> predictions, std::span<const Truth> re
     }
     auto index = prepare(predictions, refs, protocol, stop);
     return assign(index, predictions, refs, quality, protocol, {}, stop);
+}
+
+Matches match_intervals(std::span<const Prediction> predictions, std::span<const Truth> refs,
+                        const Similarity &quality, const IntervalAt &predicted,
+                        const IntervalAt &expected, Protocol protocol, std::stop_token stop) {
+    check_unit(protocol.overlap);
+    if (!quality || !predicted || !expected) {
+        throw std::invalid_argument("Missing similarity or projection");
+    }
+    auto index = prepare(predictions, refs, protocol, stop);
+    // A single query against many references should remain a linear scan.
+    // Require enough reuse to amortize both sorting and the bounds array.
+    if (protocol.overlap > 0 && index.pairs >= 1024 && index.pairs / 8 >= refs.size()) {
+        narrow(index, refs.size(), predicted, expected, stop);
+    }
+    auto out = assign(index, predictions, refs, quality, protocol, {}, stop);
+    out.pairs = index.pairs;
+    return out;
 }
 
 void sweep(std::span<const Prediction> predictions, std::span<const Truth> refs,

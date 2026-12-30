@@ -65,6 +65,24 @@ using Similarity = std::function<double(size_t, size_t)>;
 [[nodiscard]] Matches match(std::span<const Prediction> predictions,
                             std::span<const Truth> references, const Similarity &quality,
                             Protocol protocol = {}, std::stop_token stop = {});
+
+/// A conservative half-open projection. Disjoint intervals must imply a
+/// zero similarity. Coordinates must be finite and begin < end. Projections
+/// are requested by original input index and must be deterministic.
+struct Interval {
+    double begin, end;
+};
+
+using IntervalAt = std::function<Interval(size_t)>;
+
+/// As match(), with interval pruning for large groups. The full eligible
+/// pair count still applies to max_pairs. At zero overlap even disjoint
+/// pairs qualify, so the projections are not needed.
+[[nodiscard]] Matches match_intervals(std::span<const Prediction> predictions,
+                                      std::span<const Truth> references, const Similarity &quality,
+                                      const IntervalAt &predicted, const IntervalAt &expected,
+                                      Protocol protocol = {}, std::stop_token stop = {});
+
 /// Deliver one result at a time, reusing the rank order and up to cache_limit
 /// pair scores. The similarity must be deterministic and independent of the
 /// overlap threshold. Only eligible same-group pairs consume cache slots.

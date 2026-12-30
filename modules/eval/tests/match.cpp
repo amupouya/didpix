@@ -86,4 +86,88 @@ TEST(Match, CountsUnionIncludingExcludedSamplesAndRejectsCrossClassDuplicates) {
     EXPECT_EQ(calls, 0u);
 }
 
+TEST(Match, IntervalFilteringKeepsLogicalBudgetButVisitsOnlyOverlappingColumns) {
+    std::vector<Prediction> p;
+    std::vector<Truth> r;
+    constexpr size_t n = 2048;
+    for (size_t i = 0; i < n; ++i) {
+        p.push_back({{1, i}, 4, .9});
+        r.push_back({{1, i}, 4});
+    }
+    size_t calls = 0;
+    auto quality = [&](size_t i, size_t j) {
+        ++calls;
+        return i + j == n - 1 ? 1. : 0.;
+    };
+    auto left = [](size_t i) { return Interval{double(i), double(i + 1)}; };
+    auto right = [&](size_t j) { return left(n - 1 - j); };
+    Protocol policy{.max_detections = n, .max_pairs = n * n};
+    auto result = match_intervals(p, r, quality, left, right, policy);
+    ASSERT_EQ(result.events.size(), n);
+    EXPECT_EQ(result.counts, (Counts{n, 0, 0}));
+    EXPECT_EQ(calls, n);
+    EXPECT_EQ(result.pairs, n * n);
+    for (size_t i = 0; i < n; ++i) {
+        ASSERT_TRUE(result.events[i].reference);
+        EXPECT_EQ(result.events[i].reference->key.object, n - 1 - i);
+    }
+    auto unused = [](size_t) -> Interval { throw std::logic_error("unexpected index"); };
+    auto single = match_intervals(std::span(p).first(1), r, quality, unused, unused, policy);
+    EXPECT_EQ(single.counts.tp, 1u);
+    EXPECT_EQ(single.pairs, n);
+    EXPECT_EQ(calls, 2 * n);
+    calls = 0;
+    --policy.max_pairs;
+    EXPECT_THROW((void)match_intervals(p, r, quality, left, right, policy), std::length_error);
+    EXPECT_EQ(calls, 0u);
+}
+
+TEST(Match, PrefixMaximaTiesAndCrowdsAgreeWithExhaustiveScoring) {
+    std::vector<Prediction> p;
+    std::vector<Truth> refs;
+    for (size_t i = 0; i < 128; ++i) {
+        p.push_back({{2, i}, i % 2, i % 3 ? .8 : .9});
+        refs.push_back({{2, 128 - i},
+                        i % 2,
+                        i % 9 == 0   ? Use::crowd
+                        : i % 7 == 0 ? Use::ignore
+                                     : Use::regular});
+    }
+    auto left = [](size_t i) { return Interval{double(i), double(i + 2)}; };
+    auto right = [](size_t j) {
+        const double x = (j * 47) % 128;
+        return j < 4 ? Interval{-1, 200} : Interval{x, x + 3};
+    };
+    auto quality = [&](size_t i, size_t j) {
+        auto a = left(i), b = right(j);
+        return a.begin < b.end && b.begin < a.end ? .75 : 0.;
+    };
+    for (auto tie : {Tie::input, Tie::identity}) {
+        for (auto threshold : {0., .75, .8}) {
+            Protocol policy{.overlap = threshold, .max_detections = 60, .ties = tie};
+            auto expected = match(p, refs, quality, policy);
+            auto actual = match_intervals(p, refs, quality, left, right, policy);
+            ASSERT_EQ(actual.events.size(), expected.events.size());
+            EXPECT_EQ(actual.counts, expected.counts);
+            EXPECT_EQ(actual.pairs, expected.pairs);
+            for (size_t i = 0; i < expected.events.size(); ++i) {
+                auto &a = expected.events[i], &b = actual.events[i];
+                EXPECT_EQ(a.status, b.status);
+                EXPECT_EQ(a.quality, b.quality);
+                ASSERT_EQ(bool(a.reference), bool(b.reference));
+                if (a.reference) {
+                    EXPECT_EQ(a.reference->key, b.reference->key);
+                }
+            }
+        }
+    }
+    auto invalid = [](size_t) { return Interval{1, 1}; };
+    EXPECT_THROW((void)match_intervals(p, refs, quality, invalid, right), std::invalid_argument);
+    EXPECT_THROW((void)match_intervals(p, refs, quality, left, invalid), std::invalid_argument);
+    std::stop_source stop;
+    stop.request_stop();
+    EXPECT_THROW((void)match_intervals(p, refs, quality, left, right, {}, stop.get_token()),
+                 std::runtime_error);
+}
+
 } // namespace didpix::eval
