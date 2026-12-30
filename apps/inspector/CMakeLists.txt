@@ -13,12 +13,14 @@ didpix_library(apps.inspector
         include/didpix/apps/inspector/ports.hpp
         include/didpix/apps/inspector/graph.hpp
         include/didpix/apps/inspector/quant.hpp
+        include/didpix/apps/inspector/memory.hpp
     SOURCES
         src/artifact.cpp
         src/files.cpp
         src/ports.cpp
         src/graph.cpp
         src/quant.cpp
+        src/memory.cpp
         tests/fixture.hpp
     TESTS
         tests/artifact.cpp
@@ -26,4 +28,5 @@ didpix_library(apps.inspector
         tests/ports.cpp
         tests/graph.cpp
         tests/quant.cpp
+        tests/memory.cpp
 )
