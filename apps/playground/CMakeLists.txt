@@ -18,6 +18,7 @@ didpix_library(apps.playground
         include/didpix/apps/playground/preset.hpp
         include/didpix/apps/playground/export.hpp
         include/didpix/apps/playground/batch.hpp
+        include/didpix/apps/playground/output.hpp
     SOURCES
         src/recipe.cpp
         src/plan.cpp
@@ -30,6 +31,7 @@ didpix_library(apps.playground
         src/preset.cpp
         src/export.cpp
         src/batch.cpp
+        src/output.cpp
     TESTS
         tests/recipe.cpp
         tests/plan.cpp
@@ -42,4 +44,5 @@ didpix_library(apps.playground
         tests/preset.cpp
         tests/export.cpp
         tests/batch.cpp
+        tests/output.cpp
 )

@@ -16,6 +16,8 @@ public:
 
     [[nodiscard]] pipe::Preview region() const noexcept { return region_; }
 
+    [[nodiscard]] Spec input() const noexcept { return input_; }
+
     [[nodiscard]] Spec full() const noexcept { return full_; }
 
     [[nodiscard]] data::Ref source() const noexcept { return tile_.source(); }
@@ -28,7 +30,7 @@ public:
 
 private:
     pipe::Preview region_;
-    Spec full_;
+    Spec input_, full_;
     Result tile_;
 };
 

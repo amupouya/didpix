@@ -1,4 +1,5 @@
 #include <didpix/apps/playground/diff.hpp>
+#include <didpix/apps/playground/output.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -72,11 +73,7 @@ Difference diff(const Preview &preview, Original original, double tolerance, siz
     limits.check(n);
     limits.emit(n);
     limits.charge(bytes, n, sizeof(double));
-    Plan plan(preview.recipe(), describe(original.image), workspace);
-    if (plan.output() != preview.full()) {
-        throw std::invalid_argument("Changed preview output layout");
-    }
-    auto replay = run(plan, original, {}, limits.stop);
+    auto replay = output(preview, original, workspace, limits.stop);
     Difference result{rect, 0, 0, 0, {}};
     result.pixels.reserve(n);
     switch (preview.full().dtype) {

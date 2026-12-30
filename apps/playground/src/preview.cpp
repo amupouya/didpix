@@ -38,7 +38,7 @@ Result render(const Recipe &recipe, Original input, pipe::Rect request, bool app
 
 Preview::Preview(const Recipe &recipe, Original original, pipe::Rect requested, bool approximate,
                  size_t limit, std::stop_token stop)
-    : region_{}, full_{},
+    : region_{}, input_(describe(original.image)), full_{},
       tile_(render(recipe, original, requested, approximate, limit, stop, region_, full_)) {}
 
 tensor::View region(const Result &result, pipe::Rect rect) {
