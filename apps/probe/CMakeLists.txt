@@ -8,8 +8,11 @@ didpix_library(apps.probe
     HEADERS
         include/didpix/apps/probe.hpp
         include/didpix/apps/probe/target.hpp
+        include/didpix/apps/probe/capture.hpp
     SOURCES
         src/target.cpp
+        src/capture.cpp
     TESTS
         tests/target.cpp
+        tests/capture.cpp
 )

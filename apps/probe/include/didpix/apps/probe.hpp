@@ -4,3 +4,4 @@
 /// @brief Calibrate and verify observable model input preprocessing.
 
 #include <didpix/apps/probe/target.hpp>
+#include <didpix/apps/probe/capture.hpp>
