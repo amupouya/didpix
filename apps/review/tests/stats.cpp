@@ -5,10 +5,11 @@ namespace didpix::apps::review {
 
 namespace {
 
-Audit session(Mode mode, Budget budget = {3, 3334}) {
+Audit session(Mode mode, Budget budget = {3, 3334}, data::Id excluded = 4) {
     Sample rows[]{{{{1, 1}, 2}, 5, 4, Partition::train, true},
                   {{{1, 2}, 1}, 5, 4, Partition::train, true},
-                  {{{1, 3}, 1}, 5, 4, Partition::train, true}};
+                  {{{1, 3}, 1}, 5, 4, Partition::train, true},
+                  {{{1, excluded}, 1}, 5, 4, Partition::test, true}};
     auto queue = choose(Scope({1, 7}, rows), {4, 5, budget, mode});
     auto visit = [&](size_t i, ann::Verdict verdict) {
         auto ref = queue.items[i].sample.ref;
@@ -58,4 +59,10 @@ TEST(Stats, TimeOverflowIsReported) {
     EXPECT_THROW((void)summary(long_run), std::overflow_error);
 }
 
+TEST(Stats, ExcludedCohortsMustReferToTheSameSamples) {
+    auto u = session(Mode::uniform);
+    auto r = session(Mode::ranked, {3, 3334}, 99);
+    ASSERT_EQ(u.queue().excluded.size(), 1u);
+    EXPECT_THROW((void)compare(u, r), std::invalid_argument);
+}
 } // namespace didpix::apps::review

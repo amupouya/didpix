@@ -59,4 +59,24 @@ TEST(Policy, MissingEvidenceAndStaleSchema) {
     EXPECT_THROW((void)assess(e, 1, p, {.output = 0}), std::length_error);
 }
 
+TEST(Policy, StrongerLaterActionWinsAndCannotBeUndoneByARecovery) {
+    ann::Schema schema(1, {{2, "car"}});
+    Evidence e{{{}, 10, 10, img::Format::gray},
+               {},
+               {},
+               {{}},
+               {{{{{}, {8, 1}, 2, 1, 2, {}}}, geo::XYXY{1, 1, 3, 3}}},
+               {{1, 0, false, 1., 4., {}},
+                {2, 0, false, .25, 1., {}},
+                {3, 0, false, {}, 1., {}},
+                {4, 0, false, 1., 4., {}}}};
+    auto ignored = assess(e, 1, ann::Policy(1, schema, {{2, ann::Action::ignore, .5}}));
+    EXPECT_EQ(ignored.rows.at(0).stage, 3u);
+    EXPECT_EQ(ignored.rows.at(0).decision.action, ann::Action::review);
+    auto dropped = assess(e, 1, ann::Policy(2, schema, {{2, ann::Action::drop, .5}}));
+    EXPECT_EQ(dropped.rows.at(0).stage, 2u);
+    EXPECT_TRUE(dropped.rows.at(0).dropped());
+    auto reviewed = assess(e, 1, ann::Policy(3, schema, {{2, ann::Action::review, .5}}));
+    EXPECT_EQ(reviewed.rows.at(0).stage, 2u);
+}
 } // namespace didpix::apps::augmentor

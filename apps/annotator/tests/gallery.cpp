@@ -38,4 +38,16 @@ TEST(Gallery, StableOrderingAcrossRepeatedKeysAndOutputBounds) {
     EXPECT_THROW((void)gallery(rows, {}, {.rows = 4095}), std::length_error);
 }
 
+TEST(Gallery, SortByClassOrIssueKeepsEmptyValuesLastAndTiesStable) {
+    data::Id a[]{4}, b[]{2};
+    Item rows[]{{{}, a, 1, b}, {{}, b, 2, a}, {}, {{}, b, 3, b}};
+    EXPECT_EQ(gallery(rows, {.order = Order::category}), (std::vector<size_t>{1, 3, 0, 2}));
+    EXPECT_EQ(gallery(rows, {.order = Order::issue}), (std::vector<size_t>{0, 3, 1, 2}));
+    EXPECT_THROW((void)gallery(rows, {.min_area = 3, .max_area = 1}), std::invalid_argument);
+    rows[1].area = -1;
+    EXPECT_THROW((void)gallery(rows, {}), std::invalid_argument);
+    Bookmark mark{{1, 1}, rows[0].focus, 0};
+    EXPECT_THROW((void)resume(mark, {1, 2}, rows), std::invalid_argument);
+    EXPECT_THROW((void)resume(mark, {2, 1}, rows), std::invalid_argument);
+}
 } // namespace didpix::apps::annotator

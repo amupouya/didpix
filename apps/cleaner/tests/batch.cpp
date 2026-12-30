@@ -100,4 +100,20 @@ TEST(Batch, RejectPartialLineBeforeAnyStaging) {
     EXPECT_EQ(calls, 0u);
 }
 
+TEST(Batch, DuplicateTargetsAndStaleMiddleLabelsFailBeforeStaging) {
+    auto src = png();
+    Job jobs[]{{{1, 1}, io::Reader(src), {}},
+               {{2, 1}, io::Reader(src), {}},
+               {{1, 1}, io::Reader(src), {}}};
+    size_t written = 0;
+    auto stage = [&](auto &, auto) { ++written; };
+    auto reopen = [](auto) { return Readback{}; };
+    EXPECT_THROW((void)run(jobs, stage, reopen), std::invalid_argument);
+    jobs[2].origin.source = 3;
+    ann::Attachment shape{2, {1, 2}, 1, {2}, geo::XYXY{0, 0, 1, 1}};
+    pipe::Label stale{{2, 9}, shape, 5};
+    jobs[1].labels = {&stale, 1};
+    EXPECT_THROW((void)run(jobs, stage, reopen), std::invalid_argument);
+    EXPECT_EQ(written, 0u);
+}
 } // namespace didpix::apps::cleaner

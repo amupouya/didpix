@@ -28,4 +28,24 @@ TEST(Export, ReportAllBlockersAndNeverEmitPartialCode) {
     EXPECT_EQ(code.unsupported[1].stage, 10u);
 }
 
+TEST(Export, PhotometricAndBinaryEffectsKeepTheirOrderAndExactParameters) {
+    Recipe r({1, 3}, {{1, Effect{pipe::Tone{{img::curve(.75)}}}},
+                      {2, Effect{pipe::Saturation{.5}}},
+                      {3, Effect{pipe::Color{}, img::Format::gray}},
+                      {4, Effect{pipe::Sharpen{5, .5}}},
+                      {5, Effect{pipe::Equalize{}}},
+                      {6, Effect{pipe::Canny{20, 55}}},
+                      {7, Effect{pipe::Morphology{img::Morph::close, 3, 3, img::Element::ellipse}}},
+                      {8, Effect{pipe::Threshold{img::Threshold::otsu}}}});
+    auto export_result = export_code(Plan(r, {32, 24, img::Format::bgr}));
+    ASSERT_TRUE(export_result.unsupported.empty());
+    size_t cursor = 0;
+    for (auto marker :
+         {"cv.LUT", "cv.transform", "COLOR_BGR2GRAY", "cv.addWeighted(x, 1.5, blurred, -0.5",
+          "cv.equalizeHist", "cv.Canny(x, 20, 55", "MORPH_ELLIPSE", "MORPH_CLOSE", "THRESH_OTSU"}) {
+        auto pos = export_result.python.find(marker, cursor);
+        ASSERT_NE(pos, std::string::npos) << marker;
+        cursor = pos + 1;
+    }
+}
 } // namespace didpix::apps::playground

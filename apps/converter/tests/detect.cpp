@@ -67,4 +67,17 @@ TEST(ConverterDetect, CombineSchemaAndMaskEvidenceForTheSameObject) {
                               {.mask = {.stop = stop.get_token()}}),
                  data::Cancelled);
 }
+
+TEST(ConverterDetect, SplitChoicesBindToPhysicalAnnotationOrder) {
+    ann::Schema from(1, {{91, "vehicle"}}), to(2, {{3, "car"}, {8, "truck"}});
+    ann::ClassMap links[]{{91, 3}, {91, 8}};
+    Mapping map({3, 1}, {3, 8}, from, to, links);
+    std::optional<ann::ClassId> choices[]{8, 3};
+    auto request = test::request(14);
+    auto source = test::source();
+    EXPECT_THROW((void)detect(source, map, request, {.choices = choices}), std::invalid_argument);
+    auto result = detect(source, map, request, {.choices = {choices, 1}});
+    ASSERT_EQ(result.identity().rows.size(), 1u);
+    EXPECT_EQ(result.identity().rows[0], (Link{{12, 7}, 91, 8, 1}));
+}
 } // namespace didpix::apps::converter

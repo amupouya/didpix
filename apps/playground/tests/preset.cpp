@@ -30,4 +30,29 @@ TEST(Preset, PreservePerspectiveAndLookupTables) {
     EXPECT_EQ(save(load(text)), text);
 }
 
+TEST(Preset, GeometryAndEffectsRetainExplicitWireSettings) {
+    Recipe r({9, 2},
+             {{1, Warp{pipe::Crop{8, 5}, 106, 110}},
+              {2, Warp{pipe::Reflect{true, false}, 106, 110}},
+              {3, Warp{pipe::Orient{6}, 110, 106}},
+              {4, Warp{pipe::Resize{}, 85, 70}},
+              {5, Warp{pipe::Pad{3, 2}, 92, 76}},
+              {6, Warp{pipe::Letterbox{}, 100, 100}},
+              {7, Effect{pipe::Saturation{.5}}},
+              {8, Effect{pipe::Color{}, img::Format::gray}},
+              {9, Effect{pipe::Sharpen{5, .5}}},
+              {10, Effect{pipe::Equalize{}}},
+              {11, Effect{pipe::Canny{20, 55}}},
+              {12, Effect{pipe::Morphology{img::Morph::close, 3, 3, img::Element::ellipse}}},
+              {13, Effect{pipe::Threshold{img::Threshold::otsu}}}});
+    auto text = save(r);
+    for (auto token :
+         {"crop 8 5", "flip 1 0", "orient 6", "resize", "pad 3 2", "letterbox", "saturation 0.5",
+          "color", "sharpen 5 0.5", "equalize", "canny 20 55", "morph", "threshold"}) {
+        EXPECT_NE(text.find(token), std::string::npos) << token;
+    }
+    auto restored = load(text);
+    EXPECT_EQ(restored.steps().size(), 13u);
+    EXPECT_EQ(save(restored), text);
+}
 } // namespace didpix::apps::playground

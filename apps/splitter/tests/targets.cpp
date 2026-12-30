@@ -25,4 +25,19 @@ TEST(SplitterTargets, FullWidthTotalsAndInvalidWeights) {
     EXPECT_THROW((void)targets(1, weights), std::invalid_argument);
     EXPECT_THROW((void)targets(0, {}), std::invalid_argument);
 }
+
+TEST(SplitterTargets, ApportionmentIsIndependentOfInputOrderAcrossRemainders) {
+    Weight a[]{{1, 8}, {2, 1}, {3, 1}}, b[]{{3, 1}, {1, 8}, {2, 1}};
+    for (std::uint64_t n = 0; n < 1024; ++n) {
+        const auto result = targets(n, a);
+        ASSERT_EQ(result, targets(n, b)) << n;
+        ASSERT_EQ(result.size(), 3u);
+        EXPECT_EQ(result[0].count + result[1].count + result[2].count, n);
+        for (size_t i = 0; i < result.size(); ++i) {
+            const auto quota = n * a[i].weight;
+            EXPECT_GE(result[i].count, quota / 10);
+            EXPECT_LE(result[i].count, (quota + 9) / 10);
+        }
+    }
+}
 } // namespace didpix::apps::splitter

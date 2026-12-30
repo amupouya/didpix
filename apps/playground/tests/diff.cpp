@@ -43,4 +43,16 @@ TEST(Diff, MultiStageHaloAndStridedFloatPixels) {
     EXPECT_EQ(diff(p, o, 1e-6).changed, 0u);
 }
 
+TEST(Diff, SixteenBitPreviewPreservesLowBitsAndTheFullUnsignedRange) {
+    std::array<uint16_t, 6> samples{0, 1, 255, 256, 32768, 65535};
+    Original o{
+        {},
+        img::View({std::as_bytes(std::span(samples)), img::DType::u16, tensor::Layout({2, 3})},
+                  img::Format::gray)};
+    Recipe recipe({1, 1}, {{1, Warp{pipe::Reflect{true, false}, 3, 2}}});
+    Preview p(recipe, o, {0, 0, 2, 2});
+    EXPECT_EQ(diff(p, o).pixels, (std::vector<double>{0, 0, 0, 0}));
+    Recipe bad({1, 2}, {{1, Effect{pipe::Color{}, img::Format::lab}}});
+    EXPECT_THROW((void)Plan(bad, {3, 2, img::Format::rgb, img::DType::u16}), std::invalid_argument);
+}
 } // namespace didpix::apps::playground

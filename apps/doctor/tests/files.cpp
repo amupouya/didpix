@@ -84,4 +84,22 @@ TEST(Files, LargeTiffFitsAWindowBudgetAndLeavesInputUntouched) {
     EXPECT_EQ(before, encoded);
 }
 
+TEST(Files, MatchedSidecarsRetainSpecificFailureReasons) {
+    using S = fmt::State;
+    const std::pair<S, Rule> expected[]{{S::malformed, Rule::invalid_label},
+                                        {S::unsupported, Rule::unsupported},
+                                        {S::unreadable, Rule::unreadable},
+                                        {S::unlabelled, Rule::unverified}};
+    for (auto [state, rule] : expected) {
+        fmt::Layout layout({{{10, 1}, "images/a.jpg", 5}, {{11, 1}, "labels/a.txt", 1, state}});
+        std::optional<data::Ref> refs[]{data::Ref{{1, 7}, 1}, {}};
+        constexpr std::string_view suffix[]{".jpg"};
+        Report r({1, 1});
+        sidecars(r, layout, {"images", "labels", suffix, ".txt"}, refs);
+        ASSERT_EQ(r.total(), 1u);
+        EXPECT_EQ(r.findings()[0].rule, rule);
+        EXPECT_EQ(r.findings()[0].where.detail, 11u);
+        EXPECT_EQ(r.findings()[0].where.sample->key.id, 7u);
+    }
+}
 } // namespace didpix::apps::doctor

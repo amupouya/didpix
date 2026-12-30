@@ -86,4 +86,15 @@ TEST(Inventory, RefreshSharesOtherBlocksAndPreservesOriginal) {
     EXPECT_THROW((void)refresh(base, {{1, 2}, {{1, 1}}}, {&patch, 1}), std::invalid_argument);
 }
 
+TEST(Inventory, CompetingExtensionsAndOrphanCountEveryResource) {
+    fmt::Layout inventory({{{1, 1}, "images/car.png", 3},
+                           {{2, 1}, "images/car.jpg", 4},
+                           {{3, 1}, "labels/car.txt", 8},
+                           {{4, 1}, "labels/other.txt", 2}});
+    auto candidates = layouts(inventory, {&rule, 1});
+    ASSERT_EQ(candidates.size(), 1u);
+    EXPECT_EQ(candidates[0].ambiguous, 3u);
+    EXPECT_EQ(candidates[0].orphans, 1u);
+    EXPECT_EQ(candidates[0].paired, 0u);
+}
 } // namespace didpix::apps::explorer

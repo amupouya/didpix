@@ -39,4 +39,21 @@ TEST(Schema, AddedOptionalAttributeChangesTheEditorButNotIdentity) {
     EXPECT_TRUE(result.remap.empty());
 }
 
+TEST(Schema, UnchangedFieldAndRevisedRangeHaveDifferentEditorImpact) {
+    auto schema = [](uint64_t version, int64_t upper) {
+        ann::Class shoe{1, "shoe"};
+        ann::Field size{7, "size", ann::FieldType::i64};
+        size.low = int64_t{1};
+        size.high = upper;
+        shoe.attributes = ann::Attributes({size});
+        return ann::Schema(version, {shoe});
+    };
+    Assignment row{{}, 1, 1};
+    const auto from = schema(1, 48);
+    EXPECT_TRUE(impact(from, schema(2, 48), {}, {&row, 1}).affected.empty());
+    const auto changed = impact(from, schema(2, 45), {}, {&row, 1});
+    ASSERT_EQ(changed.affected.size(), 1u);
+    EXPECT_EQ(changed.affected.front().label, 1u);
+    EXPECT_TRUE(changed.remap.empty());
+}
 } // namespace didpix::apps::annotator

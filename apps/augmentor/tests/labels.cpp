@@ -42,4 +42,25 @@ TEST(Labels, PreservePartialBoxAndRejectStaleInput) {
     EXPECT_THROW((void)labels(image, {&l, 1}), std::invalid_argument);
 }
 
+TEST(Labels, NoWarpMeasuresRotatedPolygonAndSparseMaskWithoutLosingIdentity) {
+    std::array<std::byte, 16> bytes{};
+    img::View pixels({bytes, img::DType::u8, tensor::Layout({4, 4})}, img::Format::gray);
+    Image image{{{}, 4, 4, img::Format::gray}, {}, {}, pixels, {}};
+    ann::Attachment obb{1, {1, 1}, 1, {0}, geo::OBB{2, 2, 2, 1, .5}};
+    geo::Polys square{{{{0, 0}, {2, 0}, {2, 2}, {0, 2}}, {}}};
+    ann::Attachment polygon{2, {2, 1}, 1, {0}, square};
+    ann::Attachment mask{
+        3, {3, 1}, 1, {0}, ann::Region{didpix::mask::Runs{{4, 4}, {{0, 0, 1, 3}, {0, 1, 1, 3}}}}};
+    pipe::Label input[]{{{}, obb, 1}, {{}, polygon, 1}, {{}, mask, 1}};
+    auto e = labels(image, input);
+    EXPECT_TRUE(e.events.empty());
+    ASSERT_EQ(e.original.size(), 3u);
+    EXPECT_EQ(e.original[0].area, 2.);
+    EXPECT_EQ(e.original[1].area, 4.);
+    EXPECT_EQ(e.original[1].center, (geo::Point2{1, 1}));
+    EXPECT_EQ(e.original[2].area, 4.);
+    EXPECT_EQ(e.original[2].center, (geo::Point2{2, 1}));
+    EXPECT_EQ(e.rows.at(2).evidence.witness.object.id, 3u);
+    EXPECT_THROW((void)labels(image, input, nullptr, {.shapes = 2}), std::length_error);
+}
 } // namespace didpix::apps::augmentor

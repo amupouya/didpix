@@ -74,4 +74,16 @@ TEST(Diff, UnknownDecisionIsNotAConfirmedMismatch) {
     EXPECT_EQ(difference.result, Match::different);
 }
 
+TEST(Diff, EqualOutputSizesDoNotHideDifferentSourceCrops) {
+    Capture c(Session({}, {{5, {{1, 2}, 1}}}), {{.mode = pipe::TraceMode::all}});
+    c.record({1, {}, 0, {{{}, 5}}, {}, {}, pipe::crop_map({8, 6}, {4, 3}, 2, 1)});
+    c.record({2, {}, 0, {{{}, 5}}, {}, {}, pipe::crop_map({8, 6}, {4, 3}, 3, 1)});
+    c.record({3, {}, 0, {{{}, 5}}});
+    Timeline t(std::move(c));
+    EXPECT_FALSE(diff(t, {1}, t, {1}).coordinates);
+    auto result = diff(t, {1}, t, {2});
+    EXPECT_TRUE(result.coordinates);
+    EXPECT_EQ(result.result, Match::different);
+    EXPECT_EQ(diff(t, {1}, t, {3}).result, Match::unknown);
+}
 } // namespace didpix::apps::debugger
