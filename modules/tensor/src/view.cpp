@@ -112,15 +112,29 @@ void walk(const Layout &a, const Layout &b, const BlockSink &sink, const std::st
     if (!a.size()) {
         return;
     }
-    auto rank = a.rank();
-    while (rank && a.shape()[rank - 1] == 1) {
-        --rank;
+    // Fold the longest common arithmetic progression in logical order.
+    // An outer axis joins a run of L elements iff its step is L times
+    // the inner step on both sides. A singleton never advances either view.
+    auto outer = a.rank();
+    std::size_t row = 1;
+    std::ptrdiff_t da = 1, db = 1;
+    while (outer) {
+        const auto k = outer - 1;
+        const auto n = a.shape()[k];
+        if (n > 1) {
+            if (row == 1) {
+                da = a.strides()[k];
+                db = b.strides()[k];
+            } else if (std::size_t(a.strides()[k]) != row * da ||
+                       std::size_t(b.strides()[k]) != row * db) {
+                break;
+            }
+            row *= n;
+        }
+        --outer;
     }
-    const bool linear = a.compact() && b.compact();
-    auto row = linear ? a.size() : a.shape()[rank - 1];
-    const auto da = linear ? 1 : a.strides()[rank - 1], db = linear ? 1 : b.strides()[rank - 1];
     auto x = a.origin(), y = b.origin();
-    Shape index(linear ? 0 : rank - 1, 0);
+    Shape index(outer, 0);
     for (std::size_t i = 0; i < a.size(); i += row) {
         for (std::size_t j = 0; j < row;) {
             checkpoint(stop);

@@ -11,6 +11,55 @@ concept CanBorrowTemporary = requires(T v) { std::move(v).read(); };
 
 static_assert(!CanBorrowTemporary<Tensor>);
 
+TEST(View, PitchedRowsFuseOnlyAcrossSharedDenseAxes) {
+    constexpr size_t width = 3840 * 3;
+    std::vector<std::byte> bytes(4 * (width + 64));
+    const Shape shape{4, 3840, 1, 3};
+    View a(bytes, DType::u8, Layout(shape, {width + 64, 3, -9, 1}));
+    View b(bytes, DType::u8, Layout(shape, {width + 16, 3, 0, 1}));
+    size_t rows = 0;
+    blocks(a, b, [&](Block block) {
+        ASSERT_EQ(block.count, width);
+        EXPECT_EQ(block.first, rows * width);
+        EXPECT_EQ(block.a, rows * (width + 64));
+        EXPECT_EQ(block.b, rows * (width + 16));
+        ++rows;
+    });
+    EXPECT_EQ(rows, 4u);
+}
+
+TEST(View, ReverseAndBroadcastCanShareASpanButNotCrossPadding) {
+    std::array<std::byte, 20> data{};
+    View a(data, DType::u8, Layout({2, 2, 3}, {10, -3, -1}, 5));
+    View b(data, DType::u8, Layout({2, 2, 3}, {1, 0, 0}));
+    size_t seen = 0;
+    blocks(a, b, [&](Block v) {
+        EXPECT_EQ(v.count, 6u);
+        EXPECT_EQ(v.da, -1);
+        EXPECT_EQ(v.db, 0);
+        EXPECT_EQ(v.a, 5 + seen * 10);
+        EXPECT_EQ(v.b, seen++);
+    });
+    EXPECT_EQ(seen, 2u);
+}
+
+TEST(View, DestinationGapsSplitLongInnerRunsWithoutCrossingPlanes) {
+    constexpr size_t row = 6000 * 3;
+    std::vector<std::byte> data(2 * (row + 8));
+    View a(data, DType::u8, Layout({2, 6000, 3}));
+    View b(data, DType::u8, Layout({2, 6000, 3}, {row + 8, 3, 1}));
+    size_t calls = 0, seen = 0;
+    blocks(a, b, [&](Block v) {
+        EXPECT_EQ(v.count, calls % 2 == 0 ? 16384u : row - 16384);
+        EXPECT_EQ(v.a, seen);
+        EXPECT_EQ(v.b, seen + (seen / row) * 8);
+        seen += v.count;
+        ++calls;
+    });
+    EXPECT_EQ(calls, 4u);
+    EXPECT_EQ(seen, row * 2);
+}
+
 TEST(View, OwnerCapacityAndAddress) {
     Tensor owner(DType::f32, {3, 4}, 48);
     auto view = owner.write();
