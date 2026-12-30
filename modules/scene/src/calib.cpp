@@ -1,6 +1,7 @@
 #include <didpix/scene/calib.hpp>
 #include <didpix/buf/access.hpp>
 #include <algorithm>
+#include <limits>
 #include <stdexcept>
 #include <utility>
 
@@ -135,6 +136,27 @@ std::optional<Alignment> align(const History &from, Sample sample, const History
     return Alignment{geo::then(x, geo::inverse(y)), first->version, second->version};
 }
 
+namespace {
+
+// Keep camera-space classification independent of the source record layout.
+// Batch callers write pixels directly. Review can retain the same point's Z.
+void classify(const Optics &optics, geo::Point3 local, Projection &image) {
+    if (local.z <= 0) {
+        image = {Sight::behind, {}};
+        return;
+    }
+    const auto p = optics.camera.project(local);
+    if (!p) {
+        image = {Sight::horizon, {}};
+        return;
+    }
+    const bool visible = p->x >= -.5 && p->y >= -.5 && p->x < optics.size.width - .5 &&
+                         p->y < optics.size.height - .5;
+    image = {visible ? Sight::visible : Sight::outside, p};
+}
+
+} // namespace
+
 void project(const Optics &optics, const geo::Pose &pose, std::span<const geo::Point3> points,
              std::span<Projection> out, geo::Presence valid) {
     extent(optics.size);
@@ -151,20 +173,24 @@ void project(const Optics &optics, const geo::Pose &pose, std::span<const geo::P
             out[i] = {Sight::nonfinite, {}};
             continue;
         }
-        const auto local = pose.apply(points[i]);
-        if (local.z <= 0) {
-            out[i] = {Sight::behind, {}};
-            continue;
-        }
-        const auto p = optics.camera.project(local);
-        if (!p) {
-            out[i] = {Sight::horizon, {}};
-            continue;
-        }
-        const bool visible = p->x >= -.5 && p->y >= -.5 && p->x < optics.size.width - .5 &&
-                             p->y < optics.size.height - .5;
-        out[i] = {visible ? Sight::visible : Sight::outside, p};
+        classify(optics, pose.apply(points[i]), out[i]);
     }
+}
+
+Projector::Projector(const Optics &optics, const geo::Pose &pose) : optics_(optics), pose_(pose) {
+    extent(optics.size);
+    metric(pose.target());
+}
+
+CameraPoint Projector::operator()(geo::Point3 point) const {
+    if (!geo::finite(point)) {
+        return {{Sight::nonfinite, {}}, std::numeric_limits<double>::quiet_NaN()};
+    }
+    const auto local = pose_.apply(point);
+    CameraPoint result;
+    result.depth_m = local.z;
+    classify(optics_, local, result.image);
+    return result;
 }
 
 } // namespace didpix::scene

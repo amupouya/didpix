@@ -93,4 +93,23 @@ struct Projection {
 void project(const Optics &optics, const geo::Pose &to_camera, std::span<const geo::Point3> points,
              std::span<Projection> output, geo::Presence present = {});
 
+/// Signed camera Z in meters remains available for off-screen and
+/// behind-camera points. Nonfinite input yields a nonfinite depth.
+struct CameraPoint {
+    Projection image;
+    double depth_m;
+};
+
+/// Validate a camera once and project directly from heterogeneous records.
+/// The calibration is owned so later changes cannot invalidate the checks.
+class Projector {
+public:
+    Projector(const Optics &optics, const geo::Pose &to_camera);
+    [[nodiscard]] CameraPoint operator()(geo::Point3 point) const;
+
+private:
+    Optics optics_;
+    geo::Pose pose_;
+};
+
 } // namespace didpix::scene

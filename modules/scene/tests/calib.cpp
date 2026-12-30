@@ -1,6 +1,7 @@
 #include <didpix/scene/calib.hpp>
 #include <gtest/gtest.h>
 #include <array>
+#include <cmath>
 #include <limits>
 
 namespace didpix::scene {
@@ -59,6 +60,26 @@ TEST(Calib, PixelTransformAndVisibility) {
     EXPECT_EQ(results[2].status, Sight::outside);
     EXPECT_EQ(results[3].status, Sight::missing);
     EXPECT_EQ(results[4].status, Sight::nonfinite);
+}
+
+TEST(Calib, SignedCameraDepthAndInvalidEvidence) {
+    Optics lens{geo::Camera(10, 10, 4, 3), {10, 8}};
+    const geo::Pose pose({1, .001}, {2}, {}, {0, 0, 1});
+    const Projector project_point(lens, pose);
+    lens.size = {0, 0};
+    EXPECT_THROW((void)Projector(lens, pose), std::invalid_argument);
+    const auto center = project_point({0, 0, 2000});
+    EXPECT_EQ(center.image.pixel, (geo::Point2{4, 3}));
+    EXPECT_DOUBLE_EQ(center.depth_m, 3);
+    const auto behind = project_point({0, 0, -2000});
+    EXPECT_EQ(behind.image.status, Sight::behind);
+    EXPECT_DOUBLE_EQ(behind.depth_m, -1);
+    const auto outside = project_point({5000, 0, 1000});
+    EXPECT_EQ(outside.image.status, Sight::outside);
+    EXPECT_DOUBLE_EQ(outside.depth_m, 2);
+    const auto invalid = project_point({0, 0, NAN});
+    EXPECT_EQ(invalid.image.status, Sight::nonfinite);
+    EXPECT_TRUE(std::isnan(invalid.depth_m));
 }
 
 } // namespace didpix::scene
