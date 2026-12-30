@@ -95,3 +95,11 @@ didpix_library(predict.proposal
     SOURCES src/proposal.cpp
     TESTS tests/proposal.cpp
 )
+
+didpix_declare(predict.run predict.batch predict.map pipe.image tensor.compare)
+didpix_library(predict.run
+    PUBLIC predict.batch predict.map pipe.image tensor.compare
+    HEADERS include/didpix/predict/run.hpp
+    SOURCES src/run.cpp
+    TESTS tests/run.cpp
+)

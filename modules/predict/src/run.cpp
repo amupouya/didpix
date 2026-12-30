@@ -1,0 +1,204 @@
+#include <didpix/predict/run.hpp>
+
+#include <cmath>
+#include <climits>
+#include <set>
+#include <stdexcept>
+
+namespace didpix::predict {
+namespace {
+using Type = tensor::DType;
+using Clock = std::chrono::steady_clock;
+
+void numeric(Type type, const std::optional<pipe::Quantization> &q, bool decode) {
+    if (type == Type::boolean || type == Type::u64 || type == Type::i64 ||
+        (type < Type::f16) != q.has_value()) {
+        throw std::invalid_argument("Explicit quantization required for integer ports only");
+    }
+    if (!q) {
+        return;
+    }
+    if (q->decode != decode || q->scales.empty() || (!q->axis && q->scales.size() != 1) ||
+        (!q->zeros.empty() && q->zeros.size() != q->scales.size())) {
+        throw std::invalid_argument("Inconsistent quantization");
+    }
+    for (double scale : q->scales) {
+        if (!std::isfinite(scale) || scale <= 0) {
+            throw std::invalid_argument("Invalid quantization scale");
+        }
+    }
+}
+
+tensor::Shape shape(const Recipe &r, size_t count) {
+    const auto c = r.packing.channels.size();
+    if (r.packing.axes == img::Axes::chw) {
+        return {count, c, r.size.height, r.size.width};
+    }
+    return {count, r.size.height, r.size.width, c};
+}
+
+void validate_head(const Recipe &r, const Classes &classes, const model::Port &out) {
+    const auto &h = r.detector.head;
+    if ((h.final && r.activation != Activation::probability) ||
+        (h.normalized_to &&
+         (h.normalized_to->width != r.size.width || h.normalized_to->height != r.size.height))) {
+        throw std::invalid_argument("Inconsistent detection scores or coordinate units");
+    }
+    const auto fields = (h.format == Format::rotated ? 5u : 4u) +
+                        (h.final ? 2 : classes.size() + h.objectness.has_value());
+    const auto &dim = out.shape->at(r.detector.transposed ? 1 : 2);
+    if (fields < dim.min || fields > dim.max) {
+        throw std::invalid_argument("Wrong detection field count");
+    }
+    // Validate the same head rules as the decoder, without a model invocation.
+    (void)detect(Matrix({}, 0, fields), h, classes);
+}
+
+struct Prepared {
+    tensor::Tensor pixels;
+    std::vector<Prediction> predictions;
+    std::vector<uint64_t> ids;
+};
+
+Prepared prepare(const Recipe &r, std::span<const Request> batch, size_t limit, Type type,
+                 std::stop_token stop) {
+    const auto dims = shape(r, batch.size());
+    tensor::Tensor packed(Type::f32, dims, limit);
+    limit -= packed.read().flat().size();
+    std::optional<tensor::Tensor> scratch;
+    std::vector<Prediction> predictions;
+    std::vector<uint64_t> ids;
+    predictions.reserve(batch.size());
+    ids.reserve(batch.size());
+    std::set<uint64_t> seen;
+    const auto width = static_cast<int>(r.size.width), height = static_cast<int>(r.size.height);
+    const auto stride = packed.read().flat().size() / batch.size();
+    const tensor::Layout single(shape(r, 1));
+    auto dest = packed.write().flat();
+    for (const auto &item : batch) {
+        tensor::checkpoint(stop);
+        auto view = item.image;
+        if (!seen.insert(item.id).second || view.format() != r.format ||
+            view.dtype() != batch.front().image.dtype()) {
+            throw std::invalid_argument("Duplicate request or unexpected pixel format");
+        }
+        const geo::Extent2 frame{uint32_t(view.cols()), uint32_t(view.rows())};
+        std::vector<pipe::MapStep> steps;
+        if (auto w = item.crop) {
+            view = view.roi(w->x, w->y, w->width, w->height);
+            steps.push_back(
+                {1, pipe::crop_map(frame, {uint32_t(w->width), uint32_t(w->height)}, w->x, w->y)});
+        }
+        if (view.cols() != width || view.rows() != height) {
+            if (!scratch) {
+                scratch.emplace(
+                    view.dtype(),
+                    tensor::Shape{r.size.height, r.size.width, size_t(img::channels(r.format))},
+                    limit);
+            }
+            img::Writable resized(scratch->write(), r.format);
+            pipe::Warp warp =
+                r.letterbox ? pipe::Warp{pipe::Letterbox{}} : pipe::Warp{pipe::Resize{}};
+            steps.push_back(
+                {2, pipe::transform(view, resized, warp, r.sampling, pipe::Plane::color, stop)});
+            view = resized.read();
+        }
+        pipe::pack({&view, 1}, {dest.first(stride), Type::f32, single}, r.packing, stop);
+        dest = dest.subspan(stride);
+        ids.push_back(item.id);
+        predictions.push_back(
+            {item.id, item.tile, pipe::Path(item.origin, frame, std::move(steps)), {}});
+    }
+    scratch.reset();
+    if (type != Type::f32) {
+        tensor::Tensor converted(type, dims, limit);
+        pipe::Conversion op = pipe::Cast{};
+        if (r.encode) {
+            op = *r.encode;
+        }
+        (void)pipe::convert(packed.read(), converted.write(), op, stop);
+        packed = std::move(converted);
+    }
+    return {std::move(packed), std::move(predictions), std::move(ids)};
+}
+} // namespace
+
+Worker::Worker(model::Session &s, Recipe r, const ann::Schema &schema)
+    : session_(s), recipe_(std::move(r)), classes_(schema, recipe_.channels, recipe_.activation) {
+    const auto &p = recipe_;
+    const auto &sig = s.signature();
+    const auto contract = describe(sig, {&p.input, 1}, {&p.output, 1});
+    if (s.identity().digest != p.digest || s.identity().files != p.files ||
+        s.identity().roles != contract.outputs || p.detector.name != p.output.name ||
+        p.detector.role != p.output.role ||
+        p.output.axes != (p.detector.transposed ? "BFN" : "BNF") ||
+        (p.packing.axes != img::Axes::chw && p.packing.axes != img::Axes::hwc) ||
+        p.input.axes != (p.packing.axes == img::Axes::chw ? "NCHW" : "NHWC")) {
+        throw std::invalid_argument("Conflicting session or detector interpretation");
+    }
+    if (!p.size.width || !p.size.height || p.size.width > INT_MAX || p.size.height > INT_MAX ||
+        p.packing.channels.empty()) {
+        throw std::invalid_argument("Invalid image dimensions");
+    }
+    for (auto c : p.packing.channels) {
+        if (c.index < 0 || c.index >= img::channels(p.format) || !std::isfinite(c.scale) ||
+            !std::isfinite(c.bias)) {
+            throw std::invalid_argument("Invalid image channel");
+        }
+    }
+    numeric(*sig.inputs().front().dtype, p.encode, false);
+    numeric(*sig.outputs().front().dtype, p.decode, true);
+    validate_head(p, classes_, sig.outputs().front());
+}
+
+Difference difference(const Trace &a, const Trace &b, bool output, Tolerance tolerance,
+                      std::stop_token stop) {
+    return tensor::compare((output ? a.output : a.input).read(),
+                           (output ? b.output : b.input).read(), tolerance, stop);
+}
+
+Execution run(const Worker &w, std::span<const Request> batch, Budget budget,
+              std::stop_token stop) {
+    if (batch.empty() || batch.size() > budget.items) {
+        throw std::length_error("Invalid detector batch size");
+    }
+    tensor::checkpoint(stop);
+    const auto begin = Clock::now();
+    auto &session = w.session();
+    const auto &r = w.recipe();
+    const auto &input = session.signature().inputs().front();
+    model::Symbols symbols;
+    model::match(input, *input.dtype, shape(r, batch.size()), symbols);
+    const auto &port = session.signature().outputs().front();
+    auto resolved = model::resolve(port, symbols);
+    if (!resolved || resolved->front() != batch.size()) {
+        throw std::invalid_argument("Detector requires a resolved output batch");
+    }
+    if (const auto &q = r.decode;
+        q && q->axis &&
+        resolved->at(tensor::axis(*q->axis, resolved->size())) != q->scales.size()) {
+        throw std::invalid_argument("Output quantization does not match model axes");
+    }
+    auto ready = prepare(r, batch, budget.workspace, *input.dtype, stop);
+    model::Input binding{input.name, ready.pixels.read()};
+    const auto dispatch = Clock::now();
+    auto result = model::run(session, {&binding, 1}, {}, {budget.workspace, budget.output, stop});
+    const auto finish = Clock::now();
+    std::optional<tensor::Quant> params;
+    if (const auto &q = r.decode) {
+        params = tensor::Quant{q->scales, q->zeros, q->axis};
+    }
+    auto images = decode(result, ready.ids, r.detector, w.classes(), params, stop);
+    for (size_t i = 0; i < images.size(); ++i) {
+        auto &item = ready.predictions[i];
+        item.regions = restore(item.path, item.tile, images[i].detections, stop);
+    }
+    Execution out{std::move(ready.predictions), dispatch - begin, finish - dispatch,
+                  Clock::now() - finish, result.cold};
+    if (budget.capture) {
+        out.trace.emplace(std::move(ready.pixels),
+                          std::move(std::get<tensor::Tensor>(result.outputs.front().data)));
+    }
+    return out;
+}
+} // namespace didpix::predict

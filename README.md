@@ -330,6 +330,7 @@ explicitly. An excluded background channel still participates in softmax.
 | Input | Component and behavior |
 | --- | --- |
 | Class scores | [classify](modules/predict/tests/classify.cpp) keeps source IDs and selects one or more labels per sample, point or voxel. |
+| Prepared detector | [run](modules/predict/tests/run.cpp) packs RGB or other declared pixels, binds a single image input, executes one selected session and restores standard or rotated detections to source coordinates. Ranking is per channel, including many-to-one class maps. |
 | Decoded box coordinates | [detect](modules/predict/tests/detect.cpp) reads corners, origin and size, center and size, or oriented rectangles. [batch](modules/predict/tests/batch.cpp) consumes a named host result in either axis order. |
 | Cropped or tiled images | [map](modules/predict/tests/map.cpp) clips against each stage's real support. [nms](modules/predict/tests/nms.cpp) records suppressed and limited indices separately. |
 | Segmentation | [segment](modules/predict/tests/segment.cpp) thresholds planes or volumes, combines prototype channels and samples a source window into sparse runs. |
