@@ -13,3 +13,4 @@
 #include <didpix/apps/augmentor/batch.hpp>
 #include <didpix/apps/augmentor/spatial.hpp>
 #include <didpix/apps/augmentor/dropout.hpp>
+#include <didpix/apps/augmentor/synthetic.hpp>
