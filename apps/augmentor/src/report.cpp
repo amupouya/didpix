@@ -1,5 +1,6 @@
 #include <didpix/apps/augmentor/report.hpp>
 
+#include <algorithm>
 #include <cmath>
 
 namespace didpix::apps::augmentor {
@@ -38,11 +39,100 @@ std::optional<size_t> cell(Footprint f, Source s, Bins b) {
     return size_t(y * b.rows / s.height) * b.columns + size_t(x * b.columns / s.width);
 }
 
+using Rows = std::span<const Outcome *const>;
+using Schedule = std::map<data::Id, size_t>;
+
+auto identity(const Outcome *row) {
+    return std::pair{row->witness.category, row->witness.object};
+}
+
 struct Object {
     Footprint footprint;
     const Outcome *last = nullptr;
     size_t end = 0;
 };
+
+// Summarize all attachments together. Keep the last surviving attachment
+// and use input order to break ties within the same operation.
+Object summarize(Rows rows, const Schedule &order) {
+    Object object;
+    for (auto row : rows) {
+        if (!object.last || row->original.area > object.footprint.area) {
+            object.footprint = row->original;
+        }
+        size_t end =
+            row->dropped() ? (row->stage ? order.at(*row->stage) + 1 : 0) : order.size() + 1;
+        if (!object.last || end > object.end) {
+            object.last = row;
+            object.end = end;
+        }
+    }
+    return object;
+}
+
+void add(Counts &c, size_t entered, size_t dropped) {
+    c.entered += entered;
+    c.dropped += dropped;
+}
+
+void accumulate(Report &out, const Assessment &run, Bins bins, data::Limits limits, size_t &bytes) {
+    Schedule order;
+    for (auto stage : run.stages) {
+        limits.check();
+        if (!order.emplace(stage, order.size()).second) {
+            throw std::invalid_argument("Repeated operation");
+        }
+    }
+    std::vector<const Outcome *> sorted;
+    sorted.reserve(run.rows.size());
+    for (auto &row : run.rows) {
+        sorted.push_back(&row);
+    }
+    std::ranges::sort(sorted, [](auto a, auto b) {
+        auto left = identity(a), right = identity(b);
+        return left == right ? a < b : left < right;
+    });
+
+    // Count terminal losses once, then recover the number entering each
+    // operation from the previous survivors. No object-by-stage matrix.
+    std::vector<size_t> exits(order.size() + 1);
+    Rows rows = sorted;
+    while (!rows.empty()) {
+        auto category = rows.front()->witness.category;
+        std::ranges::fill(exits, 0);
+        size_t remaining = 0;
+        while (!rows.empty() && rows.front()->witness.category == category) {
+            limits.check();
+            size_t n = 1;
+            while (n < rows.size() && identity(rows[n]) == identity(rows.front())) {
+                ++n;
+            }
+            auto object = summarize(rows.first(n), order);
+            rows = rows.subspan(n);
+            auto &last = *object.last;
+            bool drop = last.dropped();
+            ++remaining;
+            count(out.total, drop);
+            count(out.classes[category], drop);
+            count(out.scales[scale(object.footprint, bins)], drop);
+            count(out.locations[cell(object.footprint, run.source, bins)], drop);
+            count(out.seeds[run.seed.seed], drop);
+            if (drop) {
+                ++exits[object.end];
+                limits.emit(out.losses.size() + 1);
+                limits.charge(bytes, 1, sizeof(Loss));
+                out.losses.push_back({run.source.ref, run.seed, last});
+            }
+        }
+        remaining -= exits[0];
+        for (size_t i = 0; i < run.stages.size() && remaining; ++i) {
+            auto stage = run.stages[i];
+            add(out.operations[stage], remaining, exits[i + 1]);
+            add(out.class_operations[{category, stage}], remaining, exits[i + 1]);
+            remaining -= exits[i + 1];
+        }
+    }
+}
 } // namespace
 
 Report report(std::span<const Assessment> runs, Bins bins, data::Limits limits) {
@@ -63,49 +153,8 @@ Report report(std::span<const Assessment> runs, Bins bins, data::Limits limits) 
             throw std::length_error("Report input budget");
         }
         total += run.rows.size();
-        std::map<data::Id, size_t> order;
-        for (auto stage : run.stages) {
-            if (!order.emplace(stage, order.size()).second) {
-                throw std::invalid_argument("Repeated operation");
-            }
-        }
-        std::map<std::pair<ann::ClassId, ann::ObjectKey>, Object> objects;
-        for (auto &row : run.rows) {
-            limits.check();
-            auto &object = objects[{row.witness.category, row.witness.object}];
-            if (!object.last || row.original.area > object.footprint.area) {
-                object.footprint = row.original;
-            }
-            size_t end =
-                row.dropped() ? (row.stage ? order.at(*row.stage) + 1 : 0) : order.size() + 1;
-            if (!object.last || end > object.end) {
-                object.last = &row;
-                object.end = end;
-            }
-        }
-        for (auto &[key, object] : objects) {
-            limits.check();
-            auto &last = *object.last;
-            bool drop = last.dropped();
-            count(out.total, drop);
-            count(out.classes[key.first], drop);
-            count(out.scales[scale(object.footprint, bins)], drop);
-            count(out.locations[cell(object.footprint, run.source, bins)], drop);
-            count(out.seeds[run.seed.seed], drop);
-            for (size_t i = 0; i < run.stages.size() && i < object.end; ++i) {
-                auto stage = run.stages[i];
-                bool removed = drop && last.stage == stage;
-                count(out.operations[stage], removed);
-                count(out.class_operations[{key.first, stage}], removed);
-            }
-            if (drop) {
-                limits.emit(out.losses.size() + 1);
-                limits.charge(bytes, 1, sizeof(Loss));
-                out.losses.push_back({run.source.ref, run.seed, last});
-            }
-        }
+        accumulate(out, run, bins, limits, bytes);
     }
     return out;
 }
-
 } // namespace didpix::apps::augmentor

@@ -54,4 +54,24 @@ TEST(Report, CountMultipleShapesOnceAndRefuseMixedPolicies) {
     EXPECT_THROW((void)report(pair), std::invalid_argument);
 }
 
+TEST(Report, CountStageExitsWithoutReenteringRemovedObjects) {
+    Assessment a{{{}, 64, 64, img::Format::gray}, {}, {}, 1, 2, {}, {9, 1, 7}};
+    for (size_t i = 0; i < 300; ++i) {
+        Outcome row{{{}, {i, 1}, i, 1, 4, {}},
+                    {},
+                    {i, 4, ann::Action::drop, ann::Reason::visibility},
+                    a.stages[i % 3],
+                    false,
+                    .2,
+                    8};
+        a.rows.push_back(row);
+    }
+    auto result = report({&a, 1});
+    EXPECT_EQ(result.operations.at(9).entered, 300u);
+    EXPECT_EQ(result.operations.at(1).entered, 200u);
+    EXPECT_EQ(result.class_operations.at({4, 7}).entered, 100u);
+    EXPECT_EQ(result.losses.size(), 300u);
+    EXPECT_EQ(result.operations.at(7).survival(), 0.);
+}
+
 } // namespace didpix::apps::augmentor
