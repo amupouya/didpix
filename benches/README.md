@@ -59,6 +59,23 @@ returns an error. The runner writes separate HTML and JSON reports for
 the run, each target and each instrumented source under the build directory.
 An explicit `--output` sets a separate destination.
 
+## Source coverage
+
+Combine full scenario and kernel output directories, including separate CPU
+and device builds as needed. Use reports generated from the same revision.
+
+```sh
+python benches coverage build/debug/results/scenarios build/release/results/kernels \
+  --output build/results/coverage
+```
+
+The command writes `index.html` and `coverage.json`. It exits with status 1
+if any test file lacks a measured, passing counterpart or any supplied case
+fails, is skipped or exceeds its configured budget. A missing source differs
+from a source present but not measured. A file counts once even when several
+providers exercise it. A filtered report alone cannot certify unreported
+cases. Unattributed measurements are errors.
+
 ## Model inspection and execution
 
 The default graph is the tracked affine fixture. For a larger offline

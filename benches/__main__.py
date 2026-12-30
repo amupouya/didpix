@@ -44,6 +44,10 @@ def collect(args, target):
 
 
 def main():
+    if sys.argv[1:2] == ["coverage"]:
+        from common.inventory import main as coverage
+
+        return coverage(sys.argv[2:])
     args, targets, group = parse(__doc__)
     output = args.output or args.build / "results" / group
     info = {
