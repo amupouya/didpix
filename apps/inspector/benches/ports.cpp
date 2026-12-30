@@ -19,6 +19,6 @@ void ResolvePorts(benchmark::State &state) {
     });
 }
 
-BENCHMARK(ResolvePorts)->Arg(8)->Arg(128);
+BENCHMARK(ResolvePorts)->Arg(8)->Arg(128)->Arg(65536);
 } // namespace
 } // namespace didpix::apps::inspector

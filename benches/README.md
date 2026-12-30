@@ -59,6 +59,30 @@ returns an error. The runner writes separate HTML and JSON reports for
 the run, each target and each instrumented source under the build directory.
 An explicit `--output` sets a separate destination.
 
+## Model inspection and execution
+
+The default graph is the tracked affine fixture. For a larger offline
+workload, point the runner at the ONNX 1.19.1 backend test graph. It has
+1,746 nodes and lightweight test weights. Its digest and expected counts
+are fixed in `common/onnx_fixture.hpp`. The harness never downloads models.
+
+```sh
+export DIDPIX_BENCH_DENSENET="$VIRTUAL_ENV/lib/python3.12/site-packages/onnx/backend/test/data/light/light_densenet121.onnx"
+python benches build/release --only '^bench[.](apps[.]inspector|modules[.]model)$' \
+  --repeat 7 --seconds 0.05 --output build/model-report
+```
+
+Graph parsing, inspection of a prepared graph, binding, warm session
+dispatch and row-window scheduling are measured separately. Runtime cases
+execute the affine graph with a fixed session outside the timed loop.
+Batch arguments are total rows and maximum rows per dispatch. Uneven
+counts exercise the final short window. These cases measure invocation
+overhead and tensor traffic. They cannot predict trained model throughput.
+
+With `DIDPIX_WITH_ORT=OFF` only offline cases are registered. For device
+measurements use a CUDA-enabled build, a compatible GPU and the matching
+`--config`. Compare identical provider settings and build types.
+
 ## Paired comparisons
 
 Use the same benchmark sources for both builds. Keep the two sets of

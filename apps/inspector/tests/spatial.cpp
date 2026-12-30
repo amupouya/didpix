@@ -61,4 +61,24 @@ TEST(Spatial, CalibrationShapeAndNumericTypeMustFitTheGraph) {
     EXPECT_EQ(bad.issues[0].issue, model::Issue::type);
 }
 
+TEST(Spatial, InvalidAxesAreReportedOnceAndFieldNamesRemainChecked) {
+    const model::Port input{"xyz",
+                            tensor::DType::f32,
+                            std::vector<model::Dim>{{}, model::Dim::fixed(3)},
+                            "PF",
+                            "m",
+                            {"x", "y", "z"},
+                            {},
+                            "lidar"};
+    const model::Signature sig({input}, {{"out", {}, {}}});
+    Requirement req{Kind::points, input};
+    req.port.axes = "PP";
+    req.port.unit = "mm";
+    const auto report = spatial(sig, {&req, 1}, {&input, 1});
+    ASSERT_EQ(report.issues.size(), 2u);
+    EXPECT_EQ(report.issues[0].issue, model::Issue::axes);
+    EXPECT_EQ(report.issues[1].issue, model::Issue::unit);
+    req.port.fields[1] = "x";
+    EXPECT_THROW((void)spatial(sig, {&req, 1}, {&input, 1}), std::invalid_argument);
+}
 } // namespace didpix::apps::inspector

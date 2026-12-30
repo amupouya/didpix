@@ -6,8 +6,7 @@ namespace didpix::apps::inspector {
 Report inspect(const Artifact &a, const Request &r, const model::Files &resources) {
     auto &info = a.info();
     auto &sig = info.signature;
-    auto shape = ports(sig, r.symbols, r.stop);
-    auto observed = model::inspect(a.graph(), shape.resolved, r.stop);
+    auto [shape, observed] = model::inspect_detailed(a.graph(), r.symbols, r.stop);
     auto storage = memory(observed, r.storage);
     auto coefficients = quant(observed, r.stop);
     return {a.digest(),

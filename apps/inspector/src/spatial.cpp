@@ -44,12 +44,8 @@ Spatial spatial(const model::Signature &s, std::span<const Requirement> requirem
             throw std::invalid_argument("Ambiguous spatial input");
         }
     }
-    std::unordered_map<std::string_view, const model::Port *> ports;
-    for (auto &p : s.inputs()) {
-        tensor::checkpoint(stop);
-        ports.emplace(p.name, &p);
-    }
-    std::vector<model::Port> expected;
+    // Keep convention findings after structural issues in request order.
+    std::vector<model::Finding> gaps;
     std::unordered_set<std::string_view> names;
     for (auto &r : requirements) {
         tensor::checkpoint(stop);
@@ -59,22 +55,24 @@ Spatial spatial(const model::Signature &s, std::span<const Requirement> requirem
             throw std::invalid_argument("Invalid spatial input requirement");
         }
         auto issue = [&](model::Issue code) { result.issues.push_back({code, decl.name}); };
-        auto it = ports.find(decl.name);
-        if (r.kind == Kind::calibration && (it == ports.end() || !provided.contains(decl.name))) {
+        const auto *port = s.find_input(decl.name);
+        const auto source = provided.find(decl.name);
+        const auto *offered = source == provided.end() ? nullptr : source->second;
+        if (r.kind == Kind::calibration && (!port || !offered)) {
             result.missing_calibration.push_back(decl.name);
         }
-        if (it == ports.end()) {
+        if (!port) {
             issue(model::Issue::missing);
             continue;
         }
-        auto &p = *it->second;
+        auto &p = *port;
         if (auto code = conflict(p, decl)) {
             issue(*code);
         }
-        if (auto source = provided.find(decl.name); source != provided.end()) {
-            if (auto code = conflict(p, *source->second)) {
+        if (offered) {
+            if (auto code = conflict(p, *offered)) {
                 issue(*code);
-            } else if (auto code = conflict(decl, *source->second)) {
+            } else if (auto code = conflict(decl, *offered)) {
                 issue(*code);
             }
         }
@@ -128,18 +126,17 @@ Spatial spatial(const model::Signature &s, std::span<const Requirement> requirem
         if (!valid && (!decl.axes.empty() || r.kind == Kind::points || r.kind == Kind::cameras)) {
             issue(model::Issue::axes);
         }
-        auto &entry = expected.emplace_back(decl);
-        entry.shape = p.shape;
-        if (!valid) {
-            entry.axes.clear();
+        if (valid || decl.axes.empty()) {
+            model::check_convention(decl, offered, gaps);
+        } else {
+            // An invalid axis declaration has already produced a finding.
+            auto remaining = decl;
+            remaining.axes.clear();
+            model::check_convention(remaining, offered, gaps);
         }
     }
-    if (!expected.empty()) {
-        model::Signature contract(std::move(expected), {s.outputs().begin(), s.outputs().end()});
-        auto gaps = model::conventions(contract, supplied);
-        result.issues.insert(result.issues.end(), std::make_move_iterator(gaps.begin()),
-                             std::make_move_iterator(gaps.end()));
-    }
+    result.issues.insert(result.issues.end(), std::make_move_iterator(gaps.begin()),
+                         std::make_move_iterator(gaps.end()));
     return result;
 }
 

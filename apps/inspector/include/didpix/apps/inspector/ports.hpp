@@ -3,25 +3,13 @@
 /// @file
 /// @brief Resolve declared dimensions with shared symbolic bounds and explicit assumptions.
 
-#include <didpix/model/signature.hpp>
-#include <map>
+#include <didpix/model/inspect.hpp>
 #include <stop_token>
 
 namespace didpix::apps::inspector {
 
-struct PortInfo {
-    /// Index into the corresponding input or output list of the signature.
-    size_t index;
-    bool dynamic;
-    std::optional<tensor::Shape> shape;
-    std::optional<size_t> bytes;
-};
-
-struct Interface {
-    std::map<std::string, model::Dim> bounds;
-    model::Symbols resolved;
-    std::vector<PortInfo> inputs, outputs;
-};
+using PortInfo = model::PortInfo;
+using Interface = model::Interface;
 
 /// Intersect constraints across both directions. Reject unused assumption names.
 /// Preserve the distinction between an unknown rank and a scalar.
