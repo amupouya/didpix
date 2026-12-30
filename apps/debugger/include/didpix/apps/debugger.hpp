@@ -11,3 +11,4 @@
 #include <didpix/apps/debugger/coords.hpp>
 #include <didpix/apps/debugger/spatial.hpp>
 #include <didpix/apps/debugger/diff.hpp>
+#include <didpix/apps/debugger/branch.hpp>
