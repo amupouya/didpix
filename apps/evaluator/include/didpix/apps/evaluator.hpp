@@ -7,3 +7,4 @@
 #include <didpix/apps/evaluator/protocol.hpp>
 #include <didpix/apps/evaluator/evidence.hpp>
 #include <didpix/apps/evaluator/detect.hpp>
+#include <didpix/apps/evaluator/curve.hpp>
