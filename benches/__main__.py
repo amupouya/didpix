@@ -34,7 +34,7 @@ def collect(args, target):
             {"file": target.name, "name": str(exc), "status": "failed", "times": []}
         ]
         print(target.name, exc, file=sys.stderr)
-    if args.scenarios and args.file:
+    if args.file:
         rows = [
             r
             for r in rows
@@ -63,12 +63,12 @@ def main():
         all_rows.extend(rows)
     if not all_rows:
         raise SystemExit("No cases matched")
-    if args.scenarios:
-        sources = defaultdict(list)
-        for row in all_rows:
+    sources = defaultdict(list)
+    for row in all_rows:
+        if row["file"].endswith(".cpp"):
             sources[row["file"]].append(row)
-        for file, cases in sources.items():
-            write(output / "files" / Path(file).with_suffix(""), cases, info)
+    for file, cases in sources.items():
+        write(output / "files" / Path(file).with_suffix(""), cases, info)
     write(output, all_rows, info)
     failed = sum(r["status"] != "passed" for r in all_rows)
     regressions = sum(bool(row.get("regression")) for row in all_rows)

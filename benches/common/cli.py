@@ -13,7 +13,7 @@ def parse(description):
     parser.add_argument(
         "--only", default=".*", help="Regular expression on target names"
     )
-    parser.add_argument("--file", help="Scenario source name, e.g. batch.cpp")
+    parser.add_argument("--file", help="Source filename, e.g. batch.cpp")
     parser.add_argument(
         "--baseline", type=Path, help="Directory containing prior bench executables"
     )
@@ -36,8 +36,6 @@ def parse(description):
         parser.error(
             "--max-regression requires a baseline and a finite nonnegative percentage"
         )
-    if args.file and not args.scenarios:
-        parser.error("--file requires --scenarios")
     if args.scenarios and args.baseline:
         parser.error("Compare isolated kernels only")
     group = "scenarios" if args.scenarios else "kernels"

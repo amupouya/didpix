@@ -1,14 +1,53 @@
 """Check comparison and failure semantics without timing any real code."""
 
+import json
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from common.report import summarize
-from common.run import ROOT, compare, scenarios
+from common.run import ROOT, compare, kernels, scenarios
 
 
 class Measurements(unittest.TestCase):
+    @patch("common.run.invoke")
+    def test_kernel_source_and_legacy_comparison(self, run):
+        case = {
+            "name": "Scan/32",
+            "time_unit": "ns",
+            "cpu_time": 23,
+            "real_time": 33,
+            "iterations": 9,
+            "items_per_second": 1000,
+        }
+        source = "modules/mask/benches/edit_brush.cpp"
+        run.side_effect = [
+            json.dumps({"benchmarks": [dict(case, label=source)]}),
+            json.dumps({"benchmarks": [case]}),
+        ]
+        rows = list(compare(Path("new/bench.modules.mask"), 1, 0.01, Path("before")))
+        self.assertEqual(rows[0]["file"], source)
+        self.assertEqual(rows[0]["times"], [23])
+
+    @patch("common.run.invoke")
+    def test_ambiguous_names_and_untrusted_output_paths_fail(self, run):
+        case = {
+            "name": "Scan/32",
+            "time_unit": "ns",
+            "cpu_time": 23,
+            "real_time": 33,
+            "iterations": 9,
+            "items_per_second": 1000,
+        }
+        for cases in (
+            [case, case],
+            [dict(case, label="../../outside.cpp")],
+            [dict(case, label="modules/io/benches/file.cpp")],
+        ):
+            run.return_value = json.dumps({"benchmarks": cases})
+            with self.assertRaises(ValueError):
+                kernels(Path("bench.modules.mask"), 0.01)
+
     def test_paired_median_is_not_ratio_of_medians(self):
         row = summarize(
             {

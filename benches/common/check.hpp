@@ -20,6 +20,7 @@ void measure(benchmark::State &state, std::int64_t items, Work work) {
             return;
         }
     }
+    state.SetLabel(DIDPIX_BENCH_SOURCE);
     state.SetItemsProcessed(state.iterations() * items);
 }
 } // namespace didpix::bench

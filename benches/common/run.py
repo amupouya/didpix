@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import subprocess
 from collections import defaultdict
 from pathlib import Path
@@ -63,10 +64,25 @@ def kernels(executable, seconds):
     for case in json.loads(text)["benchmarks"]:
         if case.get("error_occurred") or case.get("skipped"):
             raise ValueError(f"{case['name']}: {case.get('error_message', 'skipped')}")
+        name = case["name"]
+        if name in rows:
+            raise ValueError(f"Duplicate benchmark name {name}")
+        # Earlier baselines did not label kernel sources. Never turn arbitrary
+        # labels into output paths, even when comparing a local binary.
+        source = case.get("label")
+        if source is not None:
+            match = re.fullmatch(
+                r"(modules|apps)/([a-z0-9_]+)/benches/[a-z0-9_]+[.]cpp", source
+            )
+            if not match or executable.name.removesuffix(".exe") != "bench." + ".".join(
+                match.groups()
+            ):
+                raise ValueError(f"Unexpected benchmark source {source}")
         factor = {"ns": 1, "us": 1e3, "ms": 1e6, "s": 1e9}[case["time_unit"]]
         if case["cpu_time"] <= 0 or case["real_time"] <= 0:
             raise ValueError(f"Nonpositive run time for {case['name']}")
-        rows[case["name"]] = {
+        rows[name] = {
+            "source": source,
             "cpu": case["cpu_time"] * factor,
             "wall": case["real_time"] * factor,
             "iterations": case["iterations"],
@@ -96,10 +112,13 @@ def compare(executable, repeats, seconds, baseline):
         pair.reverse()
     for name, current in samples[executable].items():
         before = samples[baseline / executable.name][name] if baseline else []
+        sources = {sample.get("source") for sample in current}
+        if len(sources) != 1:
+            raise ValueError(f"Inconsistent source for {name}")
         clock = "wall" if "/real_time" in name else "cpu"
         yield {
             "clock": clock,
-            "file": executable.stem if executable.suffix == ".exe" else executable.name,
+            "file": current[0].get("source") or executable.name.removesuffix(".exe"),
             "name": name,
             "status": "passed",
             "times": [s[clock] for s in current],
