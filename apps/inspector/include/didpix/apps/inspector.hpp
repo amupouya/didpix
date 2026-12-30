@@ -11,3 +11,4 @@
 #include <didpix/apps/inspector/memory.hpp>
 #include <didpix/apps/inspector/adapter.hpp>
 #include <didpix/apps/inspector/spatial.hpp>
+#include <didpix/apps/inspector/compat.hpp>
