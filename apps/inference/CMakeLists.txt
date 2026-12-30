@@ -14,6 +14,7 @@ didpix_library(apps.inference
         include/didpix/apps/inference/run.hpp
         include/didpix/apps/inference/tune.hpp
         include/didpix/apps/inference/tiles.hpp
+        include/didpix/apps/inference/compare.hpp
     SOURCES
         src/source.cpp
         src/sample.cpp
@@ -22,6 +23,7 @@ didpix_library(apps.inference
         src/run.cpp
         src/tune.cpp
         src/tiles.cpp
+        src/compare.cpp
         tests/fixture.hpp
     TESTS
         tests/source.cpp
@@ -31,4 +33,5 @@ didpix_library(apps.inference
         tests/run.cpp
         tests/tune.cpp
         tests/tiles.cpp
+        tests/compare.cpp
 )

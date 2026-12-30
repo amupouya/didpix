@@ -10,3 +10,4 @@
 #include <didpix/apps/inference/run.hpp>
 #include <didpix/apps/inference/tune.hpp>
 #include <didpix/apps/inference/tiles.hpp>
+#include <didpix/apps/inference/compare.hpp>
