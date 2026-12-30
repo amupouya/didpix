@@ -12,3 +12,4 @@
 #include <didpix/apps/review/spatial.hpp>
 #include <didpix/apps/review/passes.hpp>
 #include <didpix/apps/review/decision.hpp>
+#include <didpix/apps/review/audit.hpp>
