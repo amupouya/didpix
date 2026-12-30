@@ -1,5 +1,6 @@
 #include <didpix/tensor/copy.hpp>
 #include <cstring>
+#include <functional>
 #include <stdexcept>
 
 namespace didpix::tensor {
@@ -22,29 +23,29 @@ void copy(const View &source, const Writable &dest, const std::stop_token &stop)
     const auto item = width(source.dtype());
     const auto *src = source.storage().data();
     auto *dst = dest.storage().data();
-    blocks(
-        source, dest,
-        [&](Block row) {
-            if (row.da == 1 && row.db == 1) {
-                // A contiguous pair of spans can be copied byte for byte without interpreting
-                // floating-point payloads.
-                std::memcpy(dst + item * row.b, src + item * row.a, item * row.count);
-                return;
-            }
-            switch (item) {
-            case 1:
-                return scatter<1>(src, dst, row);
-            case 2:
-                return scatter<2>(src, dst, row);
-            case 4:
-                return scatter<4>(src, dst, row);
-            case 8:
-                return scatter<8>(src, dst, row);
-            default:
-                throw std::logic_error("Unsupported element width");
-            }
-        },
-        stop);
+    const auto transfer = [&](Block row) {
+        if (row.da == 1 && row.db == 1) {
+            // A contiguous pair of spans can be copied byte for byte without interpreting
+            // floating-point payloads.
+            std::memcpy(dst + item * row.b, src + item * row.a, item * row.count);
+            return;
+        }
+        switch (item) {
+        case 1:
+            return scatter<1>(src, dst, row);
+        case 2:
+            return scatter<2>(src, dst, row);
+        case 4:
+            return scatter<4>(src, dst, row);
+        case 8:
+            return scatter<8>(src, dst, row);
+        default:
+            throw std::logic_error("Unsupported element width");
+        }
+    };
+    // blocks consumes the callback synchronously. Borrow the closure so
+    // std::function does not need to allocate storage for its captures.
+    blocks(source, dest, std::cref(transfer), stop);
 }
 
 Tensor pack(const View &source, std::size_t max_bytes, Order order, const std::stop_token &stop) {

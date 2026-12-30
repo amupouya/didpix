@@ -42,4 +42,25 @@ TEST(Copy, RejectionBeforeWritingAndEmpty) {
     EXPECT_THROW((void)pack(t.read(), 16, Order::row, stop.get_token()), std::runtime_error);
 }
 
+TEST(Copy, PitchedRowsRespectOriginsAndSignedStepsAcrossBlockBoundaries) {
+    // Each row straddles the traversal limit. The source bottom row is
+    // logically first. Bytes outside the destination rows must stay untouched.
+    constexpr std::size_t width = 16385, rows = 4;
+    constexpr std::ptrdiff_t from = width + 13, to = width + 9;
+    std::vector<std::byte> src(rows * from, std::byte{254});
+    std::vector<std::byte> dst(rows * to, std::byte{255});
+    auto expected = dst;
+    for (std::size_t y = 0; y < rows; ++y) {
+        for (std::size_t x = 0; x < width; ++x) {
+            const auto v = std::byte((y * 17 + x) % 251);
+            src[2 + y * from + x] = v;
+            expected[3 + (rows - 1 - y) * to + x] = v;
+        }
+    }
+    const View a(src, DType::u8, Layout({rows, width}, {-from, 1}, 2 + (rows - 1) * from));
+    const Writable b(dst, DType::u8, Layout({rows, width}, {to, 1}, 3));
+    copy(a, b);
+    EXPECT_EQ(dst, expected);
+}
+
 } // namespace

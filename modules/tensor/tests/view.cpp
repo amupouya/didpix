@@ -134,4 +134,23 @@ TEST(View, BoundedTraversalAndCancellation) {
     EXPECT_EQ(calls, 1);
 }
 
+TEST(View, PitchedBroadcastStopsBeforeNextRow) {
+    std::array<std::byte, 40> src{}, dst{};
+    View a(src, DType::u8, Layout({4, 5}, {0, 1}, 3));
+    Writable b(dst, DType::u8, Layout({4, 5}, {-9, 1}, 28));
+    std::stop_source stop;
+    std::size_t rows = 0;
+    auto visit = [&](Block v) {
+        EXPECT_EQ(v.first, 5 * rows);
+        EXPECT_EQ(v.a, 3u);
+        EXPECT_EQ(v.b, 28 - 9 * rows);
+        EXPECT_EQ(v.count, 5u);
+        if (++rows == 3) {
+            stop.request_stop();
+        }
+    };
+    EXPECT_THROW(blocks(a, b, visit, stop.get_token()), std::runtime_error);
+    EXPECT_EQ(rows, 3u);
+}
+
 } // namespace

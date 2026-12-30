@@ -134,7 +134,9 @@ void walk(const Layout &a, const Layout &b, const BlockSink &sink, const std::st
         --outer;
     }
     auto x = a.origin(), y = b.origin();
-    Shape index(outer, 0);
+    // A pitched plane advances by two fixed strides. Only multiple outer
+    // axes need per-axis counters to carry between rows.
+    Shape index(outer > 1 ? outer : 0, 0);
     for (std::size_t i = 0; i < a.size(); i += row) {
         for (std::size_t j = 0; j < row;) {
             checkpoint(stop);
@@ -143,6 +145,11 @@ void walk(const Layout &a, const Layout &b, const BlockSink &sink, const std::st
             // View validation proves that every visited offset is in range.
             sink({i + j, count, x + j * da, y + j * db, da, db});
             j += count;
+        }
+        if (outer == 1) {
+            x += a.strides().front();
+            y += b.strides().front();
+            continue;
         }
         for (auto k = index.size(); k--;) {
             if (++index[k] < a.shape()[k]) {
