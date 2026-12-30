@@ -15,6 +15,7 @@ didpix_library(apps.playground
         include/didpix/apps/playground/labels.hpp
         include/didpix/apps/playground/spatial.hpp
         include/didpix/apps/playground/align.hpp
+        include/didpix/apps/playground/preset.hpp
     SOURCES
         src/recipe.cpp
         src/plan.cpp
@@ -24,6 +25,7 @@ didpix_library(apps.playground
         src/labels.cpp
         src/spatial.cpp
         src/align.cpp
+        src/preset.cpp
     TESTS
         tests/recipe.cpp
         tests/plan.cpp
@@ -33,4 +35,5 @@ didpix_library(apps.playground
         tests/labels.cpp
         tests/spatial.cpp
         tests/align.cpp
+        tests/preset.cpp
 )

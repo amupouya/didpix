@@ -11,3 +11,4 @@
 #include <didpix/apps/playground/labels.hpp>
 #include <didpix/apps/playground/spatial.hpp>
 #include <didpix/apps/playground/align.hpp>
+#include <didpix/apps/playground/preset.hpp>
