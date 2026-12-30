@@ -14,6 +14,7 @@ didpix_library(apps.playground
         include/didpix/apps/playground/diff.hpp
         include/didpix/apps/playground/labels.hpp
         include/didpix/apps/playground/spatial.hpp
+        include/didpix/apps/playground/align.hpp
     SOURCES
         src/recipe.cpp
         src/plan.cpp
@@ -22,6 +23,7 @@ didpix_library(apps.playground
         src/diff.cpp
         src/labels.cpp
         src/spatial.cpp
+        src/align.cpp
     TESTS
         tests/recipe.cpp
         tests/plan.cpp
@@ -30,4 +32,5 @@ didpix_library(apps.playground
         tests/diff.cpp
         tests/labels.cpp
         tests/spatial.cpp
+        tests/align.cpp
 )
