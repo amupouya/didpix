@@ -5,7 +5,7 @@
 #include <didpix/model/run.hpp>
 
 namespace didpix::model::fixture {
-inline void dispatch(benchmark::State &state, bool gpu) {
+static void dispatch(benchmark::State &state, bool gpu) {
     const auto n = static_cast<unsigned>(state.range(0));
     const auto source = affine();
     Session session(backend(gpu), Graph(source), source, roles);

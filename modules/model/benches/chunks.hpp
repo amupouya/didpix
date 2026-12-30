@@ -6,7 +6,7 @@
 #include <numeric>
 
 namespace didpix::model::fixture {
-inline void chunks(benchmark::State &state, bool gpu) {
+static void chunks(benchmark::State &state, bool gpu) {
     const auto n = static_cast<unsigned>(state.range(0));
     const auto capacity = static_cast<unsigned>(state.range(1));
     const auto source = affine();
