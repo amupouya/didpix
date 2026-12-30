@@ -1,6 +1,9 @@
 #include <didpix/apps/cleaner/batch.hpp>
 #include <gtest/gtest.h>
 #include <array>
+#include <filesystem>
+#include <fstream>
+#include <random>
 
 namespace didpix::apps::cleaner {
 
@@ -116,4 +119,47 @@ TEST(Batch, DuplicateTargetsAndStaleMiddleLabelsFailBeforeStaging) {
     EXPECT_THROW((void)run(jobs, stage, reopen), std::invalid_argument);
     EXPECT_EQ(written, 0u);
 }
+
+TEST(Batch, MixedFileAndMemoryJobsShareABoundedPreflightWindow) {
+    namespace fs = std::filesystem;
+    auto dir =
+        fs::temp_directory_path() / ("didpix-cleaner-" + std::to_string(std::random_device{}()));
+    ASSERT_TRUE(fs::create_directory(dir));
+
+    struct Cleanup {
+        fs::path dir;
+
+        ~Cleanup() {
+            std::error_code ec;
+            fs::remove(dir / "batch.png", ec);
+            fs::remove(dir, ec);
+        }
+    } cleanup{dir};
+
+    auto data = png();
+    std::ofstream(dir / "batch.png", std::ios::binary)
+        .write(reinterpret_cast<const char *>(data.data()), data.size());
+    io::Reader file{io::File(dir / "batch.png")};
+    Job jobs[]{
+        {{3, 1}, io::Reader(data), {}}, {{2, 1}, file, {}}, {{1, 1}, file, {}}, {{4, 1}, file, {}}};
+    Readback stored;
+    size_t index = 0;
+    auto stage = [&](auto &item, auto bytes) {
+        EXPECT_EQ(item.origin, jobs[index++].origin);
+        stored = copy_pair(item, bytes);
+    };
+    auto result =
+        run(jobs, stage, [&](auto) { return stored; }, {.media = {.header = 2 * data.size()}});
+    EXPECT_TRUE(result.passed());
+    EXPECT_EQ(index, 4u);
+}
+
+TEST(Batch, DuplicateTargetsFailBeforeReadingAnInvalidSource) {
+    auto empty = io::Reader(std::span<const std::byte>{});
+    Job jobs[]{{{1, 1}, empty, {}}, {{1, 1}, empty, {}}};
+    EXPECT_THROW((void)run(
+                     jobs, [](auto &, auto) { FAIL(); }, [](auto) { return Readback{}; }),
+                 std::invalid_argument);
+}
+
 } // namespace didpix::apps::cleaner

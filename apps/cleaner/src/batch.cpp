@@ -1,6 +1,7 @@
 #include <didpix/apps/cleaner/batch.hpp>
 #include <algorithm>
 #include <climits>
+#include <deque>
 
 namespace didpix::apps::cleaner {
 
@@ -57,30 +58,60 @@ unsigned inspect(const Job &job, const Budget &budget, io::Reader source) {
 
 struct Manifest {
     std::vector<unsigned> orientations;
-    std::optional<media::Input> first;
+    std::deque<std::pair<size_t, media::Input>> retained;
+
+    media::Image decode(size_t i, const Job &job, const media::Limits &limits) {
+        if (retained.empty() || retained.front().first != i) {
+            return media::decode_image(job.source, limits);
+        }
+        auto image = media::decode_image(io::Reader(retained.front().second.bytes()), limits);
+        retained.pop_front();
+        return image;
+    }
 };
 
-Manifest preflight(std::span<const Job> jobs, const Budget &budget) {
-    budget.media.check(jobs.size(), 1, budget.media.records);
+void check_origins(std::span<const Job> jobs, const media::Limits &limits) {
+    auto disorder = std::ranges::adjacent_find(jobs, std::ranges::greater_equal{}, &Job::origin);
+    if (disorder == jobs.end()) {
+        return;
+    }
+    if (disorder->origin == (disorder + 1)->origin) {
+        throw std::invalid_argument("Duplicate output identity");
+    }
     std::vector<pipe::Origin> keys;
-    Manifest manifest;
     keys.reserve(jobs.size());
-    manifest.orientations.reserve(jobs.size());
     for (const auto &job : jobs) {
+        limits.checkpoint();
         keys.push_back(job.origin);
-        auto source = job.source;
-        // A whole file that fits the header window was already required for
-        // inspection. Reuse it for metadata, keeping only the first until decode.
-        std::optional<media::Input> temporary;
-        if (!source.borrowed() && source.remaining() <= budget.media.header) {
-            auto &buffer = manifest.orientations.empty() ? manifest.first : temporary;
-            source = io::Reader(buffer.emplace(source, budget.media).bytes());
-        }
-        manifest.orientations.push_back(inspect(job, budget, source));
     }
     std::ranges::sort(keys);
     if (std::ranges::adjacent_find(keys) != keys.end()) {
         throw std::invalid_argument("Duplicate output identity");
+    }
+}
+
+Manifest preflight(std::span<const Job> jobs, const Budget &budget) {
+    budget.media.check(jobs.size(), 1, budget.media.records);
+    check_origins(jobs, budget.media);
+    Manifest manifest;
+    manifest.orientations.reserve(jobs.size());
+    auto remaining = budget.media.header;
+    for (const auto &job : jobs) {
+        auto source = job.source;
+        if (source.borrowed() || source.remaining() > budget.media.header) {
+            manifest.orientations.push_back(inspect(job, budget, source));
+            continue;
+        }
+        // Inspection already needs this complete file. Retain at most one
+        // aggregate header budget across jobs, releasing each after decode.
+        media::Input input(source, budget.media);
+        const auto bytes = input.bytes();
+        const auto index = manifest.orientations.size();
+        manifest.orientations.push_back(inspect(job, budget, io::Reader(bytes)));
+        if (bytes.size() <= remaining) {
+            remaining -= bytes.size();
+            manifest.retained.emplace_back(index, std::move(input));
+        }
     }
     return manifest;
 }
@@ -97,9 +128,7 @@ Batch run(std::span<const Job> jobs, const Stage &stage, const Reopen &reopen, B
     for (size_t i = 0; i < jobs.size(); ++i) {
         const auto &job = jobs[i];
         limits.checkpoint();
-        auto input = manifest.first ? io::Reader(manifest.first->bytes()) : job.source;
-        auto image = media::decode_image(input, limits);
-        manifest.first.reset();
+        auto image = manifest.decode(i, job, limits);
         auto corrected =
             correct(job.origin, std::move(image), job.labels,
                     {manifest.orientations[i], job.size, job.sample}, limits, budget.labels);
