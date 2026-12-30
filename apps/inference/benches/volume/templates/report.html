@@ -18,12 +18,13 @@ td:first-child,th:first-child{text-align:left}svg{width:100%;height:auto}text{fi
 <h2>Cumulative elapsed time</h2>
 <p><strong>Current</strong> and <span style="color:#a3481c">previous</span> time in seconds as frames are delivered. Lower is faster.</p>
 <svg viewBox="0 0 920 280" role="img" aria-label="Cumulative processing time by number of frames"></svg>
-<p>One continuous run per build, current first. Includes reading packed JPEG bytes, decoding, resizing, packing, model execution, coordinate restoration and score recording. Batch p95 covers reading through delivery. Preparing the dataset and loading the model are outside elapsed time. RSS covers the whole process.</p>
+<p>One continuous run per build, <span id="first"></span> first. Includes reading packed JPEG bytes, decoding, resizing, packing, model execution, coordinate restoration and score recording. Batch p95 covers reading through delivery. Preparing the dataset and loading the model are outside elapsed time. RSS covers the whole process.</p>
 <p>The diagnostic graph produces a full-frame rectangle with mean intensity as its score. It exercises data movement and inference. It does not measure trained detector throughput. All frame IDs, classes and bounds are checked. The two score streams match exactly.</p>
 <a href="results.json">Raw batch timings, score digest and memory</a>
 <script type="application/json" id="data">{{data}}</script>
 <script>
-const {results,images}=JSON.parse(document.getElementById("data").textContent);
+const {results,images,order}=JSON.parse(document.getElementById("data").textContent);
+document.getElementById("first").textContent=order[0]==="after"?"current":"previous";
 const plot=document.querySelector("svg"), topTime=Math.ceil(Math.max(results.before.seconds,results.after.seconds));
 function draw(type,attrs,content=""){
  const el=document.createElementNS("http://www.w3.org/2000/svg",type);

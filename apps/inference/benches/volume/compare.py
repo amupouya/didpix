@@ -9,6 +9,7 @@ import subprocess
 import tarfile
 import tempfile
 from pathlib import Path
+from statistics import median
 
 import numpy as np
 from onnx import TensorProto as T
@@ -92,9 +93,17 @@ def read(root, name):
     if len(scores) != COUNT * 8:
         raise ValueError("Missing scores")
     elapsed = float(samples[-1, 3]) / 1e6
+    if (
+        (samples[:, 1:3] < 0).any()
+        or (np.diff(samples[:, 3]) < 0).any()
+        or elapsed <= 0
+    ):
+        raise ValueError("Invalid batch duration")
     peak = int((root / f"{name}.rss").read_text().split()[0])
     return {
         "seconds": elapsed,
+        "read_decode_s": int(samples[:, 1].sum()) / 1e6,
+        "dispatch_s": int(samples[:, 2].sum()) / 1e6,
         "images_per_second": COUNT / elapsed,
         "peak_kib": peak,
         "p95_batch_ms": float(np.percentile(samples[:, 1] + samples[:, 2], 95)) / 1000,
@@ -103,12 +112,13 @@ def read(root, name):
     }
 
 
-def report(root, output):
-    results = {name: read(root, name) for name in ["after", "before"]}
+def report(root, output, order):
+    results = {name: read(root, name) for name in order}
     if results["before"]["score_sha256"] != results["after"]["score_sha256"]:
         raise ValueError("Different scores across builds")
     payload = json.dumps(
-        {"images": COUNT, "archive_sha256": DIGEST, "results": results}, indent=2
+        {"images": COUNT, "archive_sha256": DIGEST, "order": order, "results": results},
+        indent=2,
     )
     output.mkdir(exist_ok=True, parents=True)
     (output / "results.json").write_text(payload, encoding="utf-8")
@@ -128,7 +138,63 @@ def report(root, output):
             "images/s",
             row["peak_kib"],
             "KiB peak RSS",
+            flush=True,
         )
+    # The per-pair files own the traces. Keep only scalar summaries in memory.
+    for row in results.values():
+        del row["batches_us"]
+    return results
+
+
+def run(binary, name, root):
+    with (root / f"{name}.samples").open("w") as log:
+        subprocess.run(
+            [
+                "/usr/bin/time",
+                "-o",
+                root / f"{name}.rss",
+                "-f",
+                "%M",
+                binary.resolve(),
+                name,
+                str(1 << 28),
+                str(COUNT),
+            ],
+            stdout=log,
+            cwd=root,
+            check=True,
+        )
+
+
+def summarize(pairs):
+    # A match within each pair alone cannot detect drift between pairs.
+    digests = {row["score_sha256"] for pair in pairs for row in pair.values()}
+    if len(digests) != 1:
+        raise ValueError("Different scores across repetitions")
+    ratios = [p["after"]["seconds"] / p["before"]["seconds"] for p in pairs]
+    center = median(ratios)
+    return {
+        "pairs": len(pairs),
+        "score_sha256": digests.pop(),
+        "elapsed_ratios": ratios,
+        "median_change_pct": 100 * (center - 1),
+        "mad_pct_points": 100 * median(abs(x - center) for x in ratios),
+        "slower_pairs": sum(x > 1 for x in ratios),
+        "medians": {
+            name: {
+                metric: median(p[name][metric] for p in pairs)
+                for metric in (
+                    "seconds",
+                    "images_per_second",
+                    "peak_kib",
+                    "read_decode_s",
+                    "dispatch_s",
+                    "p95_batch_ms",
+                )
+            }
+            for name in ("before", "after")
+        },
+    }
 
 
 def main():
@@ -137,30 +203,29 @@ def main():
     parser.add_argument("before", type=Path)
     parser.add_argument("after", type=Path)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--pairs", type=int, default=1, help="Alternate build order across pairs"
+    )
     args = parser.parse_args()
+    if args.pairs < 1:
+        parser.error("--pairs must be positive")
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
         prepare(args.archive, root)
         fixture(root)
-        for name in ("after", "before"):
-            with (root / f"{name}.samples").open("w") as log:
-                subprocess.run(
-                    [
-                        "/usr/bin/time",
-                        "-o",
-                        root / f"{name}.rss",
-                        "-f",
-                        "%M",
-                        getattr(args, name).resolve(),
-                        name,
-                        str(1 << 28),
-                        str(COUNT),
-                    ],
-                    stdout=log,
-                    cwd=root,
-                    check=True,
-                )
-        report(root, args.output)
+        pairs = []
+        order = ("after", "before")
+        for i in range(args.pairs):
+            for name in order:
+                run(getattr(args, name), name, root)
+            folder = args.output if args.pairs == 1 else args.output / f"pair-{i + 1}"
+            pairs.append(report(root, folder, order))
+            order = order[::-1]
+        if args.pairs > 1:
+            summary = summarize(pairs)
+            (args.output / "summary.json").write_text(
+                json.dumps(summary, indent=2) + "\n"
+            )
 
 
 if __name__ == "__main__":

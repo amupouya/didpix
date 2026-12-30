@@ -142,6 +142,27 @@ storage. `PackPitchedRGB<true>` uses direct row-wise `memcpy` as a control.
 Both versions check every output row against its active source bytes
 outside the timed loop.
 
+For a closer comparison use the [paired copy driver](../modules/tensor/benches/pitch/main.cpp).
+Both implementations use the same source and destination addresses. A pass
+initializes the destination to a sentinel, times only the copy, then verifies
+each active byte. One warmup per implementation precedes 48 alternating
+pairs per resolution. The final column times a separate checked traversal
+without copying pixels. It is a diagnostic and cannot be subtracted from
+the copy time to isolate memory bandwidth.
+
+```sh
+cmake --build --preset release --target bench.tensor.pitch --parallel 1
+mkdir -p build/results
+for run in 1 2 3 4
+do
+  build/release/benches/bench.tensor.pitch > "build/results/pitch-$run.csv"
+done
+```
+
+Group records by height. Compute the median of `didpix_ns / memcpy_ns`
+within each group. Even pair numbers run the control first. The separate
+Google Benchmark cases above use independent buffers and timing loops.
+
 ## Paired comparisons
 
 Use the same benchmark sources for both builds. Keep the two sets of
@@ -216,16 +237,24 @@ Pillow and ONNX. The Linux runner uses GNU time.
 cmake --build --preset release --target bench.inference.volume --parallel 1
 python apps/inference/benches/volume/compare.py /path/to/imagenette2-160.tgz \
   /path/to/baseline/bench.inference.volume build/release/benches/bench.inference.volume \
-  --output build/results/inference-volume
+  --pairs 4 --output build/results/inference-volume
 ```
 
 The driver streams 10,240 distinct JPEG payloads in batches of eight through
-one CPU session per build. The generated ONNX graph returns a score based
+one CPU session per process. The generated ONNX graph returns a score based
 on mean intensity. This measures the cost of the application workflow with
 a small diagnostic graph. It gives no estimate of trained detector speed.
 The report records every batch, checks the complete score streams for
-equality, and includes the initial dispatch. Repeat in both orders to
-investigate small differences.
+equality, and includes the initial dispatch. The first pair runs the current
+build first. Each subsequent pair reverses execution order. Keep the CPU
+affinity fixed and avoid concurrent work on the same physical core.
+
+For multiple pairs, each `pair-N/` contains a chart and the raw batch data.
+`summary.json` reports median elapsed time, read and decode time, dispatch
+time, throughput, batch p95 and peak RSS. The change is the median of the
+within-pair elapsed time ratios minus one, expressed as a percentage.
+A positive number means more elapsed time. All score digests must match.
+Omitting `--pairs` writes one pair directly in the output directory.
 
 ## Dense COCO masks
 
