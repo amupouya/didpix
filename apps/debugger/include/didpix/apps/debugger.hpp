@@ -14,3 +14,4 @@
 #include <didpix/apps/debugger/branch.hpp>
 #include <didpix/apps/debugger/replay.hpp>
 #include <didpix/apps/debugger/case.hpp>
+#include <didpix/apps/debugger/report.hpp>
