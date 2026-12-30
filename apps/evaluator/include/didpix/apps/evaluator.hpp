@@ -5,3 +5,4 @@
 
 #include <didpix/apps/evaluator/roster.hpp>
 #include <didpix/apps/evaluator/protocol.hpp>
+#include <didpix/apps/evaluator/evidence.hpp>

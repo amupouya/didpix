@@ -9,10 +9,13 @@ didpix_library(apps.evaluator
         include/didpix/apps/evaluator.hpp
         include/didpix/apps/evaluator/roster.hpp
         include/didpix/apps/evaluator/protocol.hpp
+        include/didpix/apps/evaluator/evidence.hpp
     SOURCES
         src/roster.cpp
         src/protocol.cpp
+        src/evidence.cpp
     TESTS
         tests/roster.cpp
         tests/protocol.cpp
+        tests/evidence.cpp
 )
