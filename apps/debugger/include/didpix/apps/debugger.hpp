@@ -9,3 +9,4 @@
 #include <didpix/apps/debugger/object.hpp>
 #include <didpix/apps/debugger/filter.hpp>
 #include <didpix/apps/debugger/coords.hpp>
+#include <didpix/apps/debugger/spatial.hpp>
