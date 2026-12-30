@@ -8,8 +8,11 @@ didpix_library(apps.debugger
     HEADERS
         include/didpix/apps/debugger.hpp
         include/didpix/apps/debugger/session.hpp
+        include/didpix/apps/debugger/capture.hpp
     SOURCES
         src/session.cpp
+        src/capture.cpp
     TESTS
         tests/session.cpp
+        tests/capture.cpp
 )
