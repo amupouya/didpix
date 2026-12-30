@@ -6,6 +6,7 @@
 #include <didpix/pipe/graph.hpp>
 #include <didpix/pipe/map.hpp>
 #include <deque>
+#include <functional>
 #include <map>
 
 namespace didpix::pipe {
@@ -67,6 +68,16 @@ public:
     bool record(Event event, std::span<const std::byte> payload = {},
                 Capture availability = Capture::stored, std::stop_token stop = {});
 
+    /// Fill a selected checkpoint in its final allocation. The synchronous
+    /// writer may not reenter this trace or retain the span. A failed writer
+    /// neither publishes an event nor evicts an earlier checkpoint.
+    using Writer = std::function<void(std::span<std::byte>)>;
+    bool record_into(Event event, std::size_t bytes, const Writer &write,
+                     std::stop_token stop = {});
+
+    /// Whether this stage is configured for payload capture.
+    [[nodiscard]] bool selects(Id stage) const noexcept;
+
     [[nodiscard]] std::span<const Entry> entries() const & noexcept { return entries_; }
 
     std::span<const Entry> entries() const && = delete;
@@ -89,7 +100,9 @@ private:
     std::size_t captured_ = 0;
     bool truncated_ = false;
 
-    void capture(Entry &entry, std::span<const std::byte> payload, Capture availability);
+    struct Payload;
+    bool append(Event event, const Payload &payload, std::stop_token stop);
+    void retain(Entry &entry, std::span<const std::byte> borrowed);
 };
 
 } // namespace didpix::pipe

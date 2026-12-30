@@ -50,33 +50,22 @@ Trace::Trace(TraceLimits limits) : limits_(std::move(limits)) {
     std::ranges::sort(limits_.checkpoints);
 }
 
-void Trace::capture(Entry &entry, std::span<const std::byte> payload, Capture availability) {
-    if (availability != Capture::stored) {
-        entry.capture = availability;
-        return;
-    }
-    const bool selected = limits_.mode == TraceMode::all ||
-                          (limits_.mode == TraceMode::checkpoints &&
-                           std::ranges::binary_search(limits_.checkpoints, entry.event.stage));
-    if (!selected) {
-        return;
-    }
-    if (payload.empty()) {
-        entry.capture = Capture::missing;
-        return;
-    }
-    if (payload.size() > limits_.capture_bytes) {
-        entry.capture = Capture::oversized;
-        return;
-    }
+bool Trace::selects(Id stage) const noexcept {
+    return limits_.mode == TraceMode::all ||
+           (limits_.mode == TraceMode::checkpoints &&
+            std::ranges::binary_search(limits_.checkpoints, stage));
+}
+
+void Trace::retain(Entry &entry, std::span<const std::byte> payload) {
+    const auto size = payload.empty() ? entry.bytes.size() : payload.size();
     // A caller can re-submit a slice of a previous checkpoint. Retain
     // that allocation until the new copy is complete if it is evicted here.
     std::vector<std::byte> keep_alive;
-    while (captured_ > limits_.capture_bytes - payload.size()) {
+    while (captured_ > limits_.capture_bytes - size) {
         auto &old = entries_[retained_.front()];
         captured_ -= old.bytes.size();
         const auto before = std::less<const std::byte *>{};
-        if (!before(payload.data(), old.bytes.data()) &&
+        if (!payload.empty() && !before(payload.data(), old.bytes.data()) &&
             before(payload.data(), old.bytes.data() + old.bytes.size())) {
             keep_alive.swap(old.bytes);
         } else {
@@ -85,14 +74,34 @@ void Trace::capture(Entry &entry, std::span<const std::byte> payload, Capture av
         old.capture = Capture::evicted;
         retained_.pop_front();
     }
-    entry.bytes.assign(payload.begin(), payload.end());
-    entry.capture = Capture::stored;
+    if (!payload.empty()) {
+        entry.bytes.assign(payload.begin(), payload.end());
+    }
     captured_ += entry.bytes.size();
     retained_.push_back(entries_.size() - 1);
 }
 
+struct Trace::Payload {
+    Capture availability;
+    size_t size;
+    std::span<const std::byte> borrowed;
+    const Writer *write;
+};
+
 bool Trace::record(Event event, std::span<const std::byte> payload, Capture availability,
                    std::stop_token stop) {
+    return append(std::move(event), {availability, payload.size(), payload, nullptr}, stop);
+}
+
+bool Trace::record_into(Event event, size_t bytes, const Writer &write, std::stop_token stop) {
+    if (!write) {
+        throw std::invalid_argument("Missing checkpoint writer");
+    }
+    return append(std::move(event), {Capture::stored, bytes, {}, &write}, stop);
+}
+
+bool Trace::append(Event event, const Payload &payload, std::stop_token stop) {
+    auto availability = payload.availability;
     poll(stop);
     if (!enabled() || truncated_) {
         return false;
@@ -115,11 +124,28 @@ bool Trace::record(Event event, std::span<const std::byte> payload, Capture avai
             event.gap = true;
         }
     }
+    Entry entry{std::move(event), availability, {}};
+    if (availability == Capture::stored) {
+        if (!selects(entry.event.stage)) {
+            entry.capture = Capture::uncaptured;
+        } else if (!payload.size) {
+            entry.capture = Capture::missing;
+        } else if (payload.size > limits_.capture_bytes) {
+            entry.capture = Capture::oversized;
+        } else if (payload.write) {
+            entry.bytes.resize(payload.size);
+            (*payload.write)(entry.bytes);
+            poll(stop);
+        }
+    }
+
     const auto position = entries_.size();
-    entries_.push_back({std::move(event), Capture::uncaptured, {}});
+    entries_.push_back(std::move(entry));
     index_.emplace(key, position);
     limits_.evidence_bytes = remaining;
-    capture(entries_.back(), payload, availability);
+    if (entries_.back().capture == Capture::stored) {
+        retain(entries_.back(), payload.borrowed);
+    }
     return true;
 }
 

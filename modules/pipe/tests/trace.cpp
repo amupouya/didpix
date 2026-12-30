@@ -13,6 +13,38 @@ Event event(Id stage, Change change, std::vector<Wire> inputs = {}) {
 }
 } // namespace
 
+TEST(Trace, FillOnlyAdmittedPayloadsWithoutCopyingOrPublishingFailedWrites) {
+    Trace trace({.mode = TraceMode::checkpoints,
+                 .events = 4,
+                 .capture_bytes = 4,
+                 .checkpoints = {4, 2, 3}});
+    unsigned calls = 0;
+    const std::byte *allocation = nullptr;
+    auto write = [&](std::span<std::byte> dst) {
+        ++calls;
+        allocation = dst.data();
+        dst.back() = std::byte{91};
+    };
+    ASSERT_TRUE(trace.record_into(event(1, Change::unknown), 4, write));
+    ASSERT_TRUE(trace.record_into(event(2, Change::unknown), 5, write));
+    EXPECT_EQ(calls, 0u);
+    EXPECT_EQ(trace.entries()[0].capture, Capture::uncaptured);
+    EXPECT_EQ(trace.entries()[1].capture, Capture::oversized);
+    ASSERT_TRUE(trace.record_into(event(3, Change::unknown), 4, write));
+    EXPECT_EQ(trace.entries()[2].bytes.data(), allocation);
+    EXPECT_THROW(trace.record_into(event(4, Change::unknown), 4,
+                                   [](auto) { throw std::runtime_error("failed"); }),
+                 std::runtime_error);
+    ASSERT_EQ(trace.entries().size(), 3u);
+    EXPECT_EQ(trace.entries()[2].bytes.back(), std::byte{91});
+    EXPECT_EQ(trace.captured(), 4u);
+    ASSERT_TRUE(trace.record_into(event(4, Change::unknown), 3, write));
+    EXPECT_EQ(trace.entries()[2].capture, Capture::evicted);
+    EXPECT_EQ(trace.captured(), 3u);
+    EXPECT_FALSE(trace.record_into(event(4, Change::unknown), 3, write));
+    EXPECT_EQ(calls, 2u);
+}
+
 TEST(Trace, IndependentBranchesHaveTwoEarliestChanges) {
     Trace trace;
     trace.record(event(0, Change::unchanged));
