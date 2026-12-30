@@ -70,4 +70,34 @@ TEST(Match, OneSidedResidualsKeepScoreOrderAndUseOneInputBuffer) {
     EXPECT_EQ(missing.pairs, 0u);
 }
 
+TEST(Match, VerticalClassDisagreementsKeepIdentitiesAndSharedPairLimit) {
+    constexpr size_t n = 256;
+    std::vector<Box> left, right;
+    for (size_t i = 0; i < n; ++i) {
+        const double y = 16. * i;
+        left.push_back({{i + 1, 1}, 1, {0, y, 10, y + 10}});
+        right.push_back({{n - i, 2}, 2, {1, y, 11, y + 10}});
+    }
+    auto r = match({}, {1, 1}, left, {2, 1}, right, {.pairs = n * n});
+    ASSERT_EQ(r.rows.size(), n);
+    EXPECT_EQ(r.pairs, n * n);
+    for (size_t i = 0; i < n; ++i) {
+        ASSERT_TRUE(r.rows[i].reference);
+        EXPECT_EQ(r.rows[i].reference->object.id, n - i);
+        EXPECT_EQ(r.rows[i].overlap, 9. / 11);
+        EXPECT_TRUE(r.rows[i].category);
+    }
+    EXPECT_THROW((void)match({}, {1, 1}, left, {2, 1}, right, {.pairs = n * n - 1}),
+                 std::length_error);
+}
+
+TEST(Match, ProjectionCannotHideUnionOverflowOnDisjointBoxes) {
+    std::vector<Box> a, b;
+    for (unsigned i = 0; i < 32; ++i) {
+        a.push_back({{i, 1}, 1, {-1e154, 0, 0, 1e154}});
+        b.push_back({{i, 1}, 1, {1e154, 0, 2e154, 1e154}});
+    }
+    EXPECT_THROW((void)match({}, {1, 1}, a, {2, 1}, b), std::range_error);
+}
+
 } // namespace didpix::apps::review

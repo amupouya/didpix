@@ -119,6 +119,27 @@ Its reported time includes the Python call and list conversion. Use the
 paired C++ runs for direct speed comparisons. Prepare the fixture once
 and use the same file for both builds.
 
+## Review association
+
+The optional COCO atlas above also enables `ReviewAtlas` in
+`bench.apps.review`. Both passes use the same tiled boxes in one class.
+The benchmark raises the pair limit to the square of the input count,
+then checks every matched identity and unit overlap. This isolates
+association at high object counts. The separate `ReconcileRows` benchmark
+moves boxes, reverses input order and changes one in four labels.
+
+```sh
+DIDPIX_BENCH_NMS="$PWD/build/atlas.txt" python benches build/release \
+  --only '^bench[.]apps[.]review$' --repeat 5
+```
+
+## Tensor row copies
+
+`PackPitchedRGB<false>` copies padded 1080p and 4K RGB frames into compact
+storage. `PackPitchedRGB<true>` uses direct row-wise `memcpy` as a control.
+Both versions check every output row against its active source bytes
+outside the timed loop.
+
 ## Paired comparisons
 
 Use the same benchmark sources for both builds. Keep the two sets of

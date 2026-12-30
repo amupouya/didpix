@@ -1,6 +1,7 @@
 #include <didpix/apps/review/match.hpp>
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numeric>
 
 namespace didpix::apps::review {
@@ -51,6 +52,31 @@ public:
     const Box &operator[](size_t i) const { return boxes_[order_.empty() ? i : order_[i]]; }
 };
 
+// Project onto the axis with greater spread, including vertical strips.
+// Keep extreme boxes in every candidate window so that the geometry
+// provider still reports unrepresentable areas and unions.
+struct Projection {
+    double min_x = std::numeric_limits<double>::max(), max_x = -min_x;
+    double min_y = min_x, max_y = -min_y;
+
+    void include(geo::XYXY b) {
+        min_x = std::min(min_x, b.x1);
+        max_x = std::max(max_x, b.x1);
+        min_y = std::min(min_y, b.y1);
+        max_y = std::max(max_y, b.y1);
+    }
+
+    eval::Interval operator()(geo::XYXY b) const {
+        constexpr auto largest = std::numeric_limits<double>::max();
+        const auto area = (b.x2 - b.x1) * (b.y2 - b.y1);
+        if (area == 0 || area > largest / 2) {
+            return {-largest, largest};
+        }
+        return max_y - min_y > max_x - min_x ? eval::Interval{b.y1, b.y2}
+                                             : eval::Interval{b.x1, b.x2};
+    }
+};
+
 Difference difference(const OrderedBoxes &left, const OrderedBoxes &right, const eval::Event &event,
                       Thresholds t) {
     Difference d{{}, {}, event.quality};
@@ -93,10 +119,12 @@ Comparison match(data::Ref sample, data::Version observed, std::span<const Box> 
         validate(box);
         predictions.push_back({{sample.key.id, i}, box.label, box.confidence.value_or(1)});
     }
+    Projection project;
     for (size_t j = 0; j < expected.size(); ++j) {
         limits.check();
         auto &box = right[j];
         validate(box);
+        project.include(box.bounds);
         refs.push_back({{sample.key.id, j}, box.label});
     }
 
@@ -110,11 +138,12 @@ Comparison match(data::Ref sample, data::Version observed, std::span<const Box> 
     auto pass = [&](bool loose) {
         eval::Protocol protocol{loose ? t.associate : t.agree, 0,     predictions.size(),
                                 eval::Tie::identity,           loose, t.pairs - result.pairs};
-        auto similarity = [&](size_t i, size_t j) {
-            return eval::similarity(left[predictions[i].key.object].bounds,
-                                    right[refs[j].key.object].bounds);
-        };
-        auto matches = eval::match(predictions, refs, similarity, protocol, limits.stop);
+        auto a = [&](size_t i) { return left[predictions[i].key.object].bounds; };
+        auto b = [&](size_t j) { return right[refs[j].key.object].bounds; };
+        auto similarity = [&](size_t i, size_t j) { return eval::similarity(a(i), b(j)); };
+        auto matches = eval::match_intervals(
+            predictions, refs, similarity, [&](size_t i) { return project(a(i)); },
+            [&](size_t j) { return project(b(j)); }, protocol, limits.stop);
         result.pairs += matches.pairs;
         // Events own their evidence. Refill the same buffers with unmatched
         // objects so the second pass never holds a second copy of both sides.
