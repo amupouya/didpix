@@ -13,6 +13,7 @@ didpix_library(apps.evaluator
         include/didpix/apps/evaluator/detect.hpp
         include/didpix/apps/evaluator/curve.hpp
         include/didpix/apps/evaluator/confusion.hpp
+        include/didpix/apps/evaluator/segment.hpp
     SOURCES
         src/roster.cpp
         src/protocol.cpp
@@ -20,6 +21,7 @@ didpix_library(apps.evaluator
         src/detect.cpp
         src/curve.cpp
         src/confusion.cpp
+        src/segment.cpp
     TESTS
         tests/roster.cpp
         tests/protocol.cpp
@@ -27,4 +29,5 @@ didpix_library(apps.evaluator
         tests/detect.cpp
         tests/curve.cpp
         tests/confusion.cpp
+        tests/segment.cpp
 )
