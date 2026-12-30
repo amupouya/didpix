@@ -5,12 +5,42 @@
 #include <set>
 #include <algorithm>
 
+#if defined(__ELF__)
+#include <dlfcn.h>
+#endif
+
 namespace didpix::media {
 
 namespace {
 
 using Archive = std::unique_ptr<zip_t, decltype(&zip_discard)>;
 using Source = std::unique_ptr<zip_source_t, decltype(&zip_source_free)>;
+
+// Some Assimp builds export an unrelated zip_close with a different ABI.
+// On ELF, bind the finalizer to the same provider as zip_open_from_source.
+// A direct reference to the opener keeps that provider loaded for our lifetime.
+auto archive_finalizer() -> decltype(&zip_close) {
+#if defined(__ELF__)
+    Dl_info opener{}, closer{};
+    if (!dladdr(reinterpret_cast<const void *>(&zip_open_from_source), &opener) ||
+        !dladdr(reinterpret_cast<const void *>(&zip_close), &closer)) {
+        throw Unsupported("Cannot identify the ZIP backend");
+    }
+    if (opener.dli_fbase != closer.dli_fbase) {
+        void *library = dlopen(opener.dli_fname, RTLD_LAZY | RTLD_LOCAL);
+        if (!library) {
+            throw Unsupported("Cannot open the ZIP backend");
+        }
+        auto close = reinterpret_cast<decltype(&zip_close)>(dlsym(library, "zip_close"));
+        dlclose(library);
+        if (!close) {
+            throw Unsupported("Missing ZIP finalizer");
+        }
+        return close;
+    }
+#endif
+    return &zip_close;
+}
 
 void valid(bool ok) {
     if (!ok) {
@@ -151,7 +181,8 @@ Bytes encode_npz(std::span<const NamedArray> arrays, const Limits &limits) {
                                    ZIP_FL_ENC_UTF_8) >= 0);
         data.release();
     }
-    valid(zip_close(file.get()) == 0);
+    static const auto finalize = archive_finalizer();
+    valid(finalize(file.get()) == 0);
     file.release();
     zip_stat_t st{};
     valid(zip_source_stat(result.get(), &st) == 0);
