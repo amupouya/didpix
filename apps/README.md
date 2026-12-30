@@ -6,8 +6,8 @@ the result through a terminal, an API or an editor. The host application owns
 project persistence, including autosave, conflict checks against saved revisions
 and recovery after a restart. Workflows accept inputs in memory.
 
-**Status · dev** — Explorer, Doctor, Converter, Splitter, Cleaner, Annotator, Review, Evaluator, Playground, Augmentor and Pipeline Debugger are C++20 libraries.
-The other 5 tools have dependency declarations only.
+**Status · dev** — Explorer, Doctor, Converter, Splitter, Cleaner, Annotator, Review, Evaluator, Playground, Augmentor, Pipeline Debugger and PixelProbe are C++20 libraries.
+The other 4 tools have dependency declarations only.
 
 ## Explorer
 
@@ -573,6 +573,76 @@ remains uncertain. For a final observation without intermediate evidence,
 use `explain(history, true)` to request guidance on probing the output.
 The host supplies input revisions, execution adapters, storage and display.
 Port identities are omitted from summaries by default.
+
+## PixelProbe
+
+Link `didpix::apps.probe` and include `<didpix/apps/probe.hpp>`. For a selective
+build set `DIDPIX_COMPONENTS=apps.probe`. The library runs offline.
+
+Send a known RGB8 target through the preprocessing system and capture its
+numeric tensor immediately before inference. This example uses a local
+letterbox operation as the system under test. For a real deployment, replace
+`render` with the captured input and call `check` on a later run.
+
+```cpp
+#include <didpix/apps/probe.hpp>
+#include <iostream>
+
+int main() {
+    namespace probe = didpix::apps::probe;
+    namespace img = didpix::img;
+
+    auto input = probe::target(probe::Pattern::mixed, 47, 29);
+    img::View rgb(input.read(), img::Format::rgb);
+    auto observed = probe::render(rgb, {23, 21}, probe::Mode::letterbox);
+    probe::Capture sample{observed.read(), probe::Site::input};
+    auto report = probe::analyze(rgb, sample);
+    std::cout << probe::summary(report) << '\n';
+    if (!report.estimates.unique()) return 1;
+
+    auto bytes = probe::freeze(input.read(), sample, 7);
+    auto profile = probe::restore(bytes);
+    auto result = probe::check(profile, 7, input.read(), sample);
+    return result.verdict == probe::Verdict::pass ? 0 : 1;
+}
+```
+
+| API | Use |
+| --- | --- |
+| [Target](probe/include/didpix/apps/probe/target.hpp) | Create a mixed calibration image or isolate color, intensity and geometry. |
+| [Capture](probe/include/didpix/apps/probe/capture.hpp) | Inspect a borrowed numeric tensor, load NPY bytes or decode supplied quantization parameters. |
+| [Layout](probe/include/didpix/apps/probe/layout.hpp) | List compatible axes and borrow one HWC image from a strided batch. |
+| [Geometry](probe/include/didpix/apps/probe/geometry.hpp) | Resolve integer resize dimensions, signed placement and an edge-coordinate map. |
+| [Affine](probe/include/didpix/apps/probe/affine.hpp) | Fit all six RGB permutations, normalization and a constant border in output units. |
+| [Infer](probe/include/didpix/apps/probe/infer.hpp) | Rank candidates and request a more discriminating target if needed. |
+| [Diff](probe/include/didpix/apps/probe/diff.hpp) | Compare logical values, align known axes and flag a possible extra division by 255. |
+| [Spatial](probe/include/didpix/apps/probe/spatial.hpp) | Test depth scaling, projection origin and Y direction, feature correspondence and voxel index order. |
+| [Profile](probe/include/didpix/apps/probe/profile.hpp) | Freeze the calibration input, tensor, revision and tolerances into a numeric NPZ archive. |
+| [Check](probe/include/didpix/apps/probe/check.hpp) | Reject stale or unrelated inputs and detect shape, type and value regressions. |
+| [Export](probe/include/didpix/apps/probe/export.hpp) | Generate fixed-size OpenCV C++ or torchvision code, or return an explicit blocker. |
+| [Report](probe/include/didpix/apps/probe/report.hpp) | Return measured properties and hypotheses separately and emit payload-free JSON. |
+
+### Interpreting a result
+
+The host identifies the capture point. Predictions cannot establish the input
+transform. Inference compares a three-channel sample against stretch,
+letterbox and centered cover crops using linear and exact nearest sampling
+by default. The score is the largest normalized RMS residual across channels
+and any constant border. `Search::max_error` controls acceptance. All plausible
+alternatives remain available. Gray RGB channels cannot distinguish RGB from
+BGR. Try a color target. Equal aspect ratios can hide the resize strategy.
+
+A unique fit describes effective behavior within the tested family. To locate
+a particular operation, collect stage evidence for Pipeline Debugger.
+Quantized values require known scale and zero point for real-unit analysis.
+Use a small held-out suite before relying on an export. Both exporters require
+a unique float32 output for one RGB8 input and a fit error at most `1e-5`.
+OpenCV supports linear and exact nearest sampling. Torchvision supports exact
+nearest when the pixel-index conventions agree for both dimensions.
+
+A frozen profile contains the full input and reference arrays. Store it
+privately. The host owns file access and revision identity. CI can accept
+only `Verdict::pass`. A changed calibration input requires a separate baseline.
 
 ## Tool catalog
 
