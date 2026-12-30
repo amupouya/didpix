@@ -8,8 +8,11 @@ didpix_library(apps.playground
     HEADERS
         include/didpix/apps/playground.hpp
         include/didpix/apps/playground/recipe.hpp
+        include/didpix/apps/playground/plan.hpp
     SOURCES
         src/recipe.cpp
+        src/plan.cpp
     TESTS
         tests/recipe.cpp
+        tests/plan.cpp
 )
