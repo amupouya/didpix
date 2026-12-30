@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <stdexcept>
+#include <numeric>
 
 namespace didpix::predict {
 namespace {
@@ -27,62 +28,83 @@ Overlap compare(const Region &a, const Region &b, double left, double right) {
     return {common / (left + right - common), common / std::min(left, right)};
 }
 
-struct Candidates {
-    std::vector<size_t> order;
-    std::vector<double> areas;
-};
-
-Candidates candidates(std::span<const Region> regions, std::span<const size_t> excluded,
-                      const std::stop_token &stop) {
-    if (excluded.size() > regions.size()) {
+// A strictly increasing complement preserves confidence ties in source order.
+std::vector<size_t> indices(size_t count, std::span<const size_t> excluded) {
+    if (excluded.size() > count) {
         throw std::invalid_argument("Invalid exclusion count");
     }
-    Candidates selected;
-    auto &[order, areas] = selected;
-    order.reserve(regions.size() - excluded.size());
-    if (excluded.size() != regions.size()) {
-        areas.reserve(regions.size());
+    std::vector<size_t> order(count - excluded.size());
+    if (excluded.empty()) {
+        std::iota(order.begin(), order.end(), size_t{0});
+        return order;
     }
-    auto skip = excluded.begin();
-    for (size_t i = 0; i < regions.size(); ++i) {
-        if (stop.stop_requested()) {
-            throw std::runtime_error("Suppression cancelled");
-        }
-        if (skip != excluded.end() && *skip == i) {
-            ++skip;
-            continue;
-        }
-        if (skip != excluded.end() && (*skip < i || *skip >= regions.size())) {
-            throw std::invalid_argument("Invalid exclusion index");
-        }
-        const auto &r = regions[i];
-        if (!order.empty() && r.origin != regions[order.front()].origin) {
-            throw std::invalid_argument("Mixed source revisions");
-        }
-        order.push_back(i);
-        (void)probability(r.score.value, Activation::probability);
-        auto area = geo::measure(r.bounds).area;
-        if (!r.outline.empty()) {
-            auto m = geo::measure(r.outline);
-            if (m.bounds != r.bounds) {
-                throw std::invalid_argument("Incorrect outline bounds");
-            }
-            area = m.area;
-        }
-        // Preserve the original index space without copying any Region.
-        if (areas.size() != i) {
-            areas.resize(i);
-        }
-        areas.push_back(area);
-    }
-    if (skip != excluded.end()) {
+    // Validate before writing the compact output. Malformed skips could
+    // otherwise leave more source indices than fit the requested capacity.
+    if (excluded.back() >= count ||
+        std::ranges::adjacent_find(excluded, std::greater_equal{}) != excluded.end()) {
         throw std::invalid_argument("Invalid exclusion index");
     }
-    std::sort(order.begin(), order.end(), [&](size_t i, size_t j) {
-        double a = regions[i].score.value, b = regions[j].score.value;
+    size_t next = 0;
+    auto dest = order.begin();
+    for (auto end : excluded) {
+        while (next < end) {
+            *dest++ = next++;
+        }
+        ++next;
+    }
+    std::iota(dest, order.end(), next);
+    return order;
+}
+
+double checked_area(const Region &r, const pipe::Origin &origin) {
+    if (r.origin != origin) {
+        throw std::invalid_argument("Mixed source revisions");
+    }
+    (void)probability(r.score.value, Activation::probability);
+    const auto area = geo::measure(r.bounds).area;
+    if (r.outline.empty()) {
+        return area;
+    }
+    const auto m = geo::measure(r.outline);
+    if (m.bounds != r.bounds) {
+        throw std::invalid_argument("Incorrect outline bounds");
+    }
+    return m.area;
+}
+
+std::vector<double> prepare(std::span<const Region> regions, std::span<size_t> order,
+                            const std::stop_token &stop) {
+    std::vector<double> areas;
+    if (order.empty()) {
+        return areas;
+    }
+    const auto origin = regions[order.front()].origin;
+    if (order.size() == regions.size()) {
+        areas.reserve(regions.size());
+        for (const auto &row : regions) {
+            if (stop.stop_requested()) {
+                throw std::runtime_error("Suppression cancelled");
+            }
+            areas.push_back(checked_area(row, origin));
+        }
+    } else {
+        areas.resize(order.back() + 1);
+        for (auto i : order) {
+            if (stop.stop_requested()) {
+                throw std::runtime_error("Suppression cancelled");
+            }
+            areas[i] = checked_area(regions[i], origin);
+        }
+    }
+    auto higher = [&](size_t i, size_t j) {
+        const double a = regions[i].score.value, b = regions[j].score.value;
         return a == b ? i < j : a > b;
-    });
-    return selected;
+    };
+    // Many detector backends already produce descending scores.
+    if (!std::is_sorted(order.begin(), order.end(), higher)) {
+        std::sort(order.begin(), order.end(), higher);
+    }
+    return areas;
 }
 
 } // namespace
@@ -100,7 +122,11 @@ Selection nms_except(std::span<const Region> regions, std::span<const size_t> ex
     if (regions.size() > policy.max_candidates) {
         throw std::length_error("Candidate limit");
     }
-    const auto [order, areas] = candidates(regions, excluded, stop);
+    if (stop.stop_requested() && !regions.empty()) {
+        throw std::runtime_error("Suppression cancelled");
+    }
+    auto order = indices(regions.size(), excluded);
+    const auto areas = prepare(regions, order, stop);
     Selection out;
     // Compare with survivors only. The output cap bounds work per candidate.
     // Disjoint bounds cannot intersect, even for rotated or clipped shapes.

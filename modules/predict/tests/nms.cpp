@@ -53,4 +53,24 @@ TEST(Nms, SparseTiesAndWitnessesUseTheOriginalRows) {
         EXPECT_THROW((void)nms_except(pair, invalid), std::invalid_argument);
     }
 }
+
+TEST(Nms, SparseNonmonotoneScoresSelectEarliestHighestRow) {
+    Region box{{1, 2}, 1, 1, {8, .3, 1}, {0, 0, 10, 10}};
+    std::array rows{box, box, box, box, box};
+    rows[1].score.value = 1;
+    rows[2].score.value = .8;
+    rows[3].score.value = .8;
+    rows[4].bounds = {20, 20, 25, 25};
+    const std::array<size_t, 1> excluded{1};
+    const auto result = nms_except(rows, excluded);
+    EXPECT_EQ(result.kept, (std::vector<size_t>{2, 4}));
+    ASSERT_EQ(result.suppressed.size(), 2u);
+    EXPECT_EQ(result.suppressed[0].removed, 3u);
+    EXPECT_EQ(result.suppressed[1].removed, 0u);
+    EXPECT_EQ(result.suppressed[1].kept, 2u);
+    EXPECT_THROW((void)nms_except(rows, excluded, {.max_candidates = 4}), std::length_error);
+    std::stop_source stop;
+    stop.request_stop();
+    EXPECT_THROW((void)nms_except(rows, excluded, {}, stop.get_token()), std::runtime_error);
+}
 } // namespace didpix::predict
