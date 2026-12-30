@@ -6,8 +6,8 @@ the result through a terminal, an API or an editor. The host application owns
 project persistence, including autosave, conflict checks against saved revisions
 and recovery after a restart. Workflows accept inputs in memory.
 
-**Status · dev** — Explorer, Doctor, Converter, Splitter, Cleaner, Annotator and Review are C++20 libraries.
-The other 9 tools have dependency declarations only.
+**Status · dev** — Explorer, Doctor, Converter, Splitter, Cleaner, Annotator, Review and Evaluator are C++20 libraries.
+The other 8 tools have dependency declarations only.
 
 ## Explorer
 
@@ -318,6 +318,70 @@ confirmed issues. The audit and its linked groups do not train rules.
 The host provides access decisions, model evidence, inspection times,
 display, serialization and storage. Only a human can authorize a correction
 or activate a rule. Neither a model score nor a vote changes a label.
+
+## Evaluator
+
+Link `didpix::apps.evaluator` and include `<didpix/apps/evaluator.hpp>`.
+For a selective build set `DIDPIX_COMPONENTS=apps.evaluator`.
+
+In this example an incorrect reference class creates a false positive
+and a miss. Correcting the class brings recall from zero to one. The
+model predictions remain fixed, including an image with no detections.
+
+```cpp
+#include <didpix/apps/evaluator.hpp>
+
+int main() {
+    namespace ev = didpix::apps::evaluator;
+    using didpix::eval::Split;
+    didpix::data::Ref image{{1, 7}, 1}, negative{{1, 8}, 1};
+    ev::Roster roster({1, 3}, Split::test, {{image, 2, 4}, {negative, 2, 4}});
+    ev::Protocol policy{{9, 1}, {3, 5}};
+    ev::Object box{image, 12, 3, didpix::geo::XYXY{0, 0, 20, 10}, 200};
+    auto wrong = box;
+    wrong.label = 5;
+    ev::Predictions saved{{8, 1}, {image, negative}, {{box, .9}}};
+    ev::Labels original{{6, 1}, {image, negative}, {{wrong}}};
+    ev::Detection before(ev::Evidence(roster, policy, saved, original));
+    ev::Labels corrected{{6, 2}, {image, negative}, {{box}}};
+    ev::Detection after(before.evidence().relabel(corrected));
+    auto change = ev::compare(before, after);
+    return change.old_rates.recall.value == 0 &&
+                   change.new_rates.recall.value == 1
+               ? 0
+               : 1;
+}
+```
+
+| API | Use |
+| --- | --- |
+| [Roster](evaluator/include/didpix/apps/evaluator/roster.hpp) | Keep dataset and sample revisions distinct. Include empty images and pin the split, source, scene and optional calibration and timestamp. |
+| [Protocol](evaluator/include/didpix/apps/evaluator/protocol.hpp) | Declare the class vocabulary, geometry, physical frame, visibility policy, tie rule, detection cap, overlap and AP interpolation. |
+| [Evidence](evaluator/include/didpix/apps/evaluator/evidence.hpp) | Own the saved objects and coverage lists. Use `relabel` or `repredict` to replace only one side. |
+| [Detect](evaluator/include/didpix/apps/evaluator/detect.hpp) | Score boxes, rotated regions, polygons, sparse masks or cuboids. Inspect misses, extra detections, ignored matches and limits. Volume and bird’s-eye overlap are separate protocols. |
+| [Curve](evaluator/include/didpix/apps/evaluator/curve.hpp) | Compute per-class AP and mAP across increasing positive overlap thresholds. A display cutoff does not truncate the ranking. |
+| [Confusion](evaluator/include/didpix/apps/evaluator/confusion.hpp) | Trace classification and semantic cells to samples, pixels, points, voxels, faces or vertices. Page past the error preview without rescanning the original data. |
+| [Segment](evaluator/include/didpix/apps/evaluator/segment.hpp) | Exclude void cells on both sides. Inspect pooled Dice and IoU alongside mean sample IoU. |
+| [Depth](evaluator/include/didpix/apps/evaluator/depth.hpp) | Measure valid-pair coverage, MAE, RMSE, relative error and ratio accuracy. Locate the worst signed pixel residual in meters. |
+| [Pose](evaluator/include/didpix/apps/evaluator/pose.hpp) | Score 2D and 3D joints with a visibility policy. Inspect rigid translation and angular residuals. |
+| [Track](evaluator/include/didpix/apps/evaluator/track.hpp) | Use persistent IDs and chronological frames to measure identity switches, fragmentation, MOTA and mean similarity across cuts and gaps. |
+| [Slice](evaluator/include/didpix/apps/evaluator/slice.hpp) | Filter matched events by class, source, scene or size. Trace misses and false positives to original object IDs. Count confirmed model and label errors separately. |
+| [Threshold](evaluator/include/didpix/apps/evaluator/threshold.hpp) | Inspect reliability, calibration error and risk versus coverage. Fit per-class costs on validation and apply frozen cutoffs to disjoint test identities. |
+| [Compare](evaluator/include/didpix/apps/evaluator/compare.hpp) | Report before and after rates and changed error evidence with exactly one version axis varied. |
+
+Supply saved, aligned observations and a canonical class map. Include
+negative samples in both coverage lists. Mark prefiltered scores with
+`complete_scores = false` to prevent AP and threshold analysis on
+incomplete evidence. Threshold fitting and calibration require a zero
+confidence cutoff. Independent testing also requires the same model
+and protocol and a validation decision for every observed test class.
+
+For detection comparisons keep both runs derived from one `Evidence`
+instance. A matching version number alone cannot establish that the
+underlying predictions or labels stayed fixed. The host owns model
+execution, split provenance, label edits, persistence and presentation.
+Undefined metrics carry a reason. These protocols make no claim of
+external evaluator parity.
 
 ## Tool catalog
 
