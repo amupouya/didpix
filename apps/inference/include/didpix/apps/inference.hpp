@@ -1,0 +1,6 @@
+#pragma once
+
+/// @file
+/// @brief Run image detectors and retain source-aligned evidence.
+
+#include <didpix/apps/inference/source.hpp>
