@@ -169,4 +169,33 @@ bool Capture::record(pipe::Event e, std::optional<tensor::View> payload, Context
     return false;
 }
 
+Capture Capture::adopt(Session session, pipe::Trace trace, const pipe::Plan &plan) {
+    auto c = adopt(std::move(session), std::move(trace));
+    auto entries = c.trace_.entries();
+    size_t i = 0;
+    for (auto &step : plan.steps()) {
+        auto &node = plan.graph().recipe().nodes[step.node];
+        for (auto &port : node.outputs) {
+            if (i == entries.size()) {
+                return c;
+            }
+            auto &event = entries[i].event;
+            if (event.stage != node.id || event.port != port.id ||
+                event.operation != node.operation) {
+                throw std::invalid_argument("Trace and run schedule disagree");
+            }
+            auto &ctx = c.contexts_[i++];
+            ctx.axes = port.type.axes;
+            ctx.frame = port.type.frame;
+            ctx.unit = port.type.unit;
+            if (port.type.kind == pipe::Kind::image && ctx.axes == "HW") {
+                ctx.format = img::Format::gray;
+            }
+        }
+    }
+    if (i != entries.size()) {
+        throw std::invalid_argument("Unexpected output in trace");
+    }
+    return c;
+}
 } // namespace didpix::apps::debugger

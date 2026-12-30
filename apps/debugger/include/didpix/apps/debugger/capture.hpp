@@ -5,6 +5,7 @@
 
 #include <didpix/apps/debugger/session.hpp>
 #include <didpix/pipe/trace.hpp>
+#include <didpix/pipe/plan.hpp>
 #include <didpix/pipe/labels.hpp>
 #include <didpix/img/view.hpp>
 
@@ -34,6 +35,7 @@ struct Capture {
     explicit Capture(Session session, Budget budget = {});
     /// Adopt a completed provider trace without duplicating checkpoint payloads.
     [[nodiscard]] static Capture adopt(Session session, pipe::Trace trace);
+    [[nodiscard]] static Capture adopt(Session session, pipe::Trace trace, const pipe::Plan &plan);
     /// Only selected payloads are read. Strided inputs are gathered in logical order.
     bool record(pipe::Event event, std::optional<tensor::View> payload = {}, Context context = {},
                 pipe::Capture state = pipe::Capture::stored, std::stop_token stop = {});

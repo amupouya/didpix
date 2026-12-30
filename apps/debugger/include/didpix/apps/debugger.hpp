@@ -12,3 +12,4 @@
 #include <didpix/apps/debugger/spatial.hpp>
 #include <didpix/apps/debugger/diff.hpp>
 #include <didpix/apps/debugger/branch.hpp>
+#include <didpix/apps/debugger/replay.hpp>
