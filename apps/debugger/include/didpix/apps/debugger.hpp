@@ -1,0 +1,6 @@
+#pragma once
+
+/// @file
+/// @brief Inspect bounded pipeline evidence and replay source-qualified failures.
+
+#include <didpix/apps/debugger/session.hpp>
