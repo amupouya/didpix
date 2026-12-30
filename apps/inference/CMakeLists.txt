@@ -12,12 +12,14 @@ didpix_library(apps.inference
         include/didpix/apps/inference/stream.hpp
         include/didpix/apps/inference/timing.hpp
         include/didpix/apps/inference/run.hpp
+        include/didpix/apps/inference/tune.hpp
     SOURCES
         src/source.cpp
         src/sample.cpp
         src/stream.cpp
         src/timing.cpp
         src/run.cpp
+        src/tune.cpp
         tests/fixture.hpp
     TESTS
         tests/source.cpp
@@ -25,4 +27,5 @@ didpix_library(apps.inference
         tests/stream.cpp
         tests/timing.cpp
         tests/run.cpp
+        tests/tune.cpp
 )

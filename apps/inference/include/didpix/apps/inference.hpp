@@ -8,3 +8,4 @@
 #include <didpix/apps/inference/stream.hpp>
 #include <didpix/apps/inference/timing.hpp>
 #include <didpix/apps/inference/run.hpp>
+#include <didpix/apps/inference/tune.hpp>
