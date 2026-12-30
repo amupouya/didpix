@@ -11,3 +11,4 @@
 #include <didpix/apps/probe/infer.hpp>
 #include <didpix/apps/probe/diff.hpp>
 #include <didpix/apps/probe/spatial.hpp>
+#include <didpix/apps/probe/profile.hpp>
