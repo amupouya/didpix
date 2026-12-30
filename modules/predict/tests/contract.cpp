@@ -26,4 +26,23 @@ TEST(Contract, DequantizesSeparateChannelsAndChecksCapacity) {
     EXPECT_EQ(dst, (std::array<float, 4>{.5, 4, 1.5, 8}));
     EXPECT_THROW(unpack(src, {}), std::invalid_argument);
 }
+
+TEST(Contract, ResolveReorderedPortsWithinEachNamespaceOnly) {
+    using namespace model;
+    Port a{"a", tensor::DType::f32, std::vector<Dim>(2), "NC"};
+    Port b{"b", tensor::DType::f32, std::vector<Dim>(1), "C"};
+    Port c = b;
+    c.name = "c";
+    Signature s({a, b}, {c, a});
+    std::array in{Meaning{"b", "blue", "C"}, Meaning{"a", "alpha", "NC"}};
+    std::array out{Meaning{"a", "score", "NC"}, Meaning{"c", "red", "C"}};
+    auto result = describe(s, in, out);
+    EXPECT_EQ(result.inputs.at("a"), "alpha");
+    EXPECT_EQ(result.outputs.at("a"), "score");
+    out[1].name = "b";
+    EXPECT_THROW((void)describe(s, in, out), std::invalid_argument);
+    in[0].name = "c";
+    EXPECT_THROW((void)describe(s, in, out), std::invalid_argument);
+}
+
 } // namespace didpix::predict

@@ -1,4 +1,3 @@
-#include <algorithm>
 #include <didpix/predict/contract.hpp>
 #include <didpix/tensor/cast.hpp>
 
@@ -7,18 +6,29 @@
 namespace didpix::predict {
 namespace {
 std::map<std::string, std::string> roles(std::span<const model::Port> ports,
-                                         std::span<const Meaning> specs) {
+                                         std::span<const Meaning> specs, auto lookup) {
     std::map<std::string, std::string> result;
     if (ports.size() != specs.size()) {
         throw std::invalid_argument("Incomplete model interpretation");
     }
-    for (const auto &spec : specs) {
+    for (size_t pos = 0; pos < specs.size(); ++pos) {
+        const auto &spec = specs[pos];
         if (spec.role.empty() || !result.emplace(spec.name, spec.role).second) {
             throw std::invalid_argument("Missing role or repeated port");
         }
-        auto it = std::ranges::find(ports, spec.name, &model::Port::name);
-        if (it == ports.end() || !it->shape || !it->dtype ||
-            it->shape->size() != spec.axes.size() || (!it->axes.empty() && it->axes != spec.axes)) {
+        // Preserve the model's separate input and output namespaces.
+        // Ordered declarations need no lookup in the signature index.
+        size_t index = pos;
+        if (ports[pos].name != spec.name) {
+            try {
+                index = lookup(spec.name);
+            } catch (const std::out_of_range &) {
+                throw std::invalid_argument("Unknown or conflicting port layout");
+            }
+        }
+        const auto &port = ports[index];
+        if (!port.shape || !port.dtype || port.shape->size() != spec.axes.size() ||
+            (!port.axes.empty() && port.axes != spec.axes)) {
             throw std::invalid_argument("Unknown or conflicting port layout");
         }
         for (size_t i = 0; i < spec.axes.size(); ++i) {
@@ -34,7 +44,8 @@ std::map<std::string, std::string> roles(std::span<const model::Port> ports,
 
 Contract describe(const model::Signature &s, std::span<const Meaning> inputs,
                   std::span<const Meaning> outputs) {
-    return {roles(s.inputs(), inputs), roles(s.outputs(), outputs)};
+    return {roles(s.inputs(), inputs, [&](const auto &name) { return s.input(name); }),
+            roles(s.outputs(), outputs, [&](const auto &name) { return s.output(name); })};
 }
 
 void unpack(const tensor::View &source, std::span<float> output, std::optional<tensor::Quant> quant,

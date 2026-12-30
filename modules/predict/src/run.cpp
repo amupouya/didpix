@@ -4,7 +4,7 @@
 
 #include <cmath>
 #include <climits>
-#include <set>
+#include <algorithm>
 #include <stdexcept>
 
 namespace didpix::predict {
@@ -75,29 +75,49 @@ std::optional<tensor::Quant> coefficients(const std::optional<pipe::Quantization
     return tensor::Quant{q->scales, q->zeros, q->axis};
 }
 
+// Build the exact decoding order once. Only unordered batches need a
+// separate sorted copy to reject nonadjacent duplicates before packing.
+std::vector<uint64_t> request_ids(std::span<const Request> batch, img::Format format,
+                                  std::stop_token stop) {
+    std::vector<uint64_t> ids;
+    ids.reserve(batch.size());
+    bool ordered = true;
+    const auto dtype = batch.front().image.dtype();
+    for (const auto &item : batch) {
+        tensor::checkpoint(stop);
+        if (item.image.format() != format || item.image.dtype() != dtype) {
+            throw std::invalid_argument("Unexpected pixel format");
+        }
+        ordered = ordered && (ids.empty() || ids.back() < item.id);
+        ids.push_back(item.id);
+    }
+    if (!ordered) {
+        auto sorted = ids;
+        std::ranges::sort(sorted);
+        if (std::ranges::adjacent_find(sorted) != sorted.end()) {
+            throw std::invalid_argument("Duplicate request");
+        }
+    }
+    return ids;
+}
+
 Prepared prepare(const Recipe &r, std::span<const Request> batch, size_t limit,
                  const tensor::Writable &dest, std::stop_token stop) {
     limit -= dest.flat().size();
     std::optional<tensor::Tensor> scratch;
     std::vector<Prediction> predictions;
-    std::vector<uint64_t> ids;
     predictions.reserve(batch.size());
-    ids.reserve(batch.size());
-    std::set<uint64_t> seen;
+    auto ids = request_ids(batch, r.format, stop);
     const auto width = static_cast<int>(r.size.width), height = static_cast<int>(r.size.height);
     // The packer consumes each resized frame before requesting the next one.
     // Even mixed crop sizes therefore need at most one scratch image.
     auto next = [&](size_t index) {
         const auto &item = batch[index];
-        auto view = item.image;
-        if (!seen.insert(item.id).second || view.format() != r.format ||
-            view.dtype() != batch.front().image.dtype()) {
-            throw std::invalid_argument("Duplicate request or unexpected pixel format");
-        }
-        const geo::Extent2 frame{uint32_t(view.cols()), uint32_t(view.rows())};
+        const geo::Extent2 frame{uint32_t(item.image.cols()), uint32_t(item.image.rows())};
+        const auto &w = item.crop;
+        auto view = w ? item.image.roi(w->x, w->y, w->width, w->height) : item.image;
         std::vector<pipe::MapStep> steps;
-        if (auto w = item.crop) {
-            view = view.roi(w->x, w->y, w->width, w->height);
+        if (w) {
             steps.push_back(
                 {1, pipe::crop_map(frame, {uint32_t(w->width), uint32_t(w->height)}, w->x, w->y)});
         }
@@ -115,7 +135,6 @@ Prepared prepare(const Recipe &r, std::span<const Request> batch, size_t limit,
                 {2, pipe::transform(view, resized, warp, r.sampling, pipe::Plane::color, stop)});
             view = resized.read();
         }
-        ids.push_back(item.id);
         predictions.push_back(
             {item.id, item.tile, pipe::Path(item.origin, frame, std::move(steps)), {}});
         return view;

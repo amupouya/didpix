@@ -4,6 +4,8 @@
 /// @brief Batched classification and element labels in either tensor order.
 
 #include <didpix/predict/score.hpp>
+#include <cstring>
+#include <stdexcept>
 
 namespace didpix::predict {
 /// Borrow a compact [rows,fields] matrix or its [fields,rows] transpose.
@@ -29,6 +31,20 @@ private:
     size_t rows_, fields_;
     bool transposed_;
 };
+
+inline float Matrix::at(size_t row, size_t field) const {
+    float x;
+    std::memcpy(&x, from(row, field).data(), sizeof(float));
+    return x;
+}
+
+inline std::span<const std::byte> Matrix::from(size_t row, size_t field) const {
+    if (row >= rows_ || field >= fields_) {
+        throw std::out_of_range("Prediction matrix index");
+    }
+    return data_.subspan(sizeof(float) *
+                         (transposed_ ? field * rows_ + row : row * fields_ + field));
+}
 
 struct Label {
     uint64_t id;

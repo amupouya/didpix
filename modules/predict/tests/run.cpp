@@ -151,4 +151,20 @@ TEST_F(Run, RejectsAmbiguityAndBudgetsBeforeDispatch) {
     EXPECT_ANY_THROW((void)run(w, {&item, 1}, {}, stop.get_token()));
     EXPECT_EQ(session->history().inferences, 0u);
 }
+
+TEST_F(Run, RejectNonadjacentDuplicatesWithoutReorderingValidRequests) {
+    Worker worker(*session, recipe, schema);
+    std::array batch{item, item, item};
+    batch[1].id = 2;
+    EXPECT_THROW((void)run(worker, batch), std::invalid_argument);
+    EXPECT_EQ(session->history().inferences, 0u);
+    batch[2].id = 3;
+    auto out = run(worker, batch);
+    ASSERT_EQ(out.images.size(), 3u);
+    EXPECT_EQ(out.images[0].id, 4u);
+    EXPECT_EQ(out.images[1].id, 2u);
+    EXPECT_EQ(out.images[2].id, 3u);
+    EXPECT_EQ(session->history().inferences, 1u);
+}
+
 } // namespace didpix::predict

@@ -56,15 +56,20 @@ std::vector<Detection> detect(Matrix rows, const Head &head, const Classes &clas
             if (!(index >= 0 && index < classes.size()) || index != std::floor(index)) {
                 throw std::invalid_argument("Invalid detection channel");
             }
-            scores.clear();
-            if (auto s = classes.resolve(static_cast<size_t>(index), rows.at(i, field))) {
-                scores.push_back(*s);
+            // A final row has at most one mapped class. Emit directly
+            // without materializing a ranked vector for every image.
+            if (auto score = classes.resolve(static_cast<size_t>(index), rows.at(i, field))) {
+                if (out.size() == limit) {
+                    throw std::length_error("Detection limit");
+                }
+                out.push_back({i, geometry(rows, i, head), *score});
             }
-        } else {
-            double weight = head.objectness ? probability(rows.at(i, field), *head.objectness) : 1;
-            classes.rank_bytes(rows.from(i, field + head.objectness.has_value()), scores, head.top,
-                               weight, rows.stride());
+            continue;
         }
+        const double weight =
+            head.objectness ? probability(rows.at(i, field), *head.objectness) : 1;
+        classes.rank_bytes(rows.from(i, field + head.objectness.has_value()), scores, head.top,
+                           weight, rows.stride());
         // Padded rows below the threshold need not contain valid boxes.
         if (scores.empty()) {
             continue;

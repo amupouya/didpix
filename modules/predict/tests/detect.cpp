@@ -31,4 +31,20 @@ TEST(Detect, RotatedFinalOutputChecksClassAndGeometry) {
     f[2] = -1;
     EXPECT_THROW((void)detect(m, h, c), std::invalid_argument);
 }
+
+TEST(Detect, FinalTransposedRowsCheckChannelsBeforeSkippingPadding) {
+    Classes labels(ann::Schema(1, {{3, "object"}}), {{3, .5}}, Activation::probability);
+    std::array values{0.f, 1.f, 0.f, 2.f, 0.f, 10.f, 0.f, 12.f, 0.f, .5f, 0.f, 0.f};
+    const Matrix rows(values, 2, 6, true);
+    const Head head{Format::xyxy, true};
+    auto result = detect(rows, head, labels, 1);
+    ASSERT_EQ(result.size(), 1u);
+    EXPECT_EQ(result[0].row, 1u);
+    EXPECT_EQ(std::get<geo::XYXY>(result[0].box), (geo::XYXY{1, 2, 10, 12}));
+    EXPECT_THROW((void)detect(rows, head, labels, 0), std::length_error);
+    values[10] = .25f;
+    EXPECT_THROW((void)detect(rows, head, labels), std::invalid_argument);
+    EXPECT_THROW((void)rows.at(2, 0), std::out_of_range);
+    EXPECT_THROW((void)rows.at(0, 6), std::out_of_range);
+}
 } // namespace didpix::predict

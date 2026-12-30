@@ -28,12 +28,12 @@ std::vector<Image> decode(const model::Result &result, std::span<const uint64_t>
         return {};
     }
     tensor::checkpoint(stop);
-    auto bytes = tensor::compact_size(shape).bytes(tensor::DType::f32);
     std::vector<float> scratch;
     std::span<const std::byte> data;
     if (!quant && view.dtype() == tensor::DType::f32 && view.layout().compact()) {
         data = view.flat();
     } else {
+        const auto bytes = tensor::compact_size(shape).bytes(tensor::DType::f32);
         if (bytes > detector.max_scratch_bytes) {
             throw std::length_error("Decode workspace limit");
         }
@@ -43,15 +43,15 @@ std::vector<Image> decode(const model::Result &result, std::span<const uint64_t>
     }
     std::vector<Image> images;
     images.reserve(ids.size());
+    const auto image_bytes = data.size() / ids.size();
     auto remaining = detector.max_detections;
     for (auto id : ids) {
         tensor::checkpoint(stop);
-        auto detections =
-            detect(Matrix(rows, fields, detector.transposed, data.first(bytes / ids.size())),
-                   detector.head, classes, remaining, stop);
+        auto detections = detect(Matrix(rows, fields, detector.transposed, data.first(image_bytes)),
+                                 detector.head, classes, remaining, stop);
         remaining -= detections.size();
         images.push_back({id, std::move(detections)});
-        data = data.subspan(bytes / ids.size());
+        data = data.subspan(image_bytes);
     }
     return images;
 }

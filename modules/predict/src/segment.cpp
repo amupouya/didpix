@@ -74,6 +74,18 @@ mask::Runs restore_mask(const mask::Runs &model, const pipe::Path &path, mask::W
         throw std::invalid_argument("Expected a nonempty planar mask");
     }
     const auto in = path.input(), out = path.output();
+    if (path.steps().empty() && s.width == in.width && s.height == in.height) {
+        // With identical grids every source center selects its own cell.
+        // Clip the canonical spans directly, retaining source coordinates.
+        mask::Builder result(s, max_runs);
+        if (window.begin.x == window.end.x || window.begin.y == window.end.y ||
+            window.begin.z == window.end.z) {
+            (void)mask::extent(s, window);
+        } else {
+            mask::scan(model, window, [&](mask::Run run) { result.append(run); }, stop);
+        }
+        return std::move(result).finish();
+    }
     return scan({in.width, in.height}, window, max_runs, stop, [&](auto x, auto y, auto) {
         auto p = path.forward({x + .5, y + .5});
         if (!p) {

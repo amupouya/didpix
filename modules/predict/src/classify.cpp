@@ -1,7 +1,6 @@
 #include <didpix/predict/classify.hpp>
 
 #include <stdexcept>
-#include <cstring>
 
 namespace didpix::predict {
 Matrix::Matrix(std::span<const float> data, size_t rows, size_t fields, bool transposed)
@@ -13,20 +12,6 @@ Matrix::Matrix(size_t rows, size_t fields, bool transposed, std::span<const std:
         data.size() / sizeof(float) / fields != rows) {
         throw std::invalid_argument("Invalid prediction matrix shape");
     }
-}
-
-float Matrix::at(size_t row, size_t field) const {
-    float x;
-    std::memcpy(&x, from(row, field).data(), sizeof(float));
-    return x;
-}
-
-std::span<const std::byte> Matrix::from(size_t row, size_t field) const {
-    if (row >= rows_ || field >= fields_) {
-        throw std::out_of_range("Prediction matrix index");
-    }
-    return data_.subspan(sizeof(float) *
-                         (transposed_ ? field * rows_ + row : row * fields_ + field));
 }
 
 std::vector<Label> classify(Matrix values, std::span<const uint64_t> ids, const Classes &classes,
