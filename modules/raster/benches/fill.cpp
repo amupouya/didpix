@@ -14,6 +14,6 @@ void FillRectangle(benchmark::State &state) {
     });
 }
 
-BENCHMARK(FillRectangle)->Arg(64)->Arg(4096);
+BENCHMARK(FillRectangle)->Arg(64)->Arg(4096)->Arg(65536);
 } // namespace
 } // namespace didpix::raster
