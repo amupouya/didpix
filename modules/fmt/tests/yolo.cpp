@@ -115,6 +115,36 @@ TEST(Yolo, StableCorrespondenceAndSparseClassRoundTrip) {
     EXPECT_EQ(back.boxes.at(0), std::get<geo::XYXY>(box));
 }
 
+TEST(Yolo, NormalizedEdgesStayInsideWithoutClippingInvalidSources) {
+    auto k = key;
+    k.sidecars.push_back({1, 7});
+    const Classes order({7});
+    // 0.4 rounds above twice the clearance of the rounded center 0.8.
+    ann::Geometry geometry = geo::XYXY{60, 30, 100, 50};
+    Object row{subject, 7, geometry};
+    row.identity_map = k.sidecars.front();
+    auto out = prepare(k, {}, {&row, 1}, order, {100, 50});
+    ASSERT_TRUE(out.check().ready());
+    std::string text;
+    (void)out.write(k, [&](auto bytes) {
+        text.append(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+    });
+    const auto batch = yolo_txt::read(source(text));
+    ASSERT_EQ(batch.boxes.size(), 1u);
+    const auto b = batch.boxes.front();
+    EXPECT_DOUBLE_EQ(b.cx, .8);
+    EXPECT_DOUBLE_EQ(b.cy, .8);
+    EXPECT_LE(b.w, 2 * (1 - b.cx));
+    EXPECT_LE(b.h, 2 * (1 - b.cy));
+    EXPECT_NEAR((b.cx - b.w / 2) * 100, 60, 1e-12);
+    EXPECT_NEAR((b.cy - b.h / 2) * 50, 30, 1e-12);
+
+    geometry = geo::XYXY{60, 30, 100.001, 50};
+    Object outside{subject, 7, geometry};
+    outside.identity_map = k.sidecars.front();
+    EXPECT_FALSE(prepare(k, {}, {&outside, 1}, order, {100, 50}).check().ready());
+}
+
 TEST(Yolo, NoImplicitBoundsOrCrowdLoss) {
     auto another = subject;
     another.object->id = 10;

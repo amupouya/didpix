@@ -16,6 +16,19 @@ void frame(geo::Size2 extent) {
     }
 }
 
+// For an interval ending at the frame edge the exact normalized length
+// is 2*(1-center). Independent rounding of length and center can violate
+// that equality. Round the length inward only for an exact edge contact.
+// Leave out-of-frame source coordinates to the strict label validator.
+void preserve_edges(geo::XYXY pixels, geo::Size2 extent, geo::CXCYWH &box) {
+    if (pixels.x1 >= 0 && pixels.x2 == extent.width) {
+        box.w = std::min(box.w, 2 * (1 - box.cx));
+    }
+    if (pixels.y1 >= 0 && pixels.y2 == extent.height) {
+        box.h = std::min(box.h, 2 * (1 - box.cy));
+    }
+}
+
 bool simple(std::span<const geo::Point2> points, geo::Polygon &scratch) {
     scratch.shell.assign(points.begin(), points.end());
     return geo::validate(geo::PolyView(&scratch, 1)).issue == geo::PolyIssue::none;
@@ -289,7 +302,11 @@ Export prepare(ExportKey key, yolo_txt::Grammar grammar, std::span<const Object>
         auto n = std::min(scratch.size(), boxes.size() - i);
         auto tmp = std::span(scratch).first(n);
         geo::convert(std::span(boxes).subspan(i, n), tmp);
-        geo::normalize(tmp, extent, std::span(batch.boxes).subspan(i, n));
+        auto normalized = std::span(batch.boxes).subspan(i, n);
+        geo::normalize(tmp, extent, normalized);
+        for (size_t j = 0; j < n; ++j) {
+            preserve_edges(boxes[i + j], extent, normalized[j]);
+        }
     }
     auto options = limits;
     options.examples = objects.size();
