@@ -9,10 +9,13 @@ didpix_library(apps.augmentor
         include/didpix/apps/augmentor.hpp
         include/didpix/apps/augmentor/recipe.hpp
         include/didpix/apps/augmentor/sample.hpp
+        include/didpix/apps/augmentor/replay.hpp
     SOURCES
         src/recipe.cpp
         src/sample.cpp
+        src/replay.cpp
     TESTS
         tests/recipe.cpp
         tests/sample.cpp
+        tests/replay.cpp
 )
