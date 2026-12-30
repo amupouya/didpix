@@ -1,0 +1,6 @@
+#pragma once
+
+/// @file
+/// @brief Inspect ONNX artifacts offline and explicitly request bounded trials.
+
+#include <didpix/apps/inspector/artifact.hpp>
