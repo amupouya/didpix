@@ -6,8 +6,8 @@ the result through a terminal, an API or an editor. The host application owns
 project persistence, including autosave, conflict checks against saved revisions
 and recovery after a restart. Workflows accept inputs in memory.
 
-**Status · dev** — Explorer, Doctor, Converter, Splitter, Cleaner, Annotator, Review and Evaluator are C++20 libraries.
-The other 8 tools have dependency declarations only.
+**Status · dev** — Explorer, Doctor, Converter, Splitter, Cleaner, Annotator, Review, Evaluator and Playground are C++20 libraries.
+The other 7 tools have dependency declarations only.
 
 ## Explorer
 
@@ -382,6 +382,61 @@ underlying predictions or labels stayed fixed. The host owns model
 execution, split provenance, label edits, persistence and presentation.
 Undefined metrics carry a reason. These protocols make no claim of
 external evaluator parity.
+
+## Playground
+
+Link `didpix::apps.playground` and include `<didpix/apps/playground.hpp>`.
+For a selective build set `DIDPIX_COMPONENTS=apps.playground`.
+
+Equalizing just the last two pixels of this image maps the value 1 to 0.
+Using all four pixels maps it to 128. The example explicitly allows a local
+approximation, measures the discrepancy and replays the saved revision at
+full resolution. Exact previews are the default.
+
+```cpp
+#include <didpix/apps/playground.hpp>
+#include <array>
+
+int main() {
+    namespace pg = didpix::apps::playground;
+    using namespace didpix;
+    std::array<std::uint8_t, 4> pixels{0, 0, 1, 2};
+    img::View image({std::as_bytes(std::span(pixels)), img::DType::u8,
+                     tensor::Layout({1, 4})}, img::Format::gray);
+    pg::Original original{{{3, 5}, 1}, image};
+    pg::Recipe recipe({7, 1}, {{1, pg::Effect{didpix::pipe::Equalize{}}}});
+    pg::Preview preview(recipe, original, {2, 0, 2, 1}, true);
+    auto delta = pg::diff(preview, original);
+    auto full = pg::output(preview, original);
+    return delta.changed == 1 && full.image().row(0)[2] == std::byte{128} ? 0 : 1;
+}
+```
+
+| Family | Responsibility |
+| --- | --- |
+| [Recipe](playground/include/didpix/apps/playground/recipe.hpp) | Edit an immutable sequence by stable stage ID, including order and enabled state. |
+| [Plan](playground/include/didpix/apps/playground/plan.hpp) | Check enabled operations, dimensions and formats. Size two alternating pixel buffers. |
+| [Run](playground/include/didpix/apps/playground/run.hpp) | Inspect a prefix or the complete run, including placements and effective thresholds. |
+| [Preview](playground/include/didpix/apps/playground/preview.hpp) | Expand a requested region by the accumulated filter radius. Preserve the sampling grid for warps. |
+| [Diff](playground/include/didpix/apps/playground/diff.hpp) | Measure the maximum absolute channel difference per pixel and report the mean, peak and count above tolerance. |
+| [Labels](playground/include/didpix/apps/playground/labels.hpp) | Track retained geometry, disconnected paths and losses through each placement. |
+| [Spatial](playground/include/didpix/apps/playground/spatial.hpp) | Move points, labels and cameras. Clip display points and trace sampled voxels to their contributors. |
+| [Align](playground/include/didpix/apps/playground/align.hpp) | Resolve sensor histories, project points and retain the source pixel for registered depth. |
+| [Preset](playground/include/didpix/apps/playground/preset.hpp) | Save and reopen a versioned DPPLAY text sequence with explicit limits. |
+| [Export](playground/include/didpix/apps/playground/export.hpp) | Emit a shape-checked Python function for supported NumPy and OpenCV operations. |
+| [Batch](playground/include/didpix/apps/playground/batch.hpp) | Process host-supplied originals in order with per-item failure reporting and cancellation. |
+| [Output](playground/include/didpix/apps/playground/output.hpp) | Check source identity and layout, reject aliased preview storage and replay from the original. |
+
+The host binds a dataset key and revision to unchanged source pixels, supplies
+folder entries, renders views and writes results. Workspace limits cover live
+image and tensor buffers. Budget separately for source storage, provider
+scratch space and retained results. A callback view expires on return.
+
+Python export expects the declared channel order and a grayscale HW or color
+HWC array. Letterboxing, projective warps and conversions involving derived
+color spaces require native conventions. An unsupported step returns its ID
+and reason and suppresses the entire program. Save the preset to retain the
+original sampling, color and normalization parameters.
 
 ## Tool catalog
 
