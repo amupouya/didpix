@@ -15,6 +15,7 @@ didpix_library(apps.evaluator
         include/didpix/apps/evaluator/confusion.hpp
         include/didpix/apps/evaluator/segment.hpp
         include/didpix/apps/evaluator/depth.hpp
+        include/didpix/apps/evaluator/pose.hpp
     SOURCES
         src/roster.cpp
         src/protocol.cpp
@@ -24,6 +25,7 @@ didpix_library(apps.evaluator
         src/confusion.cpp
         src/segment.cpp
         src/depth.cpp
+        src/pose.cpp
     TESTS
         tests/roster.cpp
         tests/protocol.cpp
@@ -33,4 +35,5 @@ didpix_library(apps.evaluator
         tests/confusion.cpp
         tests/segment.cpp
         tests/depth.cpp
+        tests/pose.cpp
 )
