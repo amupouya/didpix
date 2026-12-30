@@ -1,4 +1,5 @@
 #include <didpix/pipe/run.hpp>
+#include <algorithm>
 #include <cstring>
 #include <exception>
 #include <system_error>
@@ -111,25 +112,34 @@ struct Block {
     std::optional<Placement> placement;
 };
 
-// Mutable storage belongs to one invocation. The plan and kernels can be
-// reused concurrently, and only retained blocks survive successful delivery.
-struct Workspace {
+// Keep feed addresses, dynamic extents and placements local to this call.
+// Nothing from a failed kernel is observable by the next job.
+struct Frame {
     const Plan &plan;
     std::vector<const Feed *> sources;
     std::vector<Block> blocks;
-    std::vector<std::byte> scratch;
     std::vector<Read> inputs;
     std::vector<Write> outputs;
 
-    Workspace(const Plan &plan, std::span<const Feed> feeds, std::stop_token stop)
-        : plan(plan), sources(plan.sources().size()), scratch(plan.scratch()) {
+    Frame(const Plan &plan, std::span<const Feed> feeds,
+          std::vector<std::shared_ptr<std::vector<std::byte>>> &storage, std::stop_token stop)
+        : plan(plan), sources(plan.sources().size()) {
         for (size_t i = 0; i < feeds.size(); ++i) {
             sources[plan.selection().sources[i]] = &feeds[i];
         }
-        blocks.reserve(plan.blocks().size());
-        for (auto bytes : plan.blocks()) {
+        const auto sizes = plan.blocks();
+        storage.resize(sizes.size());
+        blocks.reserve(sizes.size());
+        for (size_t i = 0; i < sizes.size(); ++i) {
             poll(stop);
-            blocks.push_back({std::make_shared<std::vector<std::byte>>(bytes), {}, {}});
+            auto &bytes = storage[i];
+            if (!bytes || bytes->size() != sizes[i]) {
+                bytes.reset();
+                bytes = std::make_shared<std::vector<std::byte>>(sizes[i]);
+            } else {
+                std::ranges::fill(*bytes, std::byte{});
+            }
+            blocks.push_back({bytes, {}, {}});
         }
     }
 
@@ -253,6 +263,23 @@ Recording Runner::resolve(RunKey key, const DrawValue &draw, const SkipStage &sk
 
 Result Runner::run(std::span<const Feed> inputs, const RunKey &request, const Recording &record,
                    ReplayMode mode, TraceLimits trace, std::stop_token stop) const {
+    Workspace workspace;
+    return run_with(workspace, inputs, request, record, mode, std::move(trace), stop);
+}
+
+Result Runner::run_with(Workspace &workspace, std::span<const Feed> inputs, const RunKey &request,
+                        const Recording &record, ReplayMode mode, TraceLimits trace,
+                        std::stop_token stop) const {
+    if (workspace.active_.test_and_set(std::memory_order_acquire)) {
+        throw std::logic_error("Pipeline workspace is busy");
+    }
+
+    struct Release {
+        std::atomic_flag &active;
+
+        ~Release() { active.clear(std::memory_order_release); }
+    } release{workspace.active_};
+
     poll(stop);
     validate_feeds(plan_, inputs, request);
     const auto reuse = record.match(request, mode, {.stop = stop});
@@ -264,7 +291,8 @@ Result Runner::run(std::span<const Feed> inputs, const RunKey &request, const Re
         result.stages.push_back({stages_[i].adapter.node, Status::pending});
     }
 
-    Workspace work(plan_, inputs, stop);
+    workspace.scratch_.assign(plan_.scratch(), std::byte{});
+    Frame work(plan_, inputs, workspace.storage_, stop);
     for (size_t i = 0; i < stages_.size(); ++i) {
         const auto &step = plan_.steps()[i];
         const auto &node = plan_.graph().recipe().nodes[step.node];
@@ -273,7 +301,7 @@ Result Runner::run(std::span<const Feed> inputs, const RunKey &request, const Re
             poll(stop);
             work.prepare(step, node);
             Call call{work.inputs, work.outputs,
-                      std::span(work.scratch).first(step.descriptor.scratch), choices, stop};
+                      std::span(workspace.scratch_).first(step.descriptor.scratch), choices, stop};
             if (choices.skipped) {
                 bypass(stages_[i].bypass, call);
             } else {
@@ -290,6 +318,12 @@ Result Runner::run(std::span<const Feed> inputs, const RunKey &request, const Re
     for (auto index : plan_.selection().outputs) {
         poll(stop);
         result.outputs.push_back(work.product(index));
+        // Even a weak observer may lock delivered storage later. Remove it
+        // from the workspace before releasing the call's exclusive access.
+        const auto slot = plan_.graph().output(index);
+        if (slot.node) {
+            workspace.storage_[plan_.buffer(slot).block].reset();
+        }
     }
     return result;
 }

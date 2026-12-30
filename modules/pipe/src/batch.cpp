@@ -34,8 +34,8 @@ size_t slot_bytes(const Plan &plan, const TraceLimits &trace) {
     return bytes;
 }
 
-Receipt execute(const Runner &runner, const Job &job, const TraceLimits &trace,
-                std::stop_token stop) {
+Receipt execute(const Runner &runner, Workspace &workspace, const Job &job,
+                const TraceLimits &trace, std::stop_token stop) {
     if (stop.stop_requested()) {
         return {job.id, job.time, Delivery::cancelled};
     }
@@ -44,8 +44,8 @@ Receipt execute(const Runner &runner, const Job &job, const TraceLimits &trace,
     }
     const auto &request = *job.request;
     try {
-        auto result =
-            runner.run(request.feeds, request.key, request.record, request.mode, trace, stop);
+        auto result = runner.run_with(workspace, request.feeds, request.key, request.record,
+                                      request.mode, trace, stop);
         return {job.id, job.time, Delivery::produced, std::make_unique<Result>(std::move(result))};
     } catch (...) {
         const auto status = stop.stop_requested() ? Delivery::cancelled : Delivery::failed;
@@ -133,8 +133,9 @@ void process(const Runner &runner, std::span<const Job> jobs, const Sink &sink,
              const BatchLimits &limits, std::stop_token stop, BatchReport &report) {
     const size_t workers = std::min(limits.workers, report.capacity);
     if (workers == 1) {
+        Workspace workspace;
         for (const auto &job : jobs) {
-            deliver(execute(runner, job, limits.trace, stop), sink, report);
+            deliver(execute(runner, workspace, job, limits.trace, stop), sink, report);
         }
         return;
     }
@@ -147,9 +148,10 @@ void process(const Runner &runner, std::span<const Job> jobs, const Sink &sink,
     try {
         for (size_t i = 0; i < workers; ++i) {
             pool.emplace_back([&] {
+                Workspace workspace;
                 while (auto index = queue.claim()) {
-                    queue.publish(*index,
-                                  execute(runner, jobs[*index], limits.trace, cancel.get_token()));
+                    queue.publish(*index, execute(runner, workspace, jobs[*index], limits.trace,
+                                                  cancel.get_token()));
                 }
             });
         }

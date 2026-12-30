@@ -9,6 +9,7 @@
 #include <didpix/pipe/replay.hpp>
 #include <didpix/pipe/spatial.hpp>
 #include <didpix/pipe/trace.hpp>
+#include <atomic>
 #include <functional>
 #include <memory>
 
@@ -90,6 +91,15 @@ struct RunError : std::runtime_error {
 using DrawValue = std::function<Choice(const StageKey &, DrawSpec, Sampler &)>;
 using SkipStage = std::function<bool(const StageKey &, std::span<const Draw>)>;
 
+/// Reuse temporary blocks across synchronous calls. Never retains feed
+/// pointers, replay state or delivered storage. One active call per workspace.
+class Workspace {
+    friend class Runner;
+    std::atomic_flag active_{};
+    std::vector<std::byte> scratch_;
+    std::vector<std::shared_ptr<std::vector<std::byte>>> storage_;
+};
+
 class Runner {
 public:
     /// Bind each active stage once. Kernels shared between workers must be reentrant.
@@ -109,6 +119,13 @@ public:
                              const Recording &record, ReplayMode mode = ReplayMode::exact,
                              TraceLimits trace = {.mode = TraceMode::off},
                              std::stop_token stop = {}) const;
+
+    /// Borrow worker-local storage. Retained products are independent of it.
+    [[nodiscard]] Result run_with(Workspace &workspace, std::span<const Feed> inputs,
+                                  const RunKey &request, const Recording &record,
+                                  ReplayMode mode = ReplayMode::exact,
+                                  TraceLimits trace = {.mode = TraceMode::off},
+                                  std::stop_token stop = {}) const;
 
 private:
     Plan plan_;

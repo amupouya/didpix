@@ -43,6 +43,52 @@ Runner fork(Kernel first) {
 
 } // namespace
 
+TEST(Run, ReuseOnlyPrivateBlocksAcrossSuccessAndFailure) {
+    Workspace workspace;
+    const Recording record(key, {{0, false, {}}, {1, false, {}}, {2, false, {}}});
+    const std::array input{std::byte{3}};
+    const std::array feeds{Feed{0, {3, 1}, byte, input}};
+    const std::byte *scratch = nullptr, *intermediate = nullptr;
+    size_t calls = 0;
+    auto runner = fork([&](Call call) {
+        if (calls == 0) {
+            scratch = call.scratch.data();
+            intermediate = call.outputs[0].bytes.data();
+        }
+        EXPECT_EQ(call.scratch.data(), scratch);
+        EXPECT_EQ(call.outputs[0].bytes.data(), intermediate);
+        EXPECT_EQ(call.scratch[0], std::byte{});
+        EXPECT_EQ(call.outputs[0].bytes[0], std::byte{});
+        call.scratch[0] = std::byte{42};
+        call.outputs[0].bytes[0] = std::byte(++calls);
+        if (calls == 2) {
+            throw std::runtime_error("Partial stage");
+        }
+    });
+    const auto first = runner.run_with(workspace, feeds, key, record);
+    EXPECT_THROW((void)runner.run_with(workspace, feeds, key, record), RunError);
+    const auto last = runner.run_with(workspace, feeds, key, record);
+    EXPECT_EQ(first.outputs[0].bytes()[0], std::byte{2});
+    EXPECT_EQ(last.outputs[0].bytes()[0], std::byte{4});
+    EXPECT_NE(first.outputs[0].storage, last.outputs[0].storage);
+}
+
+TEST(Run, ReentrantUseIsRejectedWithoutPoisoningTheWorker) {
+    Workspace workspace;
+    const Recording record(key, {{0, false, {}}, {1, false, {}}, {2, false, {}}});
+    const std::array input{std::byte{3}};
+    const std::array feeds{Feed{0, {3, 1}, byte, input}};
+    const auto other = fork([](Call) { FAIL(); });
+    const auto runner = fork([&](Call call) {
+        EXPECT_THROW((void)other.run_with(workspace, feeds, key, record), std::logic_error);
+        call.outputs[0].bytes[0] = std::byte{9};
+    });
+    for (int i = 0; i < 2; ++i) {
+        auto result = runner.run_with(workspace, feeds, key, record);
+        EXPECT_EQ(result.outputs[1].bytes()[0], std::byte{10});
+    }
+}
+
 TEST(Run, SharedStageExecutesOnceAndSkippedBranchUsesExplicitBypass) {
     int calls = 0;
     auto runner = fork([&](Call call) {
