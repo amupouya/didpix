@@ -12,3 +12,4 @@
 #include <didpix/apps/inference/tiles.hpp>
 #include <didpix/apps/inference/compare.hpp>
 #include <didpix/apps/inference/overlay.hpp>
+#include <didpix/apps/inference/spatial.hpp>

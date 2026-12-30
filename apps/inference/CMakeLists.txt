@@ -3,7 +3,7 @@ didpix_declare(apps.inference media predict data scene ann img)
 
 didpix_library(apps.inference
     PUBLIC
-        media.seq media.video media.live media.image media.time img.view scene.sync predict.run
+        media.seq media.video media.live media.image media.time img.view scene.sync scene.calib predict.run
         predict.nms predict.spatial predict.proposal ann.proposal
     HEADERS
         include/didpix/apps/inference.hpp
@@ -16,6 +16,7 @@ didpix_library(apps.inference
         include/didpix/apps/inference/tiles.hpp
         include/didpix/apps/inference/compare.hpp
         include/didpix/apps/inference/overlay.hpp
+        include/didpix/apps/inference/spatial.hpp
     SOURCES
         src/source.cpp
         src/sample.cpp
@@ -26,6 +27,7 @@ didpix_library(apps.inference
         src/tiles.cpp
         src/compare.cpp
         src/overlay.cpp
+        src/spatial.cpp
         tests/fixture.hpp
     TESTS
         tests/source.cpp
@@ -37,4 +39,5 @@ didpix_library(apps.inference
         tests/tiles.cpp
         tests/compare.cpp
         tests/overlay.cpp
+        tests/spatial.cpp
 )
