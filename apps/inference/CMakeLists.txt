@@ -25,6 +25,7 @@ didpix_library(apps.inference
         src/stream.cpp
         src/timing.cpp
         src/run.cpp
+        src/dispatch.hpp
         src/tune.cpp
         src/tiles.cpp
         src/compare.cpp

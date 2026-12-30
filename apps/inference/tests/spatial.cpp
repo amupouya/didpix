@@ -35,4 +35,27 @@ TEST(Spatial, VersionedLidarBoxesLandInTheCameraFrame) {
     EXPECT_FALSE(map_boxes({row, 1, 9}, p->classes, predict::Anchor::center, obs[0], a, obs[1], b));
 }
 
+TEST(Spatial, PreserveQueryMajorOrderAcrossChunkAndTail) {
+    scene::Rig rig(
+        {scene::Series({1, 1, scene::Kind::camera, {1}}, std::array{scene::Sample{1, 10}}),
+         scene::Series({1, 2, scene::Kind::depth, {2}}, {})});
+    std::vector<scene::Query> queries;
+    for (int i = 0; i < 1027; ++i) {
+        queries.push_back({0, i, 0});
+    }
+    const auto out = spatial(rig, queries);
+    ASSERT_EQ(out.size(), 2054u);
+    for (size_t i = 0; i < queries.size(); ++i) {
+        EXPECT_EQ(out[2 * i].query.time, queries[i].time);
+        EXPECT_EQ(out[2 * i].match.sensor, 1u);
+        EXPECT_EQ(out[2 * i].state, i == 10 ? Availability::ready : Availability::time_gap);
+        EXPECT_EQ(out[2 * i + 1].query.time, queries[i].time);
+        EXPECT_EQ(out[2 * i + 1].state, Availability::missing);
+    }
+    EXPECT_TRUE(spatial(rig, {}).empty());
+    std::stop_source stop;
+    stop.request_stop();
+    EXPECT_THROW((void)spatial(rig, queries, 2054, stop.get_token()), std::runtime_error);
+}
+
 } // namespace didpix::apps::inference

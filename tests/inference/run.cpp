@@ -58,6 +58,28 @@ TEST_F(Workflow, RetainedTileEvidenceMapsBackToTheOriginalPixels) {
     EXPECT_EQ(delivery.items.at(0).proposal.state(), ann::Disposition::suggested);
 }
 
+TEST_F(Workflow, TiledTailUsesTheSameWindowsAndOneSession) {
+    std::vector<uint8_t> rgb(11 * 7 * 3, 128);
+    img::View frame{{std::as_bytes(std::span(rgb)), img::DType::u8, tensor::Layout({7, 11, 3})},
+                    img::Format::rgb};
+    const app::Grid grid{2, 2, 1, 1};
+    const auto expected = app::tiles(key, frame, grid);
+    const auto result = app::tiled(cpu.worker, key, frame, grid, {}, {.items = 13});
+    ASSERT_EQ(result.windows.size(), 60u);
+    ASSERT_EQ(result.regions.size(), 60u);
+    EXPECT_EQ(result.batches.size(), 5u);
+    EXPECT_EQ(cpu.session.history().inferences, 5u);
+    for (size_t i = 0; i < 60; ++i) {
+        EXPECT_EQ(result.windows[i], *expected[i].crop);
+        EXPECT_EQ(result.regions[i].tile, i + 1);
+        EXPECT_DOUBLE_EQ(result.regions[i].score.value, .5);
+        const auto x = double(i % 10), y = double(i / 10);
+        EXPECT_EQ(result.regions[i].bounds, (geo::XYXY{x, y, x + 2, y + 2}));
+    }
+    EXPECT_THROW((void)app::tiled(cpu.worker, key, frame, grid, {}, {.items = 0}),
+                 std::invalid_argument);
+}
+
 TEST_F(Workflow, RejectsPartialMosaicsAndMismatchedCrops) {
     EXPECT_THROW((void)app::tiled(cpu.worker, key, image, {2, 2}, {}, {.capture = true}),
                  std::invalid_argument);

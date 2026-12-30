@@ -34,4 +34,20 @@ TEST(Run, SavedGeometryMustRemainInItsSourceSupport) {
     EXPECT_THROW((void)restore(profile, test::schema(), b.keys, b.predictions),
                  std::invalid_argument);
 }
+
+TEST(Run, UnorderedSavedIdsRetainFrameOrderAndMustStillBeUnique) {
+    auto b = test::saved();
+    auto item = b.predictions.front();
+    auto next = item;
+    next.id = 4;
+    auto last = item;
+    last.id = 2;
+    std::vector<Key> keys(3, b.keys.front());
+    const auto restored = restore(*b.profile, test::schema(), keys, {item, next, last});
+    EXPECT_EQ(restored.predictions[1].id, 4u);
+    EXPECT_EQ(restored.predictions[2].id, 2u);
+    EXPECT_THROW((void)restore(*b.profile, test::schema(), keys, {item, next, item}),
+                 std::invalid_argument);
+}
+
 } // namespace didpix::apps::inference

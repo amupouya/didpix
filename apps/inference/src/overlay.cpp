@@ -1,11 +1,18 @@
 #include <didpix/apps/inference/overlay.hpp>
 #include <cmath>
+#include <algorithm>
 
 namespace didpix::apps::inference {
 
 Overlay overlay(Key key, std::span<const predict::Region> rows, std::span<const size_t> selected,
                 size_t limit, std::stop_token stop) {
     Overlay out{key, {}, {}, {}};
+    // A box contributes four vertices. Complex outlines can still grow
+    // these buffers within the public vertex limit.
+    const auto count = std::min(selected.size(), limit / 4);
+    out.marks.reserve(count);
+    out.contours.reserve(count);
+    out.vertices.reserve(count * 4);
     auto append = [&](const auto &points, bool hole) {
         if (points.size() < 3) {
             throw std::invalid_argument("Incomplete overlay contour");

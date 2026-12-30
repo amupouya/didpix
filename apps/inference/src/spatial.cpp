@@ -1,4 +1,5 @@
 #include <didpix/apps/inference/spatial.hpp>
+#include <algorithm>
 
 namespace didpix::apps::inference {
 
@@ -13,15 +14,25 @@ std::vector<Observation> spatial(const scene::Rig &rig, std::span<const scene::Q
     }
     std::vector<Observation> result;
     result.reserve(queries.size() * streams.size());
-    std::vector<scene::Match> matches(streams.size());
-    for (const auto &q : queries) {
-        rig.sync({&q, 1}, matches, stop);
-        for (const auto &m : matches) {
-            const auto state = m.record        ? Availability::ready
-                               : m.distance_ns ? Availability::time_gap
-                                               : Availability::missing;
-            result.push_back({streams.front().sensor().scene, q, m, state});
+    // Keep complete rigs together. One provider call validates the whole
+    // chunk, with bounded scratch even for long recordings.
+    const auto sensors = streams.size();
+    const auto capacity = std::min(queries.size(), std::max<size_t>(1, 1024 / sensors));
+    std::vector<scene::Match> matches(capacity * sensors);
+    while (!queries.empty()) {
+        const auto chunk = queries.first(std::min(capacity, queries.size()));
+        auto active = std::span(matches).first(chunk.size() * sensors);
+        rig.sync(chunk, active, stop);
+        for (const auto &q : chunk) {
+            for (const auto &m : active.first(sensors)) {
+                const auto state = m.record        ? Availability::ready
+                                   : m.distance_ns ? Availability::time_gap
+                                                   : Availability::missing;
+                result.push_back({streams.front().sensor().scene, q, m, state});
+            }
+            active = active.subspan(sensors);
         }
+        queries = queries.subspan(chunk.size());
     }
     return result;
 }

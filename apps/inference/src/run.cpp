@@ -1,6 +1,6 @@
 #include <didpix/apps/inference/run.hpp>
 #include <algorithm>
-#include <set>
+#include "dispatch.hpp"
 
 namespace didpix::apps::inference {
 
@@ -10,28 +10,26 @@ size_t run(const predict::Worker &w, std::span<const Job> jobs, const Delivery &
         throw std::invalid_argument("Invalid batch sink or capacity");
     }
     auto profile = std::make_shared<const predict::Profile>(w.profile());
-    std::vector<predict::Request> requests;
-    requests.reserve(std::min(jobs.size(), budget.items));
-    size_t done = 0;
-    while (done < jobs.size() && !stop.stop_requested()) {
-        requests.clear();
-        std::vector<Key> keys;
-        const auto count = std::min(budget.items, jobs.size() - done);
-        keys.reserve(count);
-        for (auto &job : jobs.subspan(done, count)) {
-            keys.push_back(job.key);
-            requests.push_back({done + keys.size(),
-                                {job.key.source, job.key.revision},
-                                job.pixels,
-                                job.tile,
-                                job.crop});
+    auto prepare = [&](std::vector<predict::Request> &batch, size_t first, size_t count) {
+        batch.clear();
+        for (const auto &job : jobs.subspan(first, count)) {
+            batch.push_back({first + batch.size() + 1,
+                             {job.key.source, job.key.revision},
+                             job.pixels,
+                             job.tile,
+                             job.crop});
         }
-        auto output = predict::run(w, requests, budget, stop);
+    };
+    auto receive = [&](size_t first, predict::Execution &&output) {
+        std::vector<Key> keys;
+        keys.reserve(output.images.size());
+        for (const auto &job : jobs.subspan(first, output.images.size())) {
+            keys.push_back(job.key);
+        }
         deliver({profile, std::move(keys), std::move(output.images), timing(output),
                  std::move(output.trace)});
-        done += count;
-    }
-    return done;
+    };
+    return detail::dispatch(w, jobs.size(), prepare, receive, budget, stop);
 }
 
 Batch restore(predict::Profile profile, const ann::Schema &schema, std::vector<Key> keys,
@@ -46,7 +44,7 @@ Batch restore(predict::Profile profile, const ann::Schema &schema, std::vector<K
     }
     (void)stages.work();
     predict::validate(profile, schema);
-    std::set<uint64_t> ids;
+    bool ordered = true;
     for (size_t i = 0; i < keys.size(); ++i) {
         if (stop.stop_requested()) {
             throw std::runtime_error("Restore cancelled");
@@ -54,9 +52,9 @@ Batch restore(predict::Profile profile, const ann::Schema &schema, std::vector<K
         const auto &p = results[i];
         const auto origin = p.path.origin();
         const auto support = p.support();
-        if (!ids.insert(p.id).second || keys[i].source != origin.source ||
-            keys[i].revision != origin.revision || p.path.output().width != r.size.width ||
-            p.path.output().height != r.size.height) {
+        ordered = ordered && (!i || results[i - 1].id < p.id);
+        if (keys[i].source != origin.source || keys[i].revision != origin.revision ||
+            p.path.output().width != r.size.width || p.path.output().height != r.size.height) {
             throw std::invalid_argument("Stale or repeated prediction");
         }
         if (p.regions.size() > limit) {
@@ -75,6 +73,17 @@ Batch restore(predict::Profile profile, const ann::Schema &schema, std::vector<K
                   b.y1 < b.y2 && b.y2 <= support.y2)) {
                 throw std::invalid_argument("Invalid saved detection");
             }
+        }
+    }
+    if (!ordered) {
+        std::vector<uint64_t> ids;
+        ids.reserve(results.size());
+        for (const auto &p : results) {
+            ids.push_back(p.id);
+        }
+        std::ranges::sort(ids);
+        if (std::ranges::adjacent_find(ids) != ids.end()) {
+            throw std::invalid_argument("Stale or repeated prediction");
         }
     }
     return {std::make_shared<const predict::Profile>(std::move(profile)), std::move(keys),
