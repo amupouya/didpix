@@ -9,10 +9,13 @@ didpix_library(apps.probe
         include/didpix/apps/probe.hpp
         include/didpix/apps/probe/target.hpp
         include/didpix/apps/probe/capture.hpp
+        include/didpix/apps/probe/layout.hpp
     SOURCES
         src/target.cpp
         src/capture.cpp
+        src/layout.cpp
     TESTS
         tests/target.cpp
         tests/capture.cpp
+        tests/layout.cpp
 )
