@@ -1,3 +1,15 @@
-# Evaluator | Choose a protocol and slices, link failures to records and compare fixed model or
-# label versions.
+# Evaluator | Measure saved evidence under an explicit protocol and a fixed cohort.
 didpix_declare(apps.evaluator data eval ann scene)
+
+didpix_library(apps.evaluator
+    PUBLIC
+        data.sample eval.metric eval.match eval.curve eval.overlap eval.confusion
+        eval.segment eval.depth eval.pose eval.track eval.slice eval.threshold eval.compare
+    HEADERS
+        include/didpix/apps/evaluator.hpp
+        include/didpix/apps/evaluator/roster.hpp
+    SOURCES
+        src/roster.cpp
+    TESTS
+        tests/roster.cpp
+)
