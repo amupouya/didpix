@@ -9,3 +9,4 @@
 #include <didpix/apps/review/queue.hpp>
 #include <didpix/apps/review/resume.hpp>
 #include <didpix/apps/review/match.hpp>
+#include <didpix/apps/review/spatial.hpp>
