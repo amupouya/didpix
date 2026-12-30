@@ -52,11 +52,11 @@ python benches build/buf-perf --scenarios --repeat 5
 python benches build/buf-perf --scenarios --file batch.cpp --output build/buf-perf/batch
 ```
 
-`--only` selects test executables. `--file` filters their reported cases.
+`--only` selects executables. `--file` filters reported cases in either mode.
 CUDA-only files require a CUDA test build and a compatible device. A missing
 executable, skipped case, wrong result or incomplete set of repetitions
 returns an error. The runner writes separate HTML and JSON reports for
-the run, each target and each scenario source under the build directory.
+the run, each target and each instrumented source under the build directory.
 An explicit `--output` sets a separate destination.
 
 ## Paired comparisons
@@ -83,9 +83,40 @@ measurements before accepting or reverting an optimization.
 
 A registered C++ test source automatically contributes all its cases to
 the scenario report. For an isolated kernel, add a C++ file in the
-component's `benches/` directory. Module filenames match the linked
-family, such as `modules/geo/benches/boxes.cpp`. App files share the
-app's public interface. Separate preparation from the timed loop, choose
+component's `benches/` directory. Use the same basename as the corresponding test,
+such as `modules/geo/benches/boxes_measure.cpp`. The registered test owner
+selects the provider, including optional backends. Separate preparation from the timed loop, choose
 several sizes and verify an expected result that does not depend on the
 implementation under test. Declare additional fixture dependencies only
 on the benchmark target.
+
+## COCO detection export
+
+Use the original `annotations/instances_val2017.json` from the official
+[COCO 2017 annotations](https://s3.amazonaws.com/images.cocodataset.org/annotations/annotations_trainval2017.zip).
+This separate Linux comparison requires GNU time and Ultralytics in the
+local Python environment. The recorded reference version is 8.4.266.
+
+```sh
+cmake --build --preset release --target bench.converter.coco --parallel 1
+python apps/converter/benches/coco/compare.py /path/to/instances_val2017.json \
+  build/release/benches/bench.converter.coco --output build/results/coco
+```
+
+Add `--before /path/to/previous/executable` for a three-way comparison with
+the same driver. The runner checks the source digest and prepares identical
+non-crowd box records for both tools. It excludes masks and empty images.
+It times reading, converting and writing labels in fresh directories. The
+DidPix driver also reopens the staged labels. An independent checker runs
+outside the timer and validates every class and coordinate. Inspect
+`index.html` and `results.json` in the output directory. A slower or tied
+median against Ultralytics exits with status 1 after saving the results.
+
+## Packing and pipeline storage
+
+In `modules/img/benches/prep.cpp`, the first template argument selects
+direct packing (true) or a separate float normalization and quantization
+(false). Both use preallocated buffers and verify every signed output code.
+In `modules/pipe/benches/run.cpp`, true reuses a workspace and false starts
+with fresh storage. This measures a two-stage copy pipeline. Neither
+measurement includes executing a model.
