@@ -17,6 +17,7 @@ didpix_library(apps.inspector
         include/didpix/apps/inspector/adapter.hpp
         include/didpix/apps/inspector/spatial.hpp
         include/didpix/apps/inspector/compat.hpp
+        include/didpix/apps/inspector/trial.hpp
     SOURCES
         src/artifact.cpp
         src/files.cpp
@@ -27,6 +28,7 @@ didpix_library(apps.inspector
         src/adapter.cpp
         src/spatial.cpp
         src/compat.cpp
+        src/trial.cpp
         tests/fixture.hpp
     TESTS
         tests/artifact.cpp
@@ -38,4 +40,5 @@ didpix_library(apps.inspector
         tests/adapter.cpp
         tests/spatial.cpp
         tests/compat.cpp
+        tests/trial.cpp
 )
