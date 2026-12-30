@@ -6,3 +6,4 @@
 #include <didpix/apps/review/scope.hpp>
 #include <didpix/apps/review/budget.hpp>
 #include <didpix/apps/review/rank.hpp>
+#include <didpix/apps/review/queue.hpp>
