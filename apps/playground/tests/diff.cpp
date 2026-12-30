@@ -1,0 +1,33 @@
+#include <didpix/apps/playground/diff.hpp>
+#include <gtest/gtest.h>
+
+namespace didpix::apps::playground {
+
+TEST(Diff, LocalEqualizationDiffersFromFullReplay) {
+    std::uint8_t input[]{0, 0, 1, 2};
+    img::View v({std::as_bytes(std::span(input)), img::DType::u8, tensor::Layout({1, 4})},
+                img::Format::gray);
+    Original o{{{1, 1}, 2}, v};
+    Recipe r({1, 1}, {{9, Effect{pipe::Equalize{}}}});
+    Preview local(r, o, {2, 0, 2, 1}, true);
+    auto d = diff(local, o);
+    EXPECT_EQ(d.pixels, (std::vector<double>{128, 0}));
+    EXPECT_EQ(d.mean, 64);
+    EXPECT_EQ(d.changed, 1u);
+    EXPECT_EQ(diff(local, o, 128).changed, 0u);
+    EXPECT_EQ(diff(Preview(r, o, {2, 0, 2, 1}), o).peak, 0);
+    ++o.ref.revision;
+    EXPECT_THROW((void)diff(local, o), std::invalid_argument);
+}
+
+TEST(Diff, PlanarChannelsAndBoundedOutput) {
+    std::array<std::byte, 18> b{};
+    b[9] = std::byte{99};
+    Original o{{}, img::View({b, img::DType::u8, tensor::Layout({2, 3, 3})}, img::Format::rgb)};
+    Recipe r({1, 2}, {{3, pipe::Packing{img::Axes::chw, {{2}, {0, 2}, {1}}}}});
+    Preview p(r, o, {0, 1, 2, 1});
+    EXPECT_EQ(diff(p, o).pixels, (std::vector<double>{0, 0}));
+    EXPECT_THROW((void)diff(p, o, 0, 128, {.output = 1}), std::length_error);
+}
+
+} // namespace didpix::apps::playground
