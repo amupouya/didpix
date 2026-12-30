@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DidPix · Sustained inference</title>
+<style>
+body{max-width:980px;margin:4% auto;padding:0 20px;font:16px/1.6 system-ui;color:#162e3e}
+h1{line-height:1.15;letter-spacing:-.04em}p{max-width:84ch}a,strong{color:#05695e}
+section{overflow-x:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{padding:.6em;border-bottom:1px solid #d5e0e5;white-space:nowrap;text-align:right}
+td:first-child,th:first-child{text-align:left}svg{width:100%;height:auto}text{fill:#4c6575;font:14px system-ui}
+</style>
+<h1>10,240 distinct JPEG inputs</h1>
+<p>Imagenette 160 · CPU · <strong>1,280 batches of eight per build</strong> · one ONNX session per process · 512 × 320 × 3 INT8 input per image.</p>
+<section><table>
+<tr><th>Build</th><th>Total (s)</th><th>Images/s</th><th>Batch p95 (ms)</th><th>Peak RSS (MiB)</th></tr>
+<tbody id="rows"></tbody></table></section>
+<h2>Cumulative elapsed time</h2>
+<p><strong>Current</strong> and <span style="color:#a3481c">previous</span> time in seconds as frames are delivered. Lower is faster.</p>
+<svg viewBox="0 0 920 280" role="img" aria-label="Cumulative processing time by number of frames"></svg>
+<p>One continuous run per build, current first. Includes reading packed JPEG bytes, decoding, resizing, packing, model execution, coordinate restoration and score recording. Batch p95 covers reading through delivery. Preparing the dataset and loading the model are outside elapsed time. RSS covers the whole process.</p>
+<p>The diagnostic graph produces a full-frame rectangle with mean intensity as its score. It exercises data movement and inference. It does not measure trained detector throughput. All frame IDs, classes and bounds are checked. The two score streams match exactly.</p>
+<a href="results.json">Raw batch timings, score digest and memory</a>
+<script type="application/json" id="data">{{data}}</script>
+<script>
+const {results,images}=JSON.parse(document.getElementById("data").textContent);
+const plot=document.querySelector("svg"), topTime=Math.ceil(Math.max(results.before.seconds,results.after.seconds));
+function draw(type,attrs,content=""){
+ const el=document.createElementNS("http://www.w3.org/2000/svg",type);
+ for(const [k,v] of Object.entries(attrs)) el.setAttribute(k,v);
+ el.textContent=content; plot.append(el);
+}
+for(let i=0;i<=4;i++){
+ let y=235-53*i;
+ draw("line",{x1:55,x2:889,y1:y,y2:y,stroke:"#dce5e6"});
+ draw("text",{x:45,y:y+5,"text-anchor":"end"},(i*topTime/4).toFixed(1));
+ draw("text",{x:55+i*208.5,y:261,"text-anchor":"middle"},(images*i/4).toLocaleString("en-US"));
+}
+for(const [id,title,color] of [["after","Current","#05695e"],["before","Previous","#a3481c"]]){
+ const r=results[id],tr=document.getElementById("rows").insertRow();
+ for(const v of [title,r.seconds,r.images_per_second,r.p95_batch_ms,r.peak_kib/1024])
+ tr.insertCell().textContent=typeof v==="number"?v.toFixed(2):v;
+ const points=r.batches_us.map(([n,d,m,t])=>[55+834*n/images,235-212*t/(1e6*topTime)].join(","));
+ draw("polyline",{points:"55,235 "+points.join(" "),stroke:color,fill:"none","stroke-width":3});
+}
+</script></html>

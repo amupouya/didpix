@@ -120,3 +120,26 @@ direct packing (true) or a separate float normalization and quantization
 In `modules/pipe/benches/run.cpp`, true reuses a workspace and false starts
 with fresh storage. This measures a two-stage copy pipeline. Neither
 measurement includes executing a model.
+
+## Sustained image inference
+
+Use the [Imagenette 160 archive](https://s3.amazonaws.com/fast-ai-imageclas/imagenette2-160.tgz)
+from [fast.ai](https://github.com/fastai/imagenette). Enable ONNX Runtime,
+the JPEG decoder and benchmarks in both Release builds. Build the same
+driver against both revisions. The Python 3.12 environment needs NumPy,
+Pillow and ONNX. The Linux runner uses GNU time.
+
+```sh
+cmake --build --preset release --target bench.inference.volume --parallel 1
+python apps/inference/benches/volume/compare.py /path/to/imagenette2-160.tgz \
+  /path/to/baseline/bench.inference.volume build/release/benches/bench.inference.volume \
+  --output build/results/inference-volume
+```
+
+The driver streams 10,240 distinct JPEG payloads in batches of eight through
+one CPU session per build. The generated ONNX graph returns a score based
+on mean intensity. This measures the cost of the application workflow with
+a small diagnostic graph. It gives no estimate of trained detector speed.
+The report records every batch, checks the complete score streams for
+equality, and includes the initial dispatch. Repeat in both orders to
+investigate small differences.
