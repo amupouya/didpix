@@ -58,7 +58,7 @@ struct Capture {
 
 private:
     Session session_;
-    Budget budget_;
+    size_t details_, capture_bytes_;
     pipe::Trace trace_;
     bool truncated_ = false, sealed_ = false;
     std::vector<Context> contexts_;

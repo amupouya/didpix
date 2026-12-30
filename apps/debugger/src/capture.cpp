@@ -95,9 +95,8 @@ std::optional<tensor::DType> dtype(std::string_view text) {
 }
 
 Capture::Capture(Session s, Budget b)
-    : session_(std::move(s)), budget_(std::move(b)), trace_(budget_.trace) {
-    std::ranges::sort(budget_.trace.checkpoints);
-}
+    : session_(std::move(s)), details_(b.details), capture_bytes_(b.trace.capture_bytes),
+      trace_(std::move(b.trace)) {}
 
 Capture Capture::adopt(Session session, pipe::Trace trace) {
     Capture result(std::move(session));
@@ -116,22 +115,19 @@ bool Capture::record(pipe::Event e, std::optional<tensor::View> payload, Context
         return false;
     }
     validate(session_, e);
-    auto &budget = budget_.trace;
-    bool selected = budget.mode == pipe::TraceMode::all ||
-                    (budget.mode == pipe::TraceMode::checkpoints &&
-                     std::ranges::binary_search(budget.checkpoints, e.stage));
+    const bool selected = trace_.selects(e.stage);
     ctx.oversized = false;
     if (!selected || state != pipe::Capture::stored) {
         ctx.labels.reset();
     }
     size_t used = 0;
     try {
-        used = measure(session_, ctx, {.bytes = budget_.details, .stop = stop});
+        used = measure(session_, ctx, {.bytes = details_, .stop = stop});
     } catch (const std::length_error &) {
         truncated_ = true;
         return false;
     }
-    std::optional<tensor::Tensor> packed;
+    size_t gather = 0;
     std::span<const std::byte> bytes;
     if (payload) {
         auto &view = *payload;
@@ -143,14 +139,12 @@ bool Capture::record(pipe::Event e, std::optional<tensor::View> payload, Context
         if (selected && state == pipe::Capture::stored) {
             if (view.layout().compact()) {
                 bytes = view.flat();
-            } else if (view.layout().size() > budget.capture_bytes / tensor::width(view.dtype())) {
+            } else if (view.layout().size() > capture_bytes_ / tensor::width(view.dtype())) {
                 // Broadcast layouts can have a tiny footprint but a huge logical payload.
                 ctx.oversized = true;
                 state = pipe::Capture::uncaptured;
             } else {
-                packed.emplace(view.dtype(), e.shape, budget.capture_bytes);
-                tensor::copy(view, packed->write(), stop);
-                bytes = packed->read().flat();
+                gather = view.layout().bytes(view.dtype());
             }
         }
     }
@@ -162,8 +156,15 @@ bool Capture::record(pipe::Event e, std::optional<tensor::View> payload, Context
     }
     contexts_.push_back(std::move(ctx));
     try {
-        if (trace_.record(std::move(e), bytes, state, stop)) {
-            budget_.details -= used;
+        // The trace admits the event before gathering any strided data.
+        auto write = [&](std::span<std::byte> dest) {
+            tensor::Writable out(dest, payload->dtype(), tensor::Layout(payload->layout().shape()));
+            tensor::copy(*payload, out, stop);
+        };
+        const bool recorded = gather ? trace_.record_into(std::move(e), gather, write, stop)
+                                     : trace_.record(std::move(e), bytes, state, stop);
+        if (recorded) {
+            details_ -= used;
             return true;
         }
     } catch (...) {
