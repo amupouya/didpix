@@ -9,10 +9,13 @@ didpix_library(apps.debugger
         include/didpix/apps/debugger.hpp
         include/didpix/apps/debugger/session.hpp
         include/didpix/apps/debugger/capture.hpp
+        include/didpix/apps/debugger/timeline.hpp
     SOURCES
         src/session.cpp
         src/capture.cpp
+        src/timeline.cpp
     TESTS
         tests/session.cpp
         tests/capture.cpp
+        tests/timeline.cpp
 )

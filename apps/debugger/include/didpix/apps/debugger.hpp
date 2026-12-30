@@ -5,3 +5,4 @@
 
 #include <didpix/apps/debugger/session.hpp>
 #include <didpix/apps/debugger/capture.hpp>
+#include <didpix/apps/debugger/timeline.hpp>
