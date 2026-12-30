@@ -14,6 +14,7 @@ didpix_library(apps.augmentor
         include/didpix/apps/augmentor/labels.hpp
         include/didpix/apps/augmentor/policy.hpp
         include/didpix/apps/augmentor/report.hpp
+        include/didpix/apps/augmentor/batch.hpp
     SOURCES
         src/recipe.cpp
         src/sample.cpp
@@ -22,6 +23,7 @@ didpix_library(apps.augmentor
         src/labels.cpp
         src/policy.cpp
         src/report.cpp
+        src/batch.cpp
     TESTS
         tests/recipe.cpp
         tests/sample.cpp
@@ -30,4 +32,5 @@ didpix_library(apps.augmentor
         tests/labels.cpp
         tests/policy.cpp
         tests/report.cpp
+        tests/batch.cpp
 )

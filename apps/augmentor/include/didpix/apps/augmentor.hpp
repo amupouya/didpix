@@ -10,3 +10,4 @@
 #include <didpix/apps/augmentor/labels.hpp>
 #include <didpix/apps/augmentor/policy.hpp>
 #include <didpix/apps/augmentor/report.hpp>
+#include <didpix/apps/augmentor/batch.hpp>
