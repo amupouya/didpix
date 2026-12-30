@@ -16,6 +16,7 @@ didpix_library(apps.playground
         include/didpix/apps/playground/spatial.hpp
         include/didpix/apps/playground/align.hpp
         include/didpix/apps/playground/preset.hpp
+        include/didpix/apps/playground/export.hpp
     SOURCES
         src/recipe.cpp
         src/plan.cpp
@@ -26,6 +27,7 @@ didpix_library(apps.playground
         src/spatial.cpp
         src/align.cpp
         src/preset.cpp
+        src/export.cpp
     TESTS
         tests/recipe.cpp
         tests/plan.cpp
@@ -36,4 +38,5 @@ didpix_library(apps.playground
         tests/spatial.cpp
         tests/align.cpp
         tests/preset.cpp
+        tests/export.cpp
 )
