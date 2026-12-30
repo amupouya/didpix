@@ -8,3 +8,4 @@
 #include <didpix/apps/probe/layout.hpp>
 #include <didpix/apps/probe/geometry.hpp>
 #include <didpix/apps/probe/affine.hpp>
+#include <didpix/apps/probe/infer.hpp>
