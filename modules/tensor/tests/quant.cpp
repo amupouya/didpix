@@ -1,6 +1,7 @@
 #include <didpix/tensor/encode.hpp>
 #include <didpix/tensor/quant.hpp>
 #include <gtest/gtest.h>
+#include <algorithm>
 #include <array>
 #include <cmath>
 
@@ -89,6 +90,18 @@ TEST(Quant, RejectInvalidMetadataBeforeWriting) {
     EXPECT_THROW(quantize(a, b, {scale}), std::range_error);
     EXPECT_NO_THROW(quantize(View({}, DType::bf16, Layout({0})),
                              Writable({}, DType::u8, Layout({0})), {{}, {}, 0}));
+}
+
+TEST(Quant, SharedScaleRespectsReverseRowsAndPadding) {
+    float x[]{1.25f, .75f, .25f, -1.25f, -.75f, -.25f};
+    std::int8_t y[]{9, 9, 9, 9, 9, 9, 9, 9};
+    const double scale[]{.5};
+    const std::int64_t zero[]{1};
+    quantize(View(std::as_bytes(std::span{x}), DType::f32, Layout({2, 3}, {3, -1}, 2)),
+             Writable(std::as_writable_bytes(std::span{y}), DType::i8, Layout({2, 3}, {4, 1})),
+             {scale, zero});
+    const std::int8_t expected[]{1, 3, 3, 9, 1, -1, -1, 9};
+    EXPECT_TRUE(std::ranges::equal(y, expected));
 }
 
 } // namespace

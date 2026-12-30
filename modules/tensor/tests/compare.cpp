@@ -73,4 +73,21 @@ TEST(Compare, ExceptionalValuesAndCancellation) {
     EXPECT_THROW((void)compare(x, y, {}, stop.get_token()), std::runtime_error);
 }
 
+TEST(Compare, BytePrefixPreservesLogicalIndexAndAllDistances) {
+    std::vector<std::uint8_t> a(49159, 17), b = a;
+    auto compare_bytes = [&](Tolerance t = {}) {
+        return compare(input(a, DType::u8), input(b, DType::u8), t);
+    };
+    EXPECT_EQ(compare_bytes().finite_pairs, a.size());
+    b[16384 + 256] = 20;
+    b.back() = 22;
+    const auto d = compare_bytes({3, 0});
+    EXPECT_EQ(d.first, b.size() - 1);
+    EXPECT_EQ(d.mismatches, 1u);
+    EXPECT_EQ(d.finite_pairs, a.size());
+    EXPECT_EQ(d.max_abs, 5);
+    EXPECT_NEAR(d.mean_abs, 8.L / a.size(), 1.e-15);
+    EXPECT_EQ(compare_bytes().first, 16640u);
+}
+
 } // namespace

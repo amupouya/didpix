@@ -99,4 +99,37 @@ TEST(Cast, StridedAndUnaligned) {
     EXPECT_EQ(load<float>(b.data() + 13), 3);
 }
 
+TEST(Cast, FloatToHalfRoundsEachNormalMidpointAndItsNeighbors) {
+    std::vector<float> values;
+    std::vector<std::uint16_t> expected;
+    // The spacing in binade e is 2^(e-10). Every midpoint and its
+    // adjacent binary32 neighbors are exactly representable.
+    for (unsigned e = 1; e <= 30; ++e) {
+        for (unsigned m = 0; m < 1024; ++m) {
+            const auto code = e * 1024 + m;
+            const float middle = std::ldexp(1024.5f + m, int(e) - 25);
+            for (unsigned sign : {0u, 0x8000u}) {
+                for (float x :
+                     {std::nextafter(middle, 0.f), middle, std::nextafter(middle, INFINITY)}) {
+                    values.push_back(sign ? -x : x);
+                    expected.push_back(static_cast<std::uint16_t>(
+                        sign | (code + (x > middle || (x == middle && (code & 1))))));
+                }
+            }
+        }
+    }
+    std::vector<F16> actual(values.size());
+    run(values, actual, DType::f32, DType::f16);
+    for (std::size_t i = 0; i < values.size(); ++i) {
+        ASSERT_EQ(actual[i].bits, expected[i]) << i;
+    }
+    float edge[]{0.f, -0.f, 0x1p-24f, 0x1p-25f, INFINITY, -INFINITY, NAN};
+    F16 out[7];
+    run(edge, out, DType::f32, DType::f16);
+    const unsigned codes[]{0, 0x8000, 1, 0, 0x7c00, 0xfc00, 0x7e00};
+    for (unsigned i = 0; i < 7; ++i) {
+        EXPECT_EQ(out[i].bits, codes[i]);
+    }
+}
+
 } // namespace

@@ -50,7 +50,7 @@ void LinearQuant(benchmark::State &state) {
     }
 }
 
-BENCHMARK_TEMPLATE(LinearQuant, Direction::encode)->ArgsProduct({{1, 3}, {1024, 163840}});
+BENCHMARK_TEMPLATE(LinearQuant, Direction::encode)->ArgsProduct({{1, 3}, {1024, 163840, 1048576}});
 BENCHMARK_TEMPLATE(LinearQuant, Direction::decode)->ArgsProduct({{1, 3}, {1024, 163840}});
 } // namespace
 } // namespace didpix::tensor

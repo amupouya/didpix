@@ -69,9 +69,29 @@ Boolean to_boolean(U value) {
     return {static_cast<std::uint8_t>(value != 0)};
 }
 
+// A normal binary32 value that remains normal in binary16 loses exactly
+// 13 fraction bits. Adding half an ulp minus one plus the retained low
+// bit implements ties-to-even, including carry into the next exponent.
+// The shared converter handles subnormals, infinities and NaNs.
+F16 from_float(float value) {
+    const auto bits = std::bit_cast<std::uint32_t>(value);
+    const auto sign = (bits >> 16) & 0x8000u;
+    const auto magnitude = bits & 0x7fffffffu;
+    if (magnitude == 0) {
+        return {static_cast<std::uint16_t>(sign)};
+    }
+    if (magnitude < 0x38800000u || magnitude >= 0x47800000u) {
+        return half(value);
+    }
+    const auto rounded = magnitude + 0xfffu + ((magnitude >> 13) & 1u);
+    return {static_cast<std::uint16_t>(sign | ((rounded - 0x38000000u) >> 13))};
+}
+
 template <class T, class U>
 T convert(U value, Overflow policy) {
-    if constexpr (std::is_same_v<T, F16>) {
+    if constexpr (std::is_same_v<T, F16> && std::is_same_v<U, float>) {
+        return from_float(value);
+    } else if constexpr (std::is_same_v<T, F16>) {
         return half(static_cast<double>(value));
     } else if constexpr (std::is_same_v<T, BF16>) {
         return bfloat(intermediate(value));

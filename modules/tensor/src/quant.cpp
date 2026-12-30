@@ -50,9 +50,32 @@ R real(double value) {
     }
 }
 
+// A single scale has no channel state. Hoist both coefficients out of
+// the traversal and preserve the specified double division before rounding.
+template <class R, class Q>
+void encode_shared(const View &src, const Writable &dst, double scale, std::int64_t zero,
+                   const std::stop_token &stop) {
+    blocks(
+        src, dst,
+        [&](Block v) {
+            for (std::size_t i = 0; i < v.count; ++i) {
+                const auto x = load<R>(src.storage().data() + (v.a + i * v.da) * sizeof(R));
+                const auto code = detail::encode<Q>(x / scale, zero);
+                std::memcpy(dst.storage().data() + (v.b + i * v.db) * sizeof(Q), &code, sizeof(Q));
+            }
+        },
+        stop);
+}
+
 template <bool encode_values, class R, class Q>
 void run(const View &src, const Writable &dst, Quant p, const std::stop_token &stop) {
     const auto inner = validate<Q>(p, dst);
+    if constexpr (encode_values) {
+        if (!p.axis) {
+            return encode_shared<R, Q>(src, dst, p.scales.front(),
+                                       p.zeros.empty() ? 0 : p.zeros.front(), stop);
+        }
+    }
     using S = std::conditional_t<encode_values, R, Q>;
     using D = std::conditional_t<encode_values, Q, R>;
     blocks(

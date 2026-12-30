@@ -55,7 +55,7 @@ void Encode16(benchmark::State &state) {
 }
 
 BENCHMARK(CastHWC)->Arg(0)->Arg(64);
-BENCHMARK_TEMPLATE(Encode16, DType::f16)->Arg(1024)->Arg(65536);
+BENCHMARK_TEMPLATE(Encode16, DType::f16)->Arg(1024)->Arg(65536)->Arg(4194304);
 BENCHMARK_TEMPLATE(Encode16, DType::bf16)->Arg(1024)->Arg(65536);
 } // namespace
 } // namespace didpix::tensor
