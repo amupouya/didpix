@@ -66,6 +66,99 @@ TEST(Edit, LinkAndUnlinkBeforeDeletion) {
     EXPECT_NE(d.find(2), nullptr);
 }
 
+Batch first_answer() {
+    Context c{42, 3, 5, 1, 6, 7, 8, 9};
+    auto p = std::make_shared<const Proposal>(Candidate{8, 9, c, .75, "new"});
+    return {2, "accept", {{7, {}, row(7)}}, {{8, c, {Disposition::accepted, 2, 3, "ok"}, 7, p}}};
+}
+
+TEST(Edit, FirstAnswerPreservesInboxAndRestoresAbsence) {
+    Document doc(schema(), 2, limits);
+    auto batch = first_answer();
+    auto edit = doc.preview(batch);
+    ASSERT_EQ(edit.answers().size(), 1u);
+    EXPECT_FALSE(edit.answers()[0].before);
+    EXPECT_THROW((void)doc.proposal(8), std::out_of_range);
+    doc.publish(edit, 2);
+    EXPECT_EQ(doc.proposal(8).state(), Disposition::accepted);
+    EXPECT_EQ(&doc.proposal(8).candidate(), &batch.answers.front().incoming->candidate());
+    EXPECT_EQ(batch.answers.front().incoming->state(), Disposition::suggested);
+    doc.publish(edit, 3, Direction::undo);
+    EXPECT_THROW((void)doc.proposal(8), std::out_of_range);
+    EXPECT_FALSE(doc.find(7));
+    doc.publish(edit, 4, Direction::redo);
+    EXPECT_EQ(doc.proposal(8).history().front().result, doc.find(7)->object.key);
+}
+
+TEST(Edit, FailedFirstAnswerLeavesNoTrace) {
+    auto locked = row(1);
+    locked.locked = true;
+    Document doc(schema(), 2, limits, {locked}, {}, {{{42, {2}}, Examination::negative}});
+    auto batch = first_answer();
+    auto &a = batch.answers[0];
+    const auto original = a.incoming;
+    a.incoming.reset();
+    EXPECT_THROW((void)doc.preview(batch), std::out_of_range);
+    a.incoming = original;
+    a.proposal = 9;
+    EXPECT_THROW((void)doc.preview(batch), std::invalid_argument);
+    a.proposal = 8;
+    a.incoming = std::make_shared<const Proposal>(
+        original->decide(a.current, {Disposition::deferred, 2, 2, "wait"}));
+    EXPECT_THROW((void)doc.preview(batch), std::invalid_argument);
+    a.incoming = original;
+    batch.changes.push_back({1, 0, row(1, 1)});
+    EXPECT_THROW((void)doc.preview(batch), std::invalid_argument);
+    batch.changes.pop_back();
+    batch.changes.front().replacement = row(7, 0, 2);
+    EXPECT_THROW((void)doc.preview(batch), std::invalid_argument);
+    EXPECT_EQ(doc.head(), 2u);
+    EXPECT_FALSE(doc.find(7));
+    EXPECT_THROW((void)doc.proposal(8), std::out_of_range);
+}
+
+TEST(Edit, NewProposalCapacityAndRevisionAreRechecked) {
+    auto small = limits;
+    small.records = 1;
+    Document doc(schema(), 2, small);
+    auto batch = first_answer();
+    auto edit = doc.preview(batch);
+    batch.changes.clear();
+    auto &a = batch.answers.front();
+    a.result.reset();
+    a.decision.state = Disposition::rejected;
+    doc.publish(doc.preview(batch), 2);
+    EXPECT_THROW(doc.publish(edit, 3), Conflict);
+    batch.head = 3;
+    EXPECT_THROW((void)doc.preview(batch), Conflict);
+    doc.publish(doc.preview({3, "create", {{7, {}, row(7)}}}), 3);
+    batch.head = 4;
+    a.proposal = 12;
+    a.incoming = std::make_shared<const Proposal>(Candidate{12, 9, a.current, .5, "other"});
+    EXPECT_THROW((void)doc.preview(batch), std::length_error);
+    EXPECT_EQ(doc.proposal(8).state(), Disposition::rejected);
+}
+
+TEST(Edit, RedoCannotStealAnotherDecisionsSlot) {
+    auto cap = limits;
+    cap.records = 1;
+    Document doc(schema(), 2, cap);
+    auto batch = first_answer();
+    auto edit = doc.preview(batch);
+    doc.publish(edit, 2);
+    doc.publish(edit, 3, Direction::undo);
+    Context c = batch.answers[0].current;
+    auto other = std::make_shared<const Proposal>(Candidate{9, 10, c, .75, "another"});
+    doc.publish(
+        doc.preview({4, "skip", {}, {{9, c, {Disposition::deferred, 2, 4, "later"}, {}, other}}}),
+        4);
+    EXPECT_THROW(doc.publish(edit, 5, Direction::redo), std::length_error);
+    EXPECT_EQ(doc.head(), 5u);
+    EXPECT_FALSE(doc.find(7));
+    EXPECT_THROW((void)doc.proposal(8), std::out_of_range);
+    EXPECT_EQ(doc.proposal(9).state(), Disposition::deferred);
+}
+
 TEST(Edit, NegativeScopeAndStaleGroupedAcceptance) {
     Coverage protected_area{{42, {2}}, Examination::negative};
     Context c{42, 3, 5, 1, 6, 7, 8, 9};

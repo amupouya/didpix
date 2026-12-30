@@ -69,6 +69,9 @@ struct Answer {
     Context current;
     Resolution decision;
     std::optional<ObjectId> result = {};
+
+    /// Supply only for the first answer to a suggestion received after opening the document.
+    std::shared_ptr<const Proposal> incoming = {};
 };
 
 /// One logical gesture can update multiple records and resolve proposals together.
@@ -93,6 +96,7 @@ struct Difference {
 };
 
 /// Preserve the suggestion and its disposition for forward and reverse application.
+/// A null before means undo removes the decision from the document entirely.
 struct ProposalChange {
     std::uint64_t id;
     std::shared_ptr<const Proposal> before, after;

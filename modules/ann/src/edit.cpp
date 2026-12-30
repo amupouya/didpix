@@ -100,7 +100,7 @@ const Object *answer_result(const Document &document, SchemaVersion version, con
     }
     if (a.current.target) {
         auto r = document.find(a.current.target->id);
-        if (!r || r->object.key != *a.current.target) {
+        if (!r || r->object.key != *a.current.target || r->object.sample != a.current.sample) {
             throw Conflict("Stale proposal target");
         }
     }
@@ -109,6 +109,8 @@ const Object *answer_result(const Document &document, SchemaVersion version, con
         auto it = std::ranges::lower_bound(changes, *a.result, {}, &Difference::id);
         require(it != changes.end() && it->id == *a.result && it->after,
                 "Missing acceptance change");
+        require(!a.incoming || a.current.target || !it->before,
+                "A new proposal cannot overwrite an unrelated object");
         result = &it->after->object;
     }
 
@@ -290,14 +292,30 @@ Edit Document::preview(Batch batch, const std::stop_token &stop) const {
     }
     std::ranges::sort(batch.answers, {}, &Answer::proposal);
     edit.answers_.reserve(batch.answers.size());
+    auto slots = limits_.records - proposals_.size();
     for (auto &a : batch.answers) {
         checkpoint(stop);
         require(edit.answers_.empty() || edit.answers_.back().id != a.proposal,
                 "Repeated proposal");
-        auto p = proposals_.at(a.proposal);
+        std::shared_ptr<const Proposal> previous;
+        if (a.incoming) {
+            require(a.incoming->candidate().id == a.proposal && a.incoming->history().empty(),
+                    "Expected a new suggestion with matching identity");
+            if (proposals_.contains(a.proposal)) {
+                throw Conflict("Proposal ID already used");
+            }
+            if (!slots) {
+                throw std::length_error("Document proposal limit exceeded");
+            }
+            --slots;
+        } else {
+            previous = proposals_.at(a.proposal);
+        }
+        const auto &p = previous ? previous : a.incoming;
         const auto *result = answer_result(*this, schema_->version(), a, edit.changes_);
         auto next = p->decide(a.current, std::move(a.decision), result);
-        edit.answers_.push_back({a.proposal, p, std::make_shared<const Proposal>(std::move(next))});
+        edit.answers_.push_back(
+            {a.proposal, std::move(previous), std::make_shared<const Proposal>(std::move(next))});
     }
     edit.charge(limits_.bytes);
     checkpoint(stop);
@@ -387,9 +405,20 @@ void Document::publish(const Edit &edit, std::uint64_t expected, Direction direc
             fresh.emplace(d.id, d.after);
         }
     }
+    decltype(proposals_) incoming;
     for (const auto &d : edit.answers_) {
-        if (proposals_.at(d.id) != (reverse ? d.after : d.before)) {
+        checkpoint(stop);
+        const auto &want = reverse ? d.after : d.before;
+        const auto it = proposals_.find(d.id);
+        if (it == proposals_.end() ? bool(want) : it->second != want) {
             throw Conflict("Proposal has changed");
+        }
+        if (!want) {
+            // An intervening edit may have consumed the slot freed by undo.
+            if (incoming.size() >= limits_.records - proposals_.size()) {
+                throw std::length_error("Document proposal limit exceeded");
+            }
+            incoming.emplace(d.id, d.after);
         }
     }
     checkpoint(stop);
@@ -399,11 +428,16 @@ void Document::publish(const Edit &edit, std::uint64_t expected, Direction direc
         mask::apply(masks_.at(stroke->id), stroke->patch, stroke->budget, reverse, stop);
     }
     records_.merge(fresh);
+    proposals_.merge(incoming);
     for (const auto &d : edit.changes_) {
         records_.find(d.id)->second = reverse ? d.before : d.after;
     }
     for (const auto &d : edit.answers_) {
-        proposals_.find(d.id)->second = reverse ? d.before : d.after;
+        if (d.before) {
+            proposals_.find(d.id)->second = reverse ? d.before : d.after;
+        } else if (reverse) {
+            proposals_.erase(d.id);
+        }
     }
     ++head_;
 }

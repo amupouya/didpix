@@ -128,7 +128,9 @@ void Edit::charge(std::size_t limit) {
     }
     cost.items(answers_);
     for (const auto &d : answers_) {
-        cost.proposal(*d.before);
+        if (d.before) {
+            cost.proposal(*d.before);
+        }
         cost.proposal(*d.after);
     }
     if (stroke_) {
