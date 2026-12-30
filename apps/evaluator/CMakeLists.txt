@@ -8,8 +8,11 @@ didpix_library(apps.evaluator
     HEADERS
         include/didpix/apps/evaluator.hpp
         include/didpix/apps/evaluator/roster.hpp
+        include/didpix/apps/evaluator/protocol.hpp
     SOURCES
         src/roster.cpp
+        src/protocol.cpp
     TESTS
         tests/roster.cpp
+        tests/protocol.cpp
 )

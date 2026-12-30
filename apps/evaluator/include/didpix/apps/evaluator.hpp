@@ -4,3 +4,4 @@
 /// @brief Evaluate saved predictions and trace errors to versioned source records.
 
 #include <didpix/apps/evaluator/roster.hpp>
+#include <didpix/apps/evaluator/protocol.hpp>
