@@ -49,7 +49,7 @@ didpix_declare(tensor.quant tensor.layout tensor.view tensor.cast buf)
 didpix_library(tensor.quant
     PUBLIC tensor.layout tensor.view
     PRIVATE tensor.cast buf
-    HEADERS include/didpix/tensor/quant.hpp
+    HEADERS include/didpix/tensor/quant.hpp include/didpix/tensor/encode.hpp
     SOURCES src/quant.cpp
     TESTS tests/quant.cpp
 )

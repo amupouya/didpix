@@ -1,4 +1,4 @@
-#include <didpix/tensor/quant.hpp>
+#include <didpix/tensor/encode.hpp>
 #include <didpix/tensor/cast.hpp>
 #include <didpix/buf/access.hpp>
 #include <cmath>
@@ -39,26 +39,6 @@ std::size_t validate(Quant p, const Writable &dest) {
     return inner;
 }
 
-template <class Q>
-Q encode(double value, std::int64_t zero) {
-    using Limits = std::numeric_limits<Q>;
-    if (std::isnan(value)) {
-        throw std::range_error("Cannot quantize NaN");
-    }
-    if (value <= Limits::lowest() - zero) {
-        return Limits::lowest();
-    }
-    if (value >= Limits::max() - zero) {
-        return Limits::max();
-    }
-    auto whole = static_cast<std::int64_t>(value);
-    const auto fraction = std::abs(value - whole);
-    if (fraction > .5 || (fraction == .5 && whole % 2 != 0)) {
-        whole += value < 0 ? -1 : 1;
-    }
-    return static_cast<Q>(whole + zero);
-}
-
 template <class R>
 R real(double value) {
     if constexpr (std::is_same_v<R, F16>) {
@@ -87,7 +67,7 @@ void run(const View &src, const Writable &dst, Quant p, const std::stop_token &s
                 const auto zero = p.zeros.empty() ? 0 : p.zeros[k];
                 D result;
                 if constexpr (encode_values) {
-                    result = encode<Q>(x / p.scales[k], zero);
+                    result = detail::encode<Q>(x / p.scales[k], zero);
                 } else {
                     result = real<R>((static_cast<std::int64_t>(x) - zero) * p.scales[k]);
                 }
@@ -124,6 +104,23 @@ void apply(const View &src, const Writable &dst, Quant p, const std::stop_token 
 }
 
 } // namespace
+
+template <class Q>
+Quantizer<Q>::Quantizer(const Writable &dest, Quant params) : params_(params) {
+    visit(dest.dtype(), []<class T> {
+        if constexpr (!std::is_same_v<T, Q>) {
+            throw std::invalid_argument("Wrong quantizer storage type");
+        }
+    });
+    validate<Q>(params, dest);
+}
+
+template class Quantizer<std::uint8_t>;
+template class Quantizer<std::int8_t>;
+template class Quantizer<std::uint16_t>;
+template class Quantizer<std::int16_t>;
+template class Quantizer<std::uint32_t>;
+template class Quantizer<std::int32_t>;
 
 void quantize(const View &src, const Writable &dst, Quant p, const std::stop_token &stop) {
     apply<true>(src, dst, p, stop);

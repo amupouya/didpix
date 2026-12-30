@@ -1,3 +1,4 @@
+#include <didpix/tensor/encode.hpp>
 #include <didpix/tensor/quant.hpp>
 #include <gtest/gtest.h>
 #include <array>
@@ -6,6 +7,24 @@
 namespace {
 
 using namespace didpix::tensor;
+
+TEST(Quant, BoundEncoderChecksAxisStorageAndRounding) {
+    Tensor dst(DType::i8, {2, 2}, 4);
+    const double scale[]{.5, 2};
+    const std::int64_t zero[]{3, -1};
+    const Quant params{scale, zero, -1};
+    const Quantizer<std::int8_t> code(dst.write(), params);
+    EXPECT_EQ(code(.25, 0), 3);
+    EXPECT_EQ(code(-.75, 0), 1);
+    EXPECT_EQ(code(5, 1), 1);
+    EXPECT_EQ(code(-7, 1), -5);
+    EXPECT_EQ(code(INFINITY, 0), 127);
+    EXPECT_EQ(code(-INFINITY, 1), -128);
+    EXPECT_THROW((void)code(NAN), std::range_error);
+    EXPECT_THROW((void)code(1, 2), std::out_of_range);
+    EXPECT_THROW((void)Quantizer<std::uint8_t>(dst.write(), params), std::invalid_argument);
+    EXPECT_THROW((void)Quantizer<std::int8_t>(dst.write(), {scale}), std::invalid_argument);
+}
 
 TEST(Quant, TiesBeforeOffsetAndSaturation) {
     float x[]{-INFINITY, -100, -1.25f, -.75f, -.25f, .25f, .75f, 1.25f, 100, INFINITY};
