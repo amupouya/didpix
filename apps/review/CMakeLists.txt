@@ -7,6 +7,7 @@ didpix_library(apps.review
         data.sample data.group ann.review ann.visibility scene.calib
         eval.match eval.overlap eval.confusion
     HEADERS
+        include/didpix/apps/review/stats.hpp
         include/didpix/apps/review/audit.hpp
         include/didpix/apps/review/decision.hpp
         include/didpix/apps/review/passes.hpp
@@ -19,6 +20,7 @@ didpix_library(apps.review
         include/didpix/apps/review.hpp
         include/didpix/apps/review/scope.hpp
     SOURCES
+        src/stats.cpp
         src/audit.cpp
         src/decision.cpp
         src/passes.cpp
@@ -30,6 +32,7 @@ didpix_library(apps.review
         src/budget.cpp
         src/scope.cpp
     TESTS
+        tests/stats.cpp
         tests/audit.cpp
         tests/decision.cpp
         tests/passes.cpp

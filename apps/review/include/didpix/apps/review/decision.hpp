@@ -25,6 +25,8 @@ struct Finding {
     std::optional<eval::Observation> cell = {};
     std::optional<data::Id> anchor = {};
     std::optional<Thresholds> thresholds = {};
+    /// Whether the original screening policy flagged this issue before review.
+    std::optional<bool> flagged = {};
 };
 
 /// The host supplies the exact result. Absence of after represents removal.

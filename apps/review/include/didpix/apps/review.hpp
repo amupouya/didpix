@@ -13,3 +13,4 @@
 #include <didpix/apps/review/passes.hpp>
 #include <didpix/apps/review/decision.hpp>
 #include <didpix/apps/review/audit.hpp>
+#include <didpix/apps/review/stats.hpp>
