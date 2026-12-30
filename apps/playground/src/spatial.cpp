@@ -54,7 +54,9 @@ Spatial spatial(pipe::Spatial motion, std::span<const geo::Point3> points,
     out.labels.reserve(labels.size());
     out.cameras.reserve(cameras.size());
     std::array<geo::Point3, 512> block;
-    pipe::move_points(motion, {}, {}, limits.stop);
+    if (points.empty()) {
+        pipe::move_points(motion, {}, {}, limits.stop);
+    }
     for (size_t start = 0; start < points.size();) {
         auto n = std::min(block.size(), points.size() - start);
         pipe::move_points(motion, points.subspan(start, n), std::span(block).first(n), limits.stop);

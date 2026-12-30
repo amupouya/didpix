@@ -44,4 +44,45 @@ TEST(Run, IdentitySkipsRowPaddingAndHonorsCancellation) {
     EXPECT_THROW((void)run(p, {{}, image}, {}, stop.get_token()), data::Cancelled);
 }
 
+TEST(Run, PreservePaddingAndMapPerspectivePixelCenters) {
+    std::uint8_t raw[]{3, 7, 9, 15};
+    img::View image({std::as_bytes(std::span(raw)), img::DType::u8, tensor::Layout({2, 2})},
+                    img::Format::gray);
+    Recipe r(
+        {},
+        {{1, Warp{pipe::Letterbox{}, 4, 2, {img::Sample::nearest, img::Border::constant, {20}}}},
+         {2, Warp{pipe::Project{geo::Map2({1, 0, 1, 0, 1, 0, 0, 0, 1})},
+                  4,
+                  2,
+                  {img::Sample::nearest}}}});
+    auto result = run(Plan(r, describe(image)), {{}, image});
+    ASSERT_TRUE(result.records()[0].placement->target);
+    EXPECT_EQ(result.records()[0].placement->target->x1, 1);
+    auto row = result.image().row(1);
+    EXPECT_EQ(row[0], std::byte{0});
+    EXPECT_EQ(row[1], std::byte{20});
+    EXPECT_EQ(row[2], std::byte{9});
+    EXPECT_EQ(row[3], std::byte{15});
+}
+
+TEST(Run, ConstantColorAndZeroEdgesThroughPhotometricChain) {
+    std::array<std::byte, 75> raw;
+    raw.fill(std::byte{80});
+    img::View image({raw, img::DType::u8, tensor::Layout({5, 5, 3})}, img::Format::bgr);
+    Recipe r({}, {{1, Effect{pipe::Tone{{img::curve(.5)}}}},
+                  {2, Effect{pipe::Saturation{0}}},
+                  {3, Effect{pipe::Color{}, img::Format::gray}},
+                  {4, Effect{pipe::Sharpen{3}}},
+                  {5, Effect{pipe::Morphology{img::Morph::close, 3, 3}}},
+                  {6, Effect{pipe::Canny{20, 100}}}});
+    auto full =
+        run(Plan(r, describe(image)), {{}, image}, [](const Record &step, const tensor::View &v) {
+            for (auto x : v.flat()) {
+                EXPECT_EQ(x, step.id == 6 ? std::byte{0} : std::byte{40});
+            }
+        });
+    EXPECT_EQ(full.spec().format, img::Format::gray);
+    EXPECT_EQ(full.records().size(), 6u);
+}
+
 } // namespace didpix::apps::playground

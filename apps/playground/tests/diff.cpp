@@ -30,4 +30,17 @@ TEST(Diff, PlanarChannelsAndBoundedOutput) {
     EXPECT_THROW((void)diff(p, o, 0, 128, {.output = 1}), std::length_error);
 }
 
+TEST(Diff, MultiStageHaloAndStridedFloatPixels) {
+    std::array<float, 9 * 8> raw{};
+    raw[2 * 9 + 2] = 1;
+    Original o{
+        {},
+        img::View({std::as_bytes(std::span(raw)), img::DType::f32, tensor::Layout({8, 8}, {9, 1})},
+                  img::Format::gray)};
+    Recipe r({}, {{1, Effect{pipe::Blur{3}}}, {2, Effect{pipe::Sharpen{3}}}});
+    Preview p(r, o, {3, 3, 2, 2});
+    EXPECT_EQ(p.region().support, (pipe::Rect{1, 1, 6, 6}));
+    EXPECT_EQ(diff(p, o, 1e-6).changed, 0u);
+}
+
 } // namespace didpix::apps::playground

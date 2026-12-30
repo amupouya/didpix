@@ -66,10 +66,16 @@ void merge(std::vector<pipe::Derived> &rows, std::span<const size_t> owners,
 
 Labels labels(const Result &result, std::span<const pipe::Label> input,
               const ann::Skeleton *skeleton, pipe::LabelLimits limits, size_t max_changes) {
+    if (limits.stop.stop_requested()) {
+        throw data::Cancelled();
+    }
     if (input.size() > limits.shapes) {
         throw std::length_error("Label count exceeds budget");
     }
     for (auto &item : input) {
+        if (limits.stop.stop_requested()) {
+            throw data::Cancelled();
+        }
         if (item.origin != pipe::Origin{result.source().key.id, result.source().revision}) {
             throw std::invalid_argument("Label from another source revision");
         }

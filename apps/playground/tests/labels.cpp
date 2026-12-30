@@ -32,4 +32,13 @@ TEST(Labels, RefuseStaleAttachmentsEvenOnIdentity) {
     EXPECT_EQ(labels(r, {&row, 1}).rows[0].evidence.witness.category, 7u);
 }
 
+TEST(Labels, CancelBeforeCopyingUnchangedShapes) {
+    std::array<std::byte, 1> b{};
+    img::View v({b, img::DType::u8, tensor::Layout({1, 1})}, img::Format::gray);
+    auto r = run(Plan(Recipe({}), describe(v)), {{}, v});
+    std::stop_source s;
+    s.request_stop();
+    EXPECT_THROW((void)labels(r, {}, nullptr, {.stop = s.get_token()}), data::Cancelled);
+}
+
 } // namespace didpix::apps::playground

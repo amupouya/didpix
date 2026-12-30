@@ -1,7 +1,7 @@
 #pragma once
 
 /// @file
-/// @brief Validate disabled steps, image signatures and bounded workspace before execution.
+/// @brief Resolve enabled steps, image signatures and bounded workspace before execution.
 
 #include <didpix/apps/playground/recipe.hpp>
 #include <didpix/pipe/plan.hpp>
