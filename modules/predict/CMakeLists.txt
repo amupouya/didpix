@@ -49,7 +49,7 @@ didpix_library(predict.nms
     PUBLIC predict.map
     PRIVATE geo.polys geo.boxes
     HEADERS include/didpix/predict/nms.hpp
-    SOURCES src/nms.cpp
+    SOURCES src/nms.cpp src/nms_grid.hpp
     TESTS tests/nms.cpp
 )
 

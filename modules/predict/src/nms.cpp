@@ -1,4 +1,5 @@
 #include <didpix/predict/nms.hpp>
+#include "nms_grid.hpp"
 #include <didpix/geo/polys.hpp>
 #include <didpix/geo/boxes.hpp>
 
@@ -14,6 +15,11 @@ struct Overlap {
 
 Overlap compare(const Region &a, const Region &b, double left, double right) {
     if (a.outline.empty() && b.outline.empty()) {
+        // Equal validated rectangles have unit IoU and containment.
+        // Equal polygon envelopes alone would not establish this.
+        if (a.bounds == b.bounds) {
+            return {1, 1};
+        }
         auto o = geo::overlap(a.bounds, b.bounds);
         return {o.iou, o.intersection_area / std::min(left, right)};
     }
@@ -128,7 +134,7 @@ Selection nms_except(std::span<const Region> regions, std::span<const size_t> ex
     auto order = indices(regions.size(), excluded);
     const auto areas = prepare(regions, order, stop);
     Selection out;
-    // Compare with survivors only. The output cap bounds work per candidate.
+    std::optional<detail::SurvivorGrid> grid;
     // Disjoint bounds cannot intersect, even for rotated or clipped shapes.
     for (auto i : order) {
         if (stop.stop_requested()) {
@@ -139,26 +145,35 @@ Selection nms_except(std::span<const Region> regions, std::span<const size_t> ex
             continue;
         }
         const auto &a = regions[i];
-        bool keep = true;
-        for (auto j : out.kept) {
+        if (!grid && out.kept.size() == detail::SurvivorGrid::threshold &&
+            order.size() >= 2 * detail::SurvivorGrid::threshold) {
+            grid.emplace(regions, order, policy.max_kept);
+            for (size_t rank = 0; rank < out.kept.size(); ++rank) {
+                grid->insert(regions[out.kept[rank]].bounds, rank);
+            }
+        }
+        auto suppresses = [&](size_t j) {
             const auto &b = regions[j];
             if ((!policy.class_agnostic && a.score.label != b.score.label) ||
-                (policy.seams_only && a.tile == b.tile)) {
-                continue;
+                (policy.seams_only && a.tile == b.tile) || a.bounds.x2 <= b.bounds.x1 ||
+                a.bounds.x1 >= b.bounds.x2 || a.bounds.y2 <= b.bounds.y1 ||
+                a.bounds.y1 >= b.bounds.y2) {
+                return false;
             }
-            if (a.bounds.x2 <= b.bounds.x1 || a.bounds.x1 >= b.bounds.x2 ||
-                a.bounds.y2 <= b.bounds.y1 || a.bounds.y1 >= b.bounds.y2) {
-                continue;
-            }
-            auto o = compare(a, b, areas[i], areas[j]);
+            const auto o = compare(a, b, areas[i], areas[j]);
             if (o.iou > policy.iou ||
                 (a.tile != b.tile && policy.seam_cover && o.cover > *policy.seam_cover)) {
                 out.suppressed.push_back({j, i, o.iou});
-                keep = false;
-                break;
+                return true;
             }
-        }
-        if (keep) {
+            return false;
+        };
+        const bool suppressed = grid ? grid->any(a.bounds, out.kept, suppresses)
+                                     : std::ranges::any_of(out.kept, suppresses);
+        if (!suppressed) {
+            if (grid) {
+                grid->insert(a.bounds, out.kept.size());
+            }
             out.kept.push_back(i);
         }
     }

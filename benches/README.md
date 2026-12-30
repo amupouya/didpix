@@ -83,6 +83,25 @@ With `DIDPIX_WITH_ORT=OFF` only offline cases are registered. For device
 measurements use a CUDA-enabled build, a compatible GPU and the matching
 `--config`. Compare identical provider settings and build types.
 
+## Spatial suppression
+
+The optional atlas fixture places each COCO image on a separate 1,024 pixel
+tile. It keeps the original box sizes and uses synthetic descending scores.
+OpenCV DNN supplies a class-agnostic reference at IoU 0.5. Every retained
+index must match. This stresses sparse mosaics with many survivors. It is
+not an accuracy test or a model throughput measurement.
+
+```sh
+export DIDPIX_BENCH_NMS="$PWD/build/atlas.txt"
+python modules/predict/benches/atlas.py /path/to/instances_val2017.json "$DIDPIX_BENCH_NMS"
+python benches build/release --only '^bench[.]modules[.]predict$' --repeat 5
+```
+
+The generator requires OpenCV Python with DNN in the local environment.
+Its reported time includes the Python call and list conversion. Use the
+paired C++ runs for direct speed comparisons. Prepare the fixture once
+and use the same file for both builds.
+
 ## Paired comparisons
 
 Use the same benchmark sources for both builds. Keep the two sets of
