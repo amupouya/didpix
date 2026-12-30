@@ -37,6 +37,44 @@ protected:
 };
 } // namespace
 
+TEST(QuantizedRun, ChannelFirstInputAndFieldFirstOutputUseIndependentScales) {
+    auto backend = model::onnx_cpu();
+    if (!backend) {
+        GTEST_SKIP();
+    }
+    auto path = std::filesystem::path(__FILE__).parent_path() / "models/pixels_u8.onnx";
+    model::Artifact file{io::Reader{io::File{path}}};
+    model::Graph graph(file);
+    model::Session session(*backend, graph, file, {{"boxes", "detections"}});
+    Recipe r{graph.digest(),
+             {"pixels", "image", "NCHW"},
+             {"boxes", "detections", "BFN"},
+             img::Format::rgb,
+             {2, 1},
+             {img::Axes::chw, {{0}, {1, .5f}, {2}}},
+             {"boxes", "detections", {Format::xyxy, true}, true},
+             {{7, .25}},
+             Activation::probability};
+    // The fixture only transposes and reshapes. Each output field therefore
+    // uses the scale of the corresponding R, G or B input channel.
+    r.encode = pipe::Quantization{{.25, .125, .5}, {}, 1, false};
+    r.decode = pipe::Quantization{{.25, .125, .5, .25, .125, .5}, {}, 1, true};
+    ann::Schema schema(4, {{7, "cat"}});
+    std::array<uint8_t, 6> bytes{0, 0, 2, 1, 1, 0};
+    img::View image{{std::as_bytes(std::span(bytes)), tensor::DType::u8, tensor::Layout({1, 2, 3})},
+                    img::Format::rgb};
+    Request item{4, {10, 9}, image};
+    auto result = run(Worker(session, r, schema), {&item, 1}, {.capture = true});
+    const auto &region = result.images.at(0).regions.at(0);
+    EXPECT_EQ(region.score.value, .5);
+    EXPECT_EQ(region.bounds, (geo::XYXY{0, 0, 2, 1}));
+    ASSERT_TRUE(result.trace);
+    EXPECT_EQ(result.trace->output.read().flat()[4], std::byte{4});
+    r.decode->scales.pop_back();
+    EXPECT_THROW((void)run(Worker(session, r, schema), {&item, 1}), std::invalid_argument);
+    EXPECT_EQ(session.history().inferences, 1u);
+}
+
 TEST_F(Run, OneDispatchKeepsNegativeImagesAndOptionalBoundaries) {
     Worker w(*session, recipe, schema);
     auto negative = bytes;
