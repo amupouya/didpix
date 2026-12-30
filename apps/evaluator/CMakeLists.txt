@@ -12,16 +12,19 @@ didpix_library(apps.evaluator
         include/didpix/apps/evaluator/evidence.hpp
         include/didpix/apps/evaluator/detect.hpp
         include/didpix/apps/evaluator/curve.hpp
+        include/didpix/apps/evaluator/confusion.hpp
     SOURCES
         src/roster.cpp
         src/protocol.cpp
         src/evidence.cpp
         src/detect.cpp
         src/curve.cpp
+        src/confusion.cpp
     TESTS
         tests/roster.cpp
         tests/protocol.cpp
         tests/evidence.cpp
         tests/detect.cpp
         tests/curve.cpp
+        tests/confusion.cpp
 )
