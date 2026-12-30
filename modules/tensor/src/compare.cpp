@@ -2,6 +2,7 @@
 #include <didpix/tensor/cast.hpp>
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 namespace didpix::tensor {
 
@@ -92,6 +93,31 @@ long double distance(A a, B b) {
     }
 }
 
+// A matching byte range adds zero distances. Before the first difference
+// the mean stays exactly zero. After it, retain every rounded update in
+// logical order, even when the entire remainder of a block matches.
+void consume_equal(Block &v, const std::byte *a, const std::byte *b, Difference &out) {
+    std::size_t n = 0;
+    while (n < v.count) {
+        const auto step = std::min<std::size_t>(256, v.count - n);
+        if (std::memcmp(a + n, b + n, step) != 0) {
+            break;
+        }
+        n += step;
+    }
+    if (out.max_abs == 0) {
+        out.finite_pairs += n;
+    } else {
+        for (std::size_t i = 0; i < n; ++i) {
+            out.mean_abs += (0.L - out.mean_abs) / ++out.finite_pairs;
+        }
+    }
+    v.first += n;
+    v.a += n;
+    v.b += n;
+    v.count -= n;
+}
+
 } // namespace
 
 Difference compare(const View &actual, const View &reference, Tolerance tolerance,
@@ -102,32 +128,17 @@ Difference compare(const View &actual, const View &reference, Tolerance toleranc
     }
     Difference out;
     out.count = actual.layout().size();
-    // A bitwise-equal integer prefix contributes only zero distances.
-    // Once a distance is nonzero, preserve the original online mean updates.
     // Floats and booleans still require NaN and representation checks.
     const bool bytes = actual.dtype() == DType::u8 && reference.dtype() == DType::u8;
     blocks(
         actual, reference,
         [&](Block v) {
-            if (bytes && v.da == 1 && v.db == 1 && out.max_abs == 0) {
-                const auto *a = actual.storage().data() + v.a;
-                const auto *b = reference.storage().data() + v.b;
-                std::size_t skip = 0;
-                while (skip < v.count) {
-                    const auto n = std::min<std::size_t>(256, v.count - skip);
-                    if (std::memcmp(a + skip, b + skip, n) != 0) {
-                        break;
-                    }
-                    skip += n;
-                }
-                out.finite_pairs += skip;
-                if (skip == v.count) {
+            if (bytes && v.da == 1 && v.db == 1) {
+                consume_equal(v, actual.storage().data() + v.a, reference.storage().data() + v.b,
+                              out);
+                if (!v.count) {
                     return;
                 }
-                v.first += skip;
-                v.a += skip;
-                v.b += skip;
-                v.count -= skip;
             }
             visit(actual.dtype(), [&]<class A> {
                 visit(reference.dtype(), [&]<class B> {

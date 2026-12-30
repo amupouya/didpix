@@ -90,4 +90,20 @@ TEST(Compare, BytePrefixPreservesLogicalIndexAndAllDistances) {
     EXPECT_EQ(compare_bytes().first, 16640u);
 }
 
+TEST(Compare, MatchingBlocksAfterFirstDifferenceRetainEveryMeanUpdate) {
+    std::vector<std::uint8_t> a(81923, 3), b = a;
+    b.front() = 4;
+    b[49152 + 777] = 12;
+    long double mean = 0;
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        mean += (static_cast<long double>(b[i] - a[i]) - mean) / (i + 1);
+    }
+    const auto d = compare(input(a, DType::u8), input(b, DType::u8), {1, 0});
+    EXPECT_EQ(d.first, 49152u + 777);
+    EXPECT_EQ(d.mismatches, 1u);
+    EXPECT_EQ(d.finite_pairs, a.size());
+    EXPECT_EQ(d.max_abs, 9);
+    EXPECT_EQ(d.mean_abs, mean);
+}
+
 } // namespace
