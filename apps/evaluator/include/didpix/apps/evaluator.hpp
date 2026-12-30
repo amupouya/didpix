@@ -13,3 +13,4 @@
 #include <didpix/apps/evaluator/depth.hpp>
 #include <didpix/apps/evaluator/pose.hpp>
 #include <didpix/apps/evaluator/track.hpp>
+#include <didpix/apps/evaluator/slice.hpp>

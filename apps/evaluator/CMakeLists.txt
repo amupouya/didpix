@@ -17,6 +17,7 @@ didpix_library(apps.evaluator
         include/didpix/apps/evaluator/depth.hpp
         include/didpix/apps/evaluator/pose.hpp
         include/didpix/apps/evaluator/track.hpp
+        include/didpix/apps/evaluator/slice.hpp
     SOURCES
         src/roster.cpp
         src/protocol.cpp
@@ -28,6 +29,7 @@ didpix_library(apps.evaluator
         src/depth.cpp
         src/pose.cpp
         src/track.cpp
+        src/slice.cpp
     TESTS
         tests/roster.cpp
         tests/protocol.cpp
@@ -39,4 +41,5 @@ didpix_library(apps.evaluator
         tests/depth.cpp
         tests/pose.cpp
         tests/track.cpp
+        tests/slice.cpp
 )
