@@ -13,3 +13,4 @@
 #include <didpix/apps/playground/align.hpp>
 #include <didpix/apps/playground/preset.hpp>
 #include <didpix/apps/playground/export.hpp>
+#include <didpix/apps/playground/batch.hpp>
