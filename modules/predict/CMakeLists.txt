@@ -80,9 +80,10 @@ didpix_library(predict.prompt
     TESTS tests/prompt.cpp
 )
 
-didpix_declare(predict.batch predict.contract predict.detect model.run)
+didpix_declare(predict.batch predict.contract predict.detect model.run tensor.layout)
 didpix_library(predict.batch
     PUBLIC predict.contract predict.detect model.run
+    PRIVATE tensor.layout
     HEADERS include/didpix/predict/batch.hpp
     SOURCES src/batch.cpp
     TESTS tests/batch.cpp

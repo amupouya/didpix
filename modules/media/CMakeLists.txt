@@ -18,9 +18,10 @@ didpix_library(media.meta
     TESTS tests/meta.cpp
 )
 
-didpix_declare(media.image media.probe io.reader img.view tensor.view)
+didpix_declare(media.image media.probe io.reader img.view tensor.view tensor.layout)
 didpix_library(media.image
     PUBLIC media.probe io.reader img.view tensor.view
+    PRIVATE tensor.layout
     BACKEND cmake/codecs.cmake
     HEADERS include/didpix/media/image.hpp
     SOURCES src/image.cpp
@@ -36,10 +37,10 @@ didpix_library(media.tiff
     TESTS tests/tiff.cpp
 )
 
-didpix_declare(media.array media.probe io.reader tensor.view tensor.copy)
+didpix_declare(media.array media.probe io.reader tensor.view tensor.copy tensor.layout)
 didpix_library(media.array
     PUBLIC media.probe io.reader tensor.view
-    PRIVATE tensor.copy
+    PRIVATE tensor.copy tensor.layout
     BACKEND cmake/codecs.cmake
     HEADERS include/didpix/media/array.hpp
     SOURCES src/array.cpp src/array_zip.cpp

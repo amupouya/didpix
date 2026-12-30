@@ -1,4 +1,5 @@
 #include <didpix/predict/batch.hpp>
+#include <didpix/tensor/size.hpp>
 
 #include <algorithm>
 #include <stdexcept>
@@ -27,7 +28,7 @@ std::vector<Image> decode(const model::Result &result, std::span<const uint64_t>
         return {};
     }
     tensor::checkpoint(stop);
-    auto bytes = tensor::Layout(shape).bytes(tensor::DType::f32);
+    auto bytes = tensor::compact_size(shape).bytes(tensor::DType::f32);
     std::vector<float> scratch;
     std::span<const std::byte> data;
     if (!quant && view.dtype() == tensor::DType::f32 && view.layout().compact()) {

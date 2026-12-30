@@ -58,4 +58,25 @@ TEST(Array, MetadataKeepsExactIds) {
     EXPECT_THROW((void)(field<double, 2>(loaded, "ids")), Corrupt);
 }
 
+TEST(Array, OffsetReaderAndIndependentHeaderAndPayloadLimits) {
+    std::string header = "{'descr': '|u1', 'shape': (2,), 'fortran_order': False, }";
+    header.resize(117, ' ');
+    header += '\n';
+    std::string file = "prefix";
+    file += std::string("\x93NUMPY\1\0\x76\0", 10) + header + "AZ";
+    const auto source = std::as_bytes(std::span(file));
+    io::Reader reader(source);
+    reader.seek(6);
+    auto info = inspect_npy(reader);
+    EXPECT_EQ(info.offset, 128u);
+    EXPECT_EQ(reader.tell(), 6u);
+    auto value = npy(reader, {.encoded = 2, .decoded = 2, .header = 118});
+    EXPECT_EQ(value.read().flat()[1], std::byte{90});
+    EXPECT_EQ(reader.tell(), 6u);
+    EXPECT_THROW((void)npy(reader, {.header = 117}), std::length_error);
+    EXPECT_THROW((void)npy(reader, {.encoded = 1}), std::length_error);
+    EXPECT_THROW((void)npy(reader, {.decoded = 1}), std::length_error);
+    EXPECT_THROW((void)npy(io::Reader(source.subspan(6, 23))), std::out_of_range);
+    EXPECT_THROW((void)raw(reader, {info.type, info.shape, info.order, info.endian, 127}), Corrupt);
+}
 } // namespace didpix::media

@@ -1,4 +1,5 @@
 #include <didpix/media/array.hpp>
+#include <didpix/tensor/size.hpp>
 #include <didpix/tensor/copy.hpp>
 #include <algorithm>
 #include <array>
@@ -135,9 +136,9 @@ void swap_bytes(std::span<std::byte> bytes, size_t width, std::endian order, con
     }
 }
 
-} // namespace
-
-ArrayInfo inspect_npy(io::Reader reader, const Limits &limits) {
+// Position the cursor at the first payload byte. A memory-backed header
+// stays borrowed until parsing finishes. File headers use bounded storage.
+ArrayInfo parse_npy(io::Reader &reader, const Limits &limits) {
     std::array<uint8_t, 12> h{};
     reader.exact(std::as_writable_bytes(std::span(h)).first(10), limits.stop);
     check(std::memcmp(h.data(), "\x93NUMPY", 6) == 0);
@@ -148,24 +149,32 @@ ArrayInfo inspect_npy(io::Reader reader, const Limits &limits) {
         reader.exact(std::as_writable_bytes(std::span(h)).last(2), limits.stop);
     }
     auto length = h[8] + (uint32_t(h[9]) << 8) + (uint32_t(h[10]) << 16) + (uint32_t(h[11]) << 24);
-    auto header = reader.take(length, limits.header, limits.stop);
+    Bytes storage;
+    std::span<const std::byte> header;
+    if (auto bytes = reader.borrowed()) {
+        if (length > bytes->size()) {
+            throw std::out_of_range("Truncated NPY header");
+        }
+        limits.check(length, 1, limits.header);
+        header = bytes->first(length);
+        reader.seek(reader.tell() + length);
+    } else {
+        storage = reader.take(length, limits.header, limits.stop);
+        header = storage;
+    }
     check(length && header.back() == std::byte{10});
     auto info = Header{{reinterpret_cast<const char *>(header.data()), length}}.parse();
     info.offset = uint64_t(length) + (h[6] == 1 ? 10 : 12);
-    auto n = tensor::Layout(info.shape, info.order).bytes(info.type);
+    auto n = tensor::compact_size(info.shape, info.order).bytes(info.type);
     limits.check(n, 1, limits.decoded);
     check(n == reader.remaining());
     return info;
 }
 
-tensor::Tensor raw(io::Reader reader, const ArrayInfo &info, const Limits &limits) {
-    auto n = tensor::Layout(info.shape, info.order).bytes(info.type);
-    if (info.offset > reader.remaining() || reader.remaining() - info.offset != n) {
-        throw Corrupt("Raw array size mismatch");
-    }
-    limits.check(n, 1, limits.encoded);
-    reader.seek(reader.tell() + info.offset);
-    tensor::Tensor out(info.type, info.shape, limits.decoded, info.order);
+// The caller has checked that the unread suffix is exactly one payload.
+tensor::Tensor read_payload(io::Reader &reader, ArrayInfo info, const Limits &limits) {
+    limits.check(reader.remaining(), 1, limits.encoded);
+    tensor::Tensor out(info.type, std::move(info.shape), limits.decoded, info.order);
     auto bytes = out.write().storage();
     reader.exact(bytes, limits.stop);
     swap_bytes(bytes, tensor::width(info.type), info.endian, limits);
@@ -176,8 +185,24 @@ tensor::Tensor raw(io::Reader reader, const ArrayInfo &info, const Limits &limit
     return out;
 }
 
+} // namespace
+
+ArrayInfo inspect_npy(io::Reader reader, const Limits &limits) {
+    return parse_npy(reader, limits);
+}
+
+tensor::Tensor raw(io::Reader reader, const ArrayInfo &info, const Limits &limits) {
+    auto n = tensor::compact_size(info.shape, info.order).bytes(info.type);
+    if (info.offset > reader.remaining() || reader.remaining() - info.offset != n) {
+        throw Corrupt("Raw array size mismatch");
+    }
+    reader.seek(reader.tell() + info.offset);
+    return read_payload(reader, info, limits);
+}
+
 tensor::Tensor npy(io::Reader input, const Limits &limits) {
-    return raw(input, inspect_npy(input, limits), limits);
+    auto info = parse_npy(input, limits);
+    return read_payload(input, std::move(info), limits);
 }
 
 Bytes encode_raw(tensor::View v, Order order, std::endian endian, const Limits &limits) {

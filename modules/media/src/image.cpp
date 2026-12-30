@@ -1,4 +1,5 @@
 #include <didpix/media/image.hpp>
+#include <didpix/tensor/size.hpp>
 #include <spng.h>
 #include <turbojpeg.h>
 #include <webp/decode.h>
@@ -244,7 +245,7 @@ Bytes compress(img::View src, Encoding e, const Limits &limits) {
 } // namespace
 
 std::size_t ImageInfo::size() const {
-    return tensor::Layout(shape(*this)).bytes(type);
+    return tensor::compact_size(shape(*this)).bytes(type);
 }
 
 Capabilities image_capabilities(Format format) {
