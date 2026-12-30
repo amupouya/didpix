@@ -6,8 +6,8 @@ the result through a terminal, an API or an editor. The host application owns
 project persistence, including autosave, conflict checks against saved revisions
 and recovery after a restart. Workflows accept inputs in memory.
 
-**Status · dev** — Explorer, Doctor, Converter, Splitter, Cleaner and Annotator are C++20 libraries.
-The other 10 tools have dependency declarations only.
+**Status · dev** — Explorer, Doctor, Converter, Splitter, Cleaner, Annotator and Review are C++20 libraries.
+The other 9 tools have dependency declarations only.
 
 ## Explorer
 
@@ -263,6 +263,61 @@ ordered commands needed for recovery, including undo dependencies. When a
 save starts, write through the ticket's head only if its expected version is
 still current. Pass the host outcome back to `finish`. A conflicting save
 retains local work. Resolve it against a fresh snapshot before retrying.
+
+## Review
+
+Link `didpix::apps.review` and include `<didpix/apps/review.hpp>`.
+For a selective build set `DIDPIX_COMPONENTS=apps.review`. The example
+selects the higher-risk training sample. The test sample stays outside
+the queue even when there is room in the budget.
+
+```cpp
+#include <didpix/apps/review.hpp>
+
+int main() {
+    namespace review = didpix::apps::review;
+    using review::Partition;
+    review::Sample samples[]{
+        {{{1, 10}, 1}, 3, 5, Partition::train, true},
+        {{{1, 20}, 1}, 3, 5, Partition::train, true},
+        {{{1, 30}, 1}, 3, 5, Partition::test, true}};
+    review::Scope scope({1, 7}, samples);
+    review::Evidence risk[]{{samples[0].ref, {.1, .2, .4}},
+                            {samples[1].ref, {.9, .8, .4}}};
+    auto queue = review::choose(scope, {9, 42, {1, 0}, review::Mode::ranked}, risk);
+    return queue.items.at(0).sample.ref == samples[1].ref &&
+                   queue.excluded.size() == 1
+               ? 0
+               : 1;
+}
+```
+
+| API | Use |
+| --- | --- |
+| [Scope](review/include/didpix/apps/review/scope.hpp) | Pin a snapshot, group linked frames and duplicates, and explain why each excluded sample cannot be reviewed. |
+| [Budget](review/include/didpix/apps/review/budget.hpp) | Set a count or estimate it from time and measured durations. Reserve an audit share in basis points. |
+| [Rank](review/include/didpix/apps/review/rank.hpp) | Combine uncertainty, disagreement and small-object risk within a class and source. Inspect raw signals, ties and missing values. |
+| [Queue](review/include/didpix/apps/review/queue.hpp) | Choose a seeded uniform baseline or ranked work. Inspect picks, repeat groups, soft quota shortfalls and optional shortlist diversity. |
+| [Resume](review/include/didpix/apps/review/resume.hpp) | Advance after a saved inspection. Bound contiguous prefetch by count and bytes. |
+| [Match](review/include/didpix/apps/review/match.hpp) | Match same-class boxes first, then inspect residual overlaps for geometry and class conflicts. Keep unmatched objects and low-confidence evidence. |
+| [Spatial](review/include/didpix/apps/review/spatial.hpp) | Check linked labels, reprojection, depth and time gaps while retaining missing observations and human visibility overrides. |
+| [Passes](review/include/didpix/apps/review/passes.hpp) | Compare independent opinions and a separate reference. Keep dissent when an adjudicator selects a pass. |
+| [Decision](review/include/didpix/apps/review/decision.hpp) | Record confirmation, rejection, deferral or a human correction with pinned revisions and a reason. |
+| [Audit](review/include/didpix/apps/review/audit.hpp) | Export the queue, disposition lists and pending positions. Trace a confusion cell to the original evidence and any correction. |
+| [Stats](review/include/didpix/apps/review/stats.hpp) | Compare confirmed issues per hour at equal budgets. Report clean inspection time, class coverage and audit misses separately from unknown flags. |
+| [Rules](review/include/didpix/apps/review/rules.hpp) | Suggest recurring class changes with examples from independent groups. Estimate the number of eligible primary-class samples to inspect. |
+
+Uniform selection is the default. By default the first 10% of slots,
+rounded down, form a random audit drawn before targeted selection.
+Use the same scope and seed for both modes. Keep the queue ID unique
+and persist the full queue alongside the cursor. A comparison requires
+finished work with the same snapshot, exclusions, budget and audit sample.
+Visit durations include clean samples. Corrected findings count once as
+confirmed issues. The audit and its linked groups do not train rules.
+
+The host provides access decisions, model evidence, inspection times,
+display, serialization and storage. Only a human can authorize a correction
+or activate a rule. Neither a model score nor a vote changes a label.
 
 ## Tool catalog
 
