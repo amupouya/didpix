@@ -7,6 +7,7 @@
 namespace didpix::apps::review {
 
 namespace {
+
 // Use a fixed engine and rejection sampling so library-specific distribution
 // implementations cannot change a queue. Start in canonical sample order.
 void shuffle(std::vector<size_t> &pool, data::Id seed) {
@@ -90,7 +91,8 @@ void allocate(Queue &out, const Scope &scope, std::span<const Score> scores,
     auto take = [&](size_t i, Reason why, std::optional<Quota> quota = {}) {
         auto &row = rows[i];
         auto &seen = rows[row.group].seen;
-        out.items.push_back({members[i].sample, members[i].group, scores[i], why, seen, quota});
+        out.items.push_back({members[i].sample, members[i].group,
+                             scores.empty() ? Score{} : scores[i], why, seen, quota});
         row.used = seen = true;
         if (why != Reason::audit) {
             for (auto slot : row.quotas) {
@@ -124,7 +126,8 @@ void allocate(Queue &out, const Scope &scope, std::span<const Score> scores,
     std::map<std::pair<Axis, data::Id>, size_t> index;
     std::vector<Bucket> buckets(out.config.quotas.size());
     for (auto q : out.config.quotas) {
-        if (q.axis > Axis::source || !index.emplace(std::pair{q.axis, q.id}, index.size()).second) {
+        if (q.axis < Axis::category || q.axis > Axis::source ||
+            !index.emplace(std::pair{q.axis, q.id}, index.size()).second) {
             throw std::invalid_argument("Invalid or repeated quota");
         }
         out.coverage.push_back({q, 0});
@@ -170,6 +173,7 @@ void allocate(Queue &out, const Scope &scope, std::span<const Score> scores,
         }
     }
 }
+
 } // namespace
 
 std::string_view explain(Reason reason) {
@@ -195,7 +199,7 @@ Queue choose(const Scope &scope, Config config, std::span<const Evidence> signal
     limits.check(scope.members().size());
     limits.check(embeddings.size());
     limits.check(config.quotas.size());
-    if (config.mode > Mode::ranked ||
+    if (config.mode < Mode::uniform || config.mode > Mode::ranked ||
         (config.mode == Mode::uniform && (!config.quotas.empty() || config.shortlist)) ||
         (!embeddings.empty() && (!config.profile || !config.shortlist))) {
         throw std::invalid_argument("Invalid selection policy");
@@ -211,9 +215,13 @@ Queue choose(const Scope &scope, Config config, std::span<const Evidence> signal
     auto scoring_limits = limits;
     scoring_limits.bytes -= bytes;
     scoring_limits.output = members.size();
-    auto scores = rank(scope, signals, config.scoring, scoring_limits);
+    std::vector<Score> scores;
+    if (config.mode == Mode::ranked || !signals.empty()) {
+        scores = rank(scope, signals, config.scoring, scoring_limits);
+    }
     Queue out{scope.snapshot(), std::move(config), capacity.audit, {}, {}, {}};
     out.items.reserve(capacity.total);
+    out.excluded.reserve(members.size() - scope.eligible());
     std::vector<Row> rows(members.size());
     std::vector<size_t> pool;
     pool.reserve(scope.eligible());

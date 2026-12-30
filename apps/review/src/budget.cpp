@@ -6,6 +6,7 @@
 namespace didpix::apps::review {
 
 namespace {
+
 Budget checked(std::uint64_t count, unsigned audit, std::uint64_t ms) {
     if (audit > 10000) {
         throw std::invalid_argument("Invalid audit share");
@@ -15,6 +16,7 @@ Budget checked(std::uint64_t count, unsigned audit, std::uint64_t ms) {
     }
     return {static_cast<size_t>(count), audit, ms};
 }
+
 } // namespace
 
 Budget estimate(std::uint64_t ms, std::span<const std::uint64_t> durations, unsigned audit) {

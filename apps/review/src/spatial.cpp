@@ -6,6 +6,7 @@
 namespace didpix::apps::review {
 
 namespace {
+
 Residual compare(const Observation &row, const scene::Projection &projection,
                  const scene::Alignment &a, Tolerance t) {
     auto &v = row.view;
@@ -50,6 +51,7 @@ Residual compare(const Observation &row, const scene::Projection &projection,
     }
     return result;
 }
+
 } // namespace
 
 void spatial(const scene::Optics &camera, const scene::Alignment &alignment,

@@ -20,6 +20,9 @@ struct Sample {
     bool allowed = false, locked = false, approved = false, quarantined = false;
 };
 
+/// Return the first policy exclusion, independent of grouping.
+[[nodiscard]] Exclusion exclusion(const Sample &sample) noexcept;
+
 struct Member {
     Sample sample;
     data::Ref group;

@@ -1,17 +1,8 @@
 #include <didpix/apps/review/decision.hpp>
-#include <cmath>
 
 namespace didpix::apps::review {
 
 namespace {
-void check_box(const Box &box) {
-    auto b = box.bounds;
-    if (!(b.x2 > b.x1 && b.y2 > b.y1) || !std::isfinite(b.x2 - b.x1) ||
-        !std::isfinite(b.y2 - b.y1) ||
-        (box.confidence && !(*box.confidence >= 0 && *box.confidence <= 1))) {
-        throw std::invalid_argument("Invalid box evidence");
-    }
-}
 
 void check_result(const Finding &f, const Correction &c) {
     if (c.snapshot.id != f.snapshot.id || c.snapshot.revision <= f.snapshot.revision ||
@@ -25,25 +16,29 @@ void check_result(const Finding &f, const Correction &c) {
         }
         return;
     }
-    check_box(*c.after);
+    validate(*c.after);
     if (f.before &&
         (c.after->object.id != f.target.id || c.after->object.version <= f.target.version)) {
         throw std::invalid_argument("Correction requires a newer object revision");
     }
 }
+
 } // namespace
 
 Decision::Decision(Finding f, ann::ReviewEvent event, std::optional<Correction> result)
     : finding_(std::move(f)), event_(std::move(event)), result_(std::move(result)) {
     auto &item = finding_;
     auto &e = event_;
-    if (item.snapshot.id != item.sample.key.dataset || item.issue > Issue::spatial ||
-        (item.before && item.before->object != item.target) ||
+    if (item.snapshot.id != item.sample.key.dataset || item.issue < Issue::missing ||
+        item.issue > Issue::spatial || (item.before && item.before->object != item.target) ||
         (item.cell && (item.cell->ignore || item.cell->sample != item.sample.key.id))) {
         throw std::invalid_argument("Unrelated finding evidence");
     }
+    if (item.thresholds) {
+        validate(*item.thresholds);
+    }
     if (item.before) {
-        check_box(*item.before);
+        validate(*item.before);
     }
     auto model = item.model ? std::optional<data::Id>{item.model->id} : std::nullopt;
     if (e.role == ann::Role::annotator || e.evidence != item.id || e.model != model ||

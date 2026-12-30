@@ -5,6 +5,7 @@
 namespace didpix::apps::review {
 
 namespace {
+
 std::vector<Sample> samples(unsigned n) {
     std::vector<Sample> result;
     for (unsigned i = 0; i < n; ++i) {
@@ -12,6 +13,7 @@ std::vector<Sample> samples(unsigned n) {
     }
     return result;
 }
+
 } // namespace
 
 TEST(Queue, SameAuditAcrossModesAndReorderedInputs) {

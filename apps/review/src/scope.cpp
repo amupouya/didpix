@@ -3,8 +3,7 @@
 
 namespace didpix::apps::review {
 
-namespace {
-Exclusion exclude(const Sample &s) {
+Exclusion exclusion(const Sample &s) noexcept {
     if (s.partition != Partition::train) {
         return Exclusion::partition;
     }
@@ -19,7 +18,6 @@ Exclusion exclude(const Sample &s) {
     }
     return s.quarantined ? Exclusion::quarantine : Exclusion::none;
 }
-} // namespace
 
 Scope::Scope(data::Version snapshot, std::span<const Sample> samples,
              std::span<const data::Membership> links, data::Limits limits)
@@ -43,7 +41,7 @@ Scope::Scope(data::Version snapshot, std::span<const Sample> samples,
     members_.reserve(samples.size());
     for (auto &row : samples) {
         limits.check();
-        auto reason = exclude(row);
+        auto reason = exclusion(row);
         members_.push_back({row, groups.leader(row.ref), reason});
         eligible_ += reason == Exclusion::none;
     }

@@ -4,6 +4,7 @@
 namespace didpix::apps::review {
 
 namespace {
+
 Finding finding() {
     return {9,
             {1, 2},
@@ -21,6 +22,7 @@ ann::ReviewEvent action() {
     return {{7, 3}, 2, 3, ann::Role::reviewer, 8, ann::Verdict::correct, "wrong class", "wheel",
             11,     9, 6};
 }
+
 } // namespace
 
 TEST(Decision, CorrectionKeepsPriorApprovalInHistoryOnly) {
@@ -48,6 +50,14 @@ TEST(Decision, ModelAndAnchorAreEvidenceOnly) {
     }
     e.model.reset();
     EXPECT_THROW((void)Decision(finding(), e), std::invalid_argument);
+}
+
+TEST(Decision, InvalidOverlapPolicyCannotBeRecorded) {
+    auto f = finding();
+    f.thresholds = Thresholds{.agree = .2, .associate = .3};
+    auto event = action();
+    event.verdict = ann::Verdict::reject;
+    EXPECT_THROW((void)Decision(f, event), std::invalid_argument);
 }
 
 } // namespace didpix::apps::review

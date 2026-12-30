@@ -5,6 +5,7 @@
 namespace didpix::apps::review {
 
 namespace {
+
 std::vector<Entry> &section(Manifest &m, ann::Verdict verdict) {
     switch (verdict) {
     case ann::Verdict::confirm:
@@ -19,6 +20,7 @@ std::vector<Entry> &section(Manifest &m, ann::Verdict verdict) {
         throw std::invalid_argument("Unknown review disposition");
     }
 }
+
 } // namespace
 
 Audit::Audit(Queue queue, std::vector<Visit> visits, data::Limits limits)
@@ -33,7 +35,10 @@ Audit::Audit(Queue queue, std::vector<Visit> visits, data::Limits limits)
     std::iota(positions.begin(), positions.end(), 0);
     auto key = [&](size_t i) { return items[i].sample.ref; };
     std::ranges::sort(positions, {}, key);
-    if (std::ranges::adjacent_find(positions, {}, key) != positions.end() ||
+    auto identity = [&](size_t i) { return key(i).key; };
+    if (std::ranges::adjacent_find(positions, {}, identity) != positions.end() ||
+        slots(queue_.config.budget, items.size()).total != items.size() ||
+        slots(queue_.config.budget, items.size()).audit != queue_.audit ||
         queue_.audit > items.size()) {
         throw std::invalid_argument("Invalid frozen queue");
     }
@@ -53,9 +58,8 @@ Audit::Audit(Queue queue, std::vector<Visit> visits, data::Limits limits)
         limits.check();
         auto &pick = items[i];
         if ((i < queue_.audit) != (pick.reason == Reason::audit) ||
-            pick.sample.ref.key.dataset != queue_.snapshot.id || !pick.sample.allowed ||
-            pick.sample.partition != Partition::train || pick.sample.approved ||
-            pick.sample.locked || pick.sample.quarantined) {
+            pick.sample.ref.key.dataset != queue_.snapshot.id ||
+            exclusion(pick.sample) != Exclusion::none) {
             throw std::invalid_argument("Ineligible audit entry");
         }
         auto v = visit(i);

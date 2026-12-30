@@ -4,11 +4,13 @@
 namespace didpix::apps::review {
 
 namespace {
+
 Queue work() {
     Sample rows[]{{{{1, 1}, 2}, 3, 4, Partition::train, true},
                   {{{1, 2}, 1}, 3, 4, Partition::train, true}};
     return choose(Scope({1, 7}, rows), {4, 5, {2}});
 }
+
 } // namespace
 
 TEST(Resume, PinQueueAndSampleUntilHostCommits) {

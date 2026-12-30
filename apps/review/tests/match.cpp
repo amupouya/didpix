@@ -35,4 +35,16 @@ TEST(Match, UnpairedAndMalformedObjects) {
     EXPECT_THROW((void)match({}, {1, 1}, {&a, 1}, {2, 1}, {}), std::invalid_argument);
 }
 
+TEST(Match, StableIdentitiesResolveTiesAndRejectDuplicateRevisions) {
+    Box input[]{{{7, 1}, 2, {0, 0, 2, 2}}, {{3, 1}, 2, {0, 0, 2, 2}}};
+    Box ref{{10, 1}, 2, {0, 0, 2, 2}};
+    auto result = match({}, {1, 1}, input, {2, 1}, {&ref, 1});
+    ASSERT_EQ(result.rows.size(), 2u);
+    EXPECT_EQ(result.rows[0].observed->object.id, 3u);
+    EXPECT_TRUE(result.rows[0].reference);
+    EXPECT_FALSE(result.rows[1].reference);
+    input[1].object = {7, 2};
+    EXPECT_THROW((void)match({}, {1, 1}, input, {2, 1}, {&ref, 1}), std::invalid_argument);
+}
+
 } // namespace didpix::apps::review

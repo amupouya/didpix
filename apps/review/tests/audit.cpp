@@ -4,6 +4,7 @@
 namespace didpix::apps::review {
 
 namespace {
+
 Queue selection() {
     Sample rows[]{{{{1, 1}, 2}, 3, 4, Partition::train, true},
                   {{{1, 2}, 1}, 3, 4, Partition::train, true},
@@ -30,6 +31,7 @@ Decision disposition(data::Ref ref, data::Id id, ann::Verdict verdict) {
     }
     return Decision(f, event, result);
 }
+
 } // namespace
 
 TEST(Audit, TraceOriginalCellThroughCorrectionAndPreserveOmissions) {
@@ -59,6 +61,15 @@ TEST(Audit, RejectDuplicateOrForeignVisitsAndFindingIds) {
     auto d = disposition(ref, 1, ann::Verdict::confirm);
     EXPECT_THROW((void)Audit(q, {{ref, 10, {d, d}}}), std::invalid_argument);
     EXPECT_THROW((void)Audit(q, {{q.items[1].sample.ref, 10, {d}}}), std::invalid_argument);
+}
+
+TEST(Audit, RejectModifiedEligibilityAndInflatedBudget) {
+    auto q = selection();
+    q.items[0].sample.approved = true;
+    EXPECT_THROW((void)Audit(q, {}), std::invalid_argument);
+    q.items[0].sample.approved = false;
+    q.config.budget.count = 1;
+    EXPECT_THROW((void)Audit(q, {}), std::invalid_argument);
 }
 
 } // namespace didpix::apps::review

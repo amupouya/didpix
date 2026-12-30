@@ -23,6 +23,11 @@ struct Thresholds {
     bool operator==(const Thresholds &) const = default;
 };
 
+/// Validate finite, positive-area geometry and optional probability bounds.
+void validate(const Box &box);
+/// Check the relaxed and strict overlap cutoffs and low-confidence threshold.
+void validate(Thresholds thresholds);
+
 struct Difference {
     std::optional<Box> observed, reference;
     std::optional<double> overlap;

@@ -6,6 +6,7 @@
 namespace didpix::apps::review {
 
 namespace {
+
 void percentiles(std::span<const Member> members, std::span<Score> scores, size_t k,
                  std::vector<size_t> &index, data::Limits limits) {
     index.clear();
@@ -41,6 +42,7 @@ void percentiles(std::span<const Member> members, std::span<Score> scores, size_
         begin = end;
     }
 }
+
 } // namespace
 
 std::vector<Score> rank(const Scope &scope, std::span<const Evidence> evidence, Scoring scoring,
