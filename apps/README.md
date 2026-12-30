@@ -6,8 +6,8 @@ the result through a terminal, an API or an editor. The host application owns
 project persistence, including autosave, conflict checks against saved revisions
 and recovery after a restart. Workflows accept inputs in memory.
 
-**Status · dev** — Explorer, Doctor, Converter, Splitter, Cleaner, Annotator, Review, Evaluator, Playground and Augmentor are C++20 libraries.
-The other 6 tools have dependency declarations only.
+**Status · dev** — Explorer, Doctor, Converter, Splitter, Cleaner, Annotator, Review, Evaluator, Playground, Augmentor and Pipeline Debugger are C++20 libraries.
+The other 5 tools have dependency declarations only.
 
 ## Explorer
 
@@ -509,6 +509,70 @@ and RGB-to-gray conversion. It preserves box identities outside numeric
 coordinate arrays. Unsupported stages return reasons and suppress the
 program. The native policy, 3D operations and random distributions remain
 outside the generated program.
+
+## Pipeline Debugger
+
+Link `didpix::apps.debugger` and include `<didpix/apps/debugger.hpp>`.
+Select `DIDPIX_COMPONENTS=apps.debugger` for a standalone build.
+
+Which stage lost a car? In this instrumented run, the count falls from 12 to 8.
+The example records the evidence for car 9 in sample 5, revision 6. The incoming
+edge and the explicit change record establish its first drop at stage 2.
+Counts alone cannot identify the missing objects.
+
+```cpp
+#include <didpix/apps/debugger.hpp>
+
+int main() {
+    namespace dbg = didpix::apps::debugger;
+    namespace p = didpix::pipe;
+    dbg::Session session({{1, 7}, {2, 1}, 4}, {{0, {{3, 5}, 6}}});
+    dbg::Capture capture(session);
+    p::Element car{{5, 6}, 9};
+    capture.record({1, {8, 1}, 0, {{{}, 0}}, {}, {{car, p::Change::unchanged}}}, {},
+                   {.objects = 12});
+    capture.record({2,
+                    {9, 1},
+                    0,
+                    {{1, 0}},
+                    {},
+                    {{car, p::Change::dropped, .6, 4}},
+                    p::crop_map({100, 120}, {30, 120}, 0, 0)},
+                   {}, {.objects = 8});
+
+    dbg::Timeline trace(std::move(capture));
+    auto history = dbg::history(trace, car, dbg::Port{2}, p::Change::dropped);
+    auto cause = dbg::explain(history);
+    return cause.established == std::vector<dbg::Port>{{2, 0}} ? 0 : 1;
+}
+```
+
+| API | Use |
+| --- | --- |
+| [Session](debugger/include/didpix/apps/debugger/session.hpp) | Pin the recipe, schema, policy, optional model and calibrated source revisions. |
+| [Capture](debugger/include/didpix/apps/debugger/capture.hpp) | Record decisions or selected image, tensor and annotation checkpoints. |
+| [Timeline](debugger/include/didpix/apps/debugger/timeline.hpp) | Inspect stage inputs, shapes, scalar types, coordinate frames and object counts. |
+| [Object](debugger/include/didpix/apps/debugger/object.hpp) | Follow an object to its source and locate its first move, clip or drop on each branch. |
+| [Filter](debugger/include/didpix/apps/debugger/filter.hpp) | Check a decision against a policy or reevaluate the same measured geometry under a new rule. |
+| [Coords](debugger/include/didpix/apps/debugger/coords.hpp) | Map surviving points through a chosen path and reject full inversion after a crop. |
+| [Spatial](debugger/include/didpix/apps/debugger/spatial.hpp) | Trace point, face, box, track and voxel identities across recorded sensor observations. |
+| [Diff](debugger/include/didpix/apps/debugger/diff.hpp) | Compare numeric values with tolerances and inspect exact ordered annotation snapshots. |
+| [Branch](debugger/include/didpix/apps/debugger/branch.hpp) | Compare runs or selected output paths and find the earliest independent differences. |
+| [Replay](debugger/include/didpix/apps/debugger/replay.hpp) | Execute recorded choices with compatible inputs and adapters, optionally varying the policy. |
+| [Case](debugger/include/didpix/apps/debugger/case.hpp) | Extract the nodes, feed indices and choices required for one intermediate output. |
+| [Report](debugger/include/didpix/apps/debugger/report.hpp) | Check a baseline and emit bounded JSON without pixels, object IDs or free-text reasons. |
+
+Capture defaults to decisions only. To inspect pixels, select checkpoints or
+all outputs and set a nonzero `capture_bytes` budget. Older payloads can be
+evicted while their decisions remain available. Trace metadata and context
+details have separate limits. Views borrow storage from the timeline.
+
+A regression check can pass, fail, remain inconclusive or reject incompatible
+versions. A visible difference after a gap can fail the check while its cause
+remains uncertain. For a final observation without intermediate evidence,
+use `explain(history, true)` to request guidance on probing the output.
+The host supplies input revisions, execution adapters, storage and display.
+Port identities are omitted from summaries by default.
 
 ## Tool catalog
 
