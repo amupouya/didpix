@@ -17,6 +17,7 @@ didpix_library(apps.debugger
         include/didpix/apps/debugger/diff.hpp
         include/didpix/apps/debugger/branch.hpp
         include/didpix/apps/debugger/replay.hpp
+        include/didpix/apps/debugger/case.hpp
     SOURCES
         src/session.cpp
         src/capture.cpp
@@ -28,6 +29,7 @@ didpix_library(apps.debugger
         src/diff.cpp
         src/branch.cpp
         src/replay.cpp
+        src/case.cpp
     TESTS
         tests/session.cpp
         tests/capture.cpp
@@ -39,4 +41,5 @@ didpix_library(apps.debugger
         tests/diff.cpp
         tests/branch.cpp
         tests/replay.cpp
+        tests/case.cpp
 )
