@@ -11,3 +11,4 @@
 #include <didpix/apps/augmentor/policy.hpp>
 #include <didpix/apps/augmentor/report.hpp>
 #include <didpix/apps/augmentor/batch.hpp>
+#include <didpix/apps/augmentor/spatial.hpp>
