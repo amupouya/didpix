@@ -18,6 +18,7 @@ didpix_library(apps.augmentor
         include/didpix/apps/augmentor/spatial.hpp
         include/didpix/apps/augmentor/dropout.hpp
         include/didpix/apps/augmentor/synthetic.hpp
+        include/didpix/apps/augmentor/export.hpp
     SOURCES
         src/recipe.cpp
         src/sample.cpp
@@ -30,6 +31,7 @@ didpix_library(apps.augmentor
         src/spatial.cpp
         src/dropout.cpp
         src/synthetic.cpp
+        src/export.cpp
     TESTS
         tests/recipe.cpp
         tests/sample.cpp
@@ -42,4 +44,5 @@ didpix_library(apps.augmentor
         tests/spatial.cpp
         tests/dropout.cpp
         tests/synthetic.cpp
+        tests/export.cpp
 )
