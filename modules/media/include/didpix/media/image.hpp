@@ -3,7 +3,7 @@
 /// @file
 /// @brief Still image codecs with explicit channel order and sample precision.
 
-#include <didpix/media/probe.hpp>
+#include <didpix/media/encoded.hpp>
 #include <didpix/img/view.hpp>
 
 namespace didpix::media {
@@ -31,6 +31,9 @@ struct Image {
 
 /// Preserve stored orientation. Use img::orient explicitly with the EXIF value.
 [[nodiscard]] Image decode_image(io::Reader input, const Limits &limits = {});
+
+/// Reuse the detected format, payload and budgets of the open image.
+[[nodiscard]] Image decode_image(const EncodedImage &source);
 
 /// PNG supports gray, RGB and RGBA at 8 or 16 bits. JPEG accepts 8-bit
 /// gray or RGB. WebP accepts RGB or RGBA. No source metadata is copied.

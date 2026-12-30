@@ -3,7 +3,7 @@
 /// @file
 /// @brief Independent metadata inspection without a pixel decoder.
 
-#include <didpix/media/probe.hpp>
+#include <didpix/media/encoded.hpp>
 #include <optional>
 
 namespace didpix::media {
@@ -33,6 +33,9 @@ struct Metadata {
 /// Index JPEG application headers up to the first scan, PNG chunks or WebP
 /// chunks. Payloads stay in the source. Never rotate or color-convert pixels.
 [[nodiscard]] Metadata metadata(io::Reader source, const Limits &limits = {});
+
+/// Reuse the detected format, payload and budgets of the open image.
+[[nodiscard]] Metadata metadata(const EncodedImage &source);
 
 /// Copy the exact stored payload for a selected metadata segment.
 [[nodiscard]] Bytes payload(io::Reader source, Segment segment, const Limits &limits = {});

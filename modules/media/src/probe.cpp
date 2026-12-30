@@ -1,4 +1,4 @@
-#include <didpix/media/probe.hpp>
+#include <didpix/media/encoded.hpp>
 #include <algorithm>
 #include <array>
 #include <system_error>
@@ -62,13 +62,14 @@ Capabilities capabilities(Format format) noexcept {
     }
 }
 
-Format probe(io::Reader input, const Limits &limits) {
+namespace {
+Format identify(std::span<const std::byte> bytes) {
     using namespace std::literals;
-    std::array<std::byte, 512> scratch;
-    limits.checkpoint();
-    auto n =
-        input.read(std::span(scratch).first(std::min(limits.header, scratch.size())), limits.stop);
-    std::string_view s(reinterpret_cast<const char *>(scratch.data()), n);
+    const auto n = bytes.size();
+    if (!n) {
+        return Format::unknown;
+    }
+    std::string_view s(reinterpret_cast<const char *>(bytes.data()), n);
     if (s.starts_with("\x89PNG\r\n\x1a\n"sv)) {
         return Format::png;
     }
@@ -112,6 +113,42 @@ Format probe(io::Reader input, const Limits &limits) {
         return Format::glb;
     }
     return Format::unknown;
+}
+
+// The prefix belongs to the caller so an image read can reuse it.
+std::span<const std::byte> prefix(io::Reader &input, const Limits &limits,
+                                  std::array<std::byte, 512> &scratch) {
+    limits.checkpoint();
+    const auto capacity = std::min(limits.header, scratch.size());
+    if (auto bytes = input.borrowed()) {
+        return bytes->first(std::min(capacity, bytes->size()));
+    }
+    auto head = std::span(scratch).first(capacity);
+    return head.first(input.read(head, limits.stop));
+}
+} // namespace
+
+Format probe(io::Reader input, const Limits &limits) {
+    std::array<std::byte, 512> scratch;
+    return identify(prefix(input, limits, scratch));
+}
+
+EncodedImage::EncodedImage(io::Reader input, Limits limits) : limits_(limits) {
+    const auto length = input.remaining();
+    std::array<std::byte, 512> scratch;
+    auto head = prefix(input, limits_, scratch);
+    format_ = identify(head);
+    if (format_ != Format::png && format_ != Format::jpeg && format_ != Format::webp) {
+        return;
+    }
+    auto count = limits_.check(length, 1, limits_.encoded);
+    if (auto bytes = input.borrowed()) {
+        borrowed_ = *bytes;
+        return;
+    }
+    owned_.resize(count);
+    std::ranges::copy(head, owned_.begin());
+    input.exact(std::span(owned_).subspan(head.size()), limits_.stop);
 }
 
 Format hint(std::string_view path) {

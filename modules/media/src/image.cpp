@@ -253,12 +253,11 @@ Capabilities image_capabilities(Format format) {
 }
 
 ImageInfo inspect_image(io::Reader input, const Limits &limits) {
-    auto format = probe(input, limits);
     Input prefix(
         input.window({input.tell(), std::min<std::uint64_t>(input.remaining(), limits.header)}),
         limits);
     auto b = prefix.bytes();
-    switch (format) {
+    switch (probe(io::Reader(b), limits)) {
     case Format::png:
         return PngReader(b, limits).info;
     case Format::jpeg:
@@ -271,8 +270,14 @@ ImageInfo inspect_image(io::Reader input, const Limits &limits) {
 }
 
 Image decode_image(io::Reader input, const Limits &limits) {
-    auto f = probe(input, limits);
-    Input encoded(input, limits);
+    limits.check(input.remaining(), 1, limits.encoded);
+    return decode_image(EncodedImage(input, limits));
+}
+
+Image decode_image(const EncodedImage &encoded) {
+    const auto &limits = encoded.limits();
+    limits.checkpoint();
+    const auto f = encoded.format();
     auto b = encoded.bytes();
     if (f == Format::png) {
         return PngReader(b, limits).decode(limits);

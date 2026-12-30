@@ -31,4 +31,16 @@ TEST(Meta, IndexSkipsPixelsAndRetainsRawColorBytes) {
     EXPECT_THROW((void)metadata(src, {.header = 12}), std::length_error);
 }
 
+TEST(Meta, SharedImageRetainsOffsetsAndRejectsLateCancellation) {
+    std::stop_source stop;
+    EncodedImage image(reader("\xff\xd8\xff\xe2\0\x12"
+                              "ICC_PROFILE\0\1\1xy\xff\xda"sv),
+                       {.stop = stop.get_token()});
+    auto info = metadata(image);
+    ASSERT_EQ(info.segments.size(), 1u);
+    EXPECT_EQ(info.segments[0].tag, Tag::icc);
+    EXPECT_EQ(info.segments[0].offset, 18u);
+    stop.request_stop();
+    EXPECT_THROW((void)metadata(image), std::system_error);
+}
 } // namespace didpix::media

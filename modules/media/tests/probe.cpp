@@ -1,4 +1,6 @@
-#include <didpix/media/probe.hpp>
+#include <didpix/media/encoded.hpp>
+#include <fstream>
+#include <random>
 #include <gtest/gtest.h>
 
 namespace didpix::media {
@@ -37,6 +39,56 @@ TEST(Probe, OperationsAreProfileSpecific) {
     EXPECT_FALSE(capabilities(Format::iso).write);
     EXPECT_TRUE(capabilities(Format::matroska).write);
     EXPECT_FALSE(capabilities(Format::unknown).read);
+}
+
+TEST(Probe, SharedImageRespectsWindowsBudgetsAndStorageLifetime) {
+    using namespace std::literals;
+    auto span = std::as_bytes(std::span("XX\x89PNG\r\n\x1a\n"sv));
+    io::Reader reader(span);
+    reader.seek(2);
+    EncodedImage source(reader);
+    EXPECT_EQ(source.format(), Format::png);
+    EXPECT_EQ(source.bytes().data(), span.data() + 2);
+    EXPECT_EQ(reader.tell(), 2u);
+    EXPECT_THROW((void)EncodedImage(reader, {.encoded = 7}), std::length_error);
+    EncodedImage other(reader, {.encoded = 1, .header = 7});
+    EXPECT_EQ(other.format(), Format::unknown);
+    EXPECT_TRUE(other.bytes().empty());
+    std::stop_source stop;
+    stop.request_stop();
+    EXPECT_THROW((void)EncodedImage(reader, {.stop = stop.get_token()}), std::system_error);
+}
+
+TEST(Probe, FilePrefixAndTailCoverTheExactUnreadWindow) {
+    namespace fs = std::filesystem;
+    auto dir =
+        fs::temp_directory_path() / ("didpix-probe-" + std::to_string(std::random_device{}()));
+    ASSERT_TRUE(fs::create_directory(dir));
+
+    struct Cleanup {
+        fs::path dir;
+
+        ~Cleanup() {
+            std::error_code ec;
+            fs::remove(dir / "window", ec);
+            fs::remove(dir, ec);
+        }
+    } cleanup{dir};
+
+    std::string bytes = "skipRIFF0000WEBP";
+    while (bytes.size() < 1030) {
+        bytes.push_back(char(bytes.size() % 127));
+    }
+    std::ofstream(dir / "window", std::ios::binary).write(bytes.data(), bytes.size());
+    io::Reader input{io::File(dir / "window")};
+    for (size_t length : {12, 511, 512, 513, 1024}) {
+        auto window = input.window({4, length});
+        EncodedImage source(window);
+        EXPECT_EQ(source.format(), Format::webp);
+        EXPECT_EQ(window.tell(), 0u);
+        EXPECT_TRUE(
+            std::ranges::equal(source.bytes(), std::as_bytes(std::span(bytes)).subspan(4, length)));
+    }
 }
 
 } // namespace didpix::media

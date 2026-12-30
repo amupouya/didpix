@@ -72,9 +72,8 @@ class Directory {
     Metadata data;
 
 public:
-    Directory(io::Reader input, const Limits &limits)
-        : scan{input.window({input.tell(), input.remaining()}), limits},
-          data{probe(input, limits), {}, {}, 0} {}
+    Directory(io::Reader input, const Limits &limits, Format format)
+        : scan{input.window({input.tell(), input.remaining()}), limits}, data{format, {}, {}, 0} {}
 
     Metadata inspect() {
         switch (data.format) {
@@ -203,7 +202,12 @@ std::optional<unsigned> orientation(io::Reader input, const Limits &limits) {
 }
 
 Metadata metadata(io::Reader source, const Limits &limits) {
-    return Directory(source, limits).inspect();
+    return Directory(source, limits, probe(source, limits)).inspect();
+}
+
+Metadata metadata(const EncodedImage &source) {
+    source.limits().checkpoint();
+    return Directory(io::Reader(source.bytes()), source.limits(), source.format()).inspect();
 }
 
 Bytes payload(io::Reader source, Segment part, const Limits &limits) {
