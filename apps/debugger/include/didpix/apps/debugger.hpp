@@ -7,3 +7,4 @@
 #include <didpix/apps/debugger/capture.hpp>
 #include <didpix/apps/debugger/timeline.hpp>
 #include <didpix/apps/debugger/object.hpp>
+#include <didpix/apps/debugger/filter.hpp>
