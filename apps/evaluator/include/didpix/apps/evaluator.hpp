@@ -10,3 +10,4 @@
 #include <didpix/apps/evaluator/curve.hpp>
 #include <didpix/apps/evaluator/confusion.hpp>
 #include <didpix/apps/evaluator/segment.hpp>
+#include <didpix/apps/evaluator/depth.hpp>
