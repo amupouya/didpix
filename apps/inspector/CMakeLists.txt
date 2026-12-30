@@ -1,6 +1,10 @@
 # Model Inspector | Offline ONNX evidence, explicit contracts and optional execution.
 didpix_declare(apps.inspector model tensor)
 
+if(DIDPIX_WITH_CUDA)
+    set(trial_cuda tests/trial_cuda.cpp)
+endif()
+
 didpix_library(apps.inspector
     PUBLIC
         model.meta model.graph model.signature model.inspect model.compat
@@ -45,6 +49,7 @@ didpix_library(apps.inspector
         tests/spatial.cpp
         tests/compat.cpp
         tests/trial.cpp
+        ${trial_cuda}
         tests/parity.cpp
         tests/report.cpp
 )

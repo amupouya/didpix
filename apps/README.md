@@ -791,6 +791,24 @@ int main(int argc, char **argv) {
   persistent payloads and human approval. The app supplies C++ values for
   those operations and never calls a sibling workflow.
 
+### Checking live inference
+
+With tests and ONNX Runtime enabled, the `apps.inference.Workflow` cases run a
+small ONNX convolution with known red-channel means. A CUDA build also compares
+the same input on CPU and CUDA. The live check is opt-in. Routine discovery
+and tests never open a camera or RTSP feed.
+
+```sh
+cmake --build build/debug --target didpix_inference_live_check --parallel 1
+build/debug/tests/inference/didpix_inference_live_check --camera /dev/video0
+build/debug/tests/inference/didpix_inference_live_check --rtsp-red rtsp://127.0.0.1:8554/red
+```
+
+Use an authorized camera or a running solid-red RTSP test stream. The check
+accepts five frames, verifies three evictions and compares predictions on the
+two retained frames. It writes no frames to disk. A CPU-only build compares
+two CPU sessions.
+
 ## Tool catalog
 
 | Tool | Question it helps answer |
