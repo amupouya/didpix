@@ -82,4 +82,25 @@ TEST(Regions, CancellationIsNotEndOfStream) {
     EXPECT_TRUE(empty.spans().empty());
 }
 
+TEST(Regions, UnevenTileHeadsKeepSparseRowsAndSeamsInOrder) {
+    const Shape shape{31, 21};
+    std::mt19937 gen(781);
+    std::vector<std::uint8_t> pixels(cells(shape));
+    for (unsigned round = 0; round < 24; ++round) {
+        for (auto &x : pixels) {
+            x = gen() % 11 <= round % 10;
+        }
+        auto src = dense(pixels, shape);
+        auto tiles = partition(encode(src, pixels.size()), {1 + round % 7, 1 + round % 9},
+                               {pixels.size(), pixels.size()});
+        const auto w = rect(round % 5, 1, 30, 19);
+        const auto actual = extract(tiles, w, {tiles.size(), pixels.size()});
+        for (unsigned y = 1; y < 19; ++y) {
+            for (unsigned x = w.begin.x; x < 30; ++x) {
+                ASSERT_EQ(actual.occupied({x - w.begin.x, y - 1}), bool(pixels[y * 31 + x]));
+            }
+        }
+    }
+}
+
 } // namespace

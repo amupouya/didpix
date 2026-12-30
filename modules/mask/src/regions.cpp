@@ -1,7 +1,7 @@
 #include <didpix/mask/regions.hpp>
 #include <didpix/buf/access.hpp>
 #include <algorithm>
-#include <queue>
+#include <vector>
 #include <tuple>
 
 namespace didpix::mask {
@@ -83,6 +83,43 @@ struct Batch {
     }
 };
 
+// A single tile row in a 2D mask owns an exclusive Y band. Its streams
+// arrive in X order. When all heads share a Y, consume that row in order
+// without heap updates. Sparse, uneven heads use the general merge.
+template <class Emit>
+void merge(std::span<Stream> streams, Window w, bool planar, Emit emit,
+           const std::stop_token &stop) {
+    while (planar && !streams.empty()) {
+        const auto y = streams.front().head.y;
+        if (!std::ranges::all_of(streams, [y](const Stream &s) { return s.head.y == y; })) {
+            break;
+        }
+        std::size_t active = 0;
+        for (auto &stream : streams) {
+            checkpoint(stop);
+            do {
+                emit(stream.head);
+            } while (stream.advance(w, stop) && stream.head.y == y);
+            if (stream.head.y != y) {
+                streams[active++] = stream;
+            }
+        }
+        streams = streams.first(active);
+    }
+    std::make_heap(streams.begin(), streams.end());
+    while (!streams.empty()) {
+        checkpoint(stop);
+        std::pop_heap(streams.begin(), streams.end());
+        auto &stream = streams.back();
+        emit(stream.head);
+        if (stream.advance(w, stop)) {
+            std::push_heap(streams.begin(), streams.end());
+        } else {
+            streams = streams.first(streams.size() - 1);
+        }
+    }
+}
+
 } // namespace
 
 void scan(const Tiles &source, Window w, std::size_t max_tiles,
@@ -90,7 +127,7 @@ void scan(const Tiles &source, Window w, std::size_t max_tiles,
     if (!emit) {
         throw std::invalid_argument("Missing span sink");
     }
-    std::priority_queue<Stream> heap;
+    std::vector<Stream> sources;
     source.visit(
         w,
         [&](Cell index, const Runs &data) {
@@ -100,19 +137,15 @@ void scan(const Tiles &source, Window w, std::size_t max_tiles,
                              std::max(w.begin.z, base.z) - base.z};
             Stream stream{data.spans().subspan(data.lower(start)), base};
             if (stream.advance(w, stop)) {
-                if (heap.size() >= max_tiles) {
+                if (sources.size() >= max_tiles) {
                     throw std::length_error("Too many active mask tiles");
                 }
-                heap.push(stream);
+                sources.push_back(stream);
             }
         },
         stop);
     Run pending{};
-    while (!heap.empty()) {
-        checkpoint(stop);
-        auto stream = heap.top();
-        heap.pop();
-        auto r = stream.head;
+    auto append = [&](Run r) {
         if (pending.z == r.z && pending.y == r.y && pending.x1 == r.x0) {
             pending.x1 = r.x1;
         } else {
@@ -121,9 +154,19 @@ void scan(const Tiles &source, Window w, std::size_t max_tiles,
             }
             pending = r;
         }
-        if (stream.advance(w, stop)) {
-            heap.push(stream);
+    };
+    const bool planar = source.shape().depth == 1;
+    auto remaining = std::span(sources);
+    while (!remaining.empty()) {
+        std::size_t n = remaining.size();
+        if (planar) {
+            n = 1;
+            while (n < remaining.size() && remaining[n].base.y == remaining.front().base.y) {
+                ++n;
+            }
         }
+        merge(remaining.first(n), w, planar, append, stop);
+        remaining = remaining.subspan(n);
     }
     if (pending.x0 < pending.x1) {
         emit(pending);
