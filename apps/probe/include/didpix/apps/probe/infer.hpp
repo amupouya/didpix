@@ -13,6 +13,7 @@ enum class Next { none, color, aspect, detail, contrast, axes, unsupported };
 
 struct Candidate {
     Layout layout;
+    tensor::DType dtype;
     Geometry geometry;
     img::Sample kernel;
     Fit transform;

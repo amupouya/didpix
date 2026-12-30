@@ -64,7 +64,7 @@ Inference infer(img::View source, Capture c, size_t item, const Search &options)
                 auto fits = fit({pixels.read(), img::Format::rgb}, v, area, options.stop);
                 for (auto &f : fits) {
                     result.plausible += f.error <= options.max_error;
-                    result.ranked.push_back({layout, g, kernel, f});
+                    result.ranked.push_back({layout, c.values.dtype(), g, kernel, f});
                 }
             }
         }

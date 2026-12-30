@@ -13,3 +13,4 @@
 #include <didpix/apps/probe/spatial.hpp>
 #include <didpix/apps/probe/profile.hpp>
 #include <didpix/apps/probe/check.hpp>
+#include <didpix/apps/probe/export.hpp>

@@ -17,6 +17,7 @@ didpix_library(apps.probe
         include/didpix/apps/probe/spatial.hpp
         include/didpix/apps/probe/profile.hpp
         include/didpix/apps/probe/check.hpp
+        include/didpix/apps/probe/export.hpp
     SOURCES
         src/target.cpp
         src/capture.cpp
@@ -28,6 +29,7 @@ didpix_library(apps.probe
         src/spatial.cpp
         src/profile.cpp
         src/check.cpp
+        src/export.cpp
     TESTS
         tests/target.cpp
         tests/capture.cpp
@@ -39,4 +41,5 @@ didpix_library(apps.probe
         tests/spatial.cpp
         tests/profile.cpp
         tests/check.cpp
+        tests/export.cpp
 )
