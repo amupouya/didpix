@@ -7,3 +7,4 @@
 #include <didpix/apps/inference/sample.hpp>
 #include <didpix/apps/inference/stream.hpp>
 #include <didpix/apps/inference/timing.hpp>
+#include <didpix/apps/inference/run.hpp>
