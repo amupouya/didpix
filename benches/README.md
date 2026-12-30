@@ -254,3 +254,42 @@ alternates DidPix and OpenCV on batches of up to 32 decoded masks and checks
 every result against NumPy outside the timer. OpenCV computes higher moments
 as well. The report saves individual batch timings and an HTML chart before
 returning a nonzero status if DidPix ties or loses to either control.
+
+## Brush strokes, mask tiling and sensor review
+
+Use the same benchmark sources in both builds. To compare against a checkout
+of `6d2c2f4`, copy the current `modules/mask/benches/edit_brush.cpp`,
+`modules/mask/benches/tiles.cpp` and `apps/review/benches/spatial.cpp` to
+the same paths in that separate checkout before building. Keep both sets of
+library sources unchanged. Build `bench.modules.mask` and `bench.apps.review`
+in both Release trees.
+
+For the optional COCO workload, use NumPy and pycocotools in the local
+environment. The preparation script verifies the val2017 annotation digest
+and creates a new file. Use a fresh output filename on each preparation.
+
+```sh
+mkdir -p build/results
+export DIDPIX_BENCH_MASKS="$PWD/build/results/val2017-runs.txt"
+python modules/mask/benches/coco/tiles.py /path/to/instances_val2017.json "$DIDPIX_BENCH_MASKS"
+python benches build/release --only '^bench[.](modules[.]mask|apps[.]review)$' \
+  --repeat 9 --seconds 0.055 --baseline /path/to/previous/build/release/benches \
+  --output build/results/mask-review
+```
+
+The runner writes HTML and JSON. For focused runs pass
+`--benchmark_filter='^(Draw|Partition)'` to each mask executable and
+`--benchmark_filter='^MeasureSensor'` to each review executable. Keep
+CPU affinity fixed and alternate the order of the two builds.
+
+* `PartitionCoco` treats all labelled instances in each image as one binary
+  foreground, including crowds. It checks each 128 × 128 block count against
+  a dense NumPy oracle. The measurement includes partitioning and destroying
+  all 5,000 grids. Fixture parsing, polygon decoding and run construction
+  happen outside the timer.
+* `DrawDisjointDisks` uses non-overlapping radius-three disks.
+  `DrawRevisitedDisks` visits a permuted grid twice. The argument counts
+  unique centers, so 32,768 centers produce 65,536 stamps.
+* `MeasureSensorResiduals` uses visible points with pixel and depth evidence.
+  `MeasureSensorGaps` removes the sample, point or depth on three of every
+  four records, respectively. Neither case includes sensor I/O.

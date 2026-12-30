@@ -487,7 +487,8 @@ To limit a build, pass a quoted list such as
 CMake adds the required providers.
 
 See [Native benchmarks](benches/README.md) for per-file scenario timings,
-isolated workloads and paired comparisons.
+isolated workloads and paired comparisons. The [mask and sensor report](docs/benchmarks.md)
+includes timings, input sizes and measurement limits.
 
 ## Contributing
 
