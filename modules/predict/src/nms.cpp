@@ -3,7 +3,6 @@
 #include <didpix/geo/boxes.hpp>
 
 #include <algorithm>
-#include <numeric>
 #include <stdexcept>
 
 namespace didpix::predict {
@@ -27,27 +26,40 @@ Overlap compare(const Region &a, const Region &b, double left, double right) {
     }
     return {common / (left + right - common), common / std::min(left, right)};
 }
-} // namespace
 
-Selection nms(std::span<const Region> regions, Suppression policy, std::stop_token stop) {
-    (void)probability(policy.iou, Activation::probability);
-    if (policy.seam_cover) {
-        (void)probability(*policy.seam_cover, Activation::probability);
-    }
-    if (regions.size() > policy.max_candidates) {
-        throw std::length_error("Candidate limit");
-    }
-    std::vector<size_t> order(regions.size());
-    std::iota(order.begin(), order.end(), 0);
+struct Candidates {
+    std::vector<size_t> order;
     std::vector<double> areas;
-    areas.reserve(order.size());
-    for (const auto &r : regions) {
+};
+
+Candidates candidates(std::span<const Region> regions, std::span<const size_t> excluded,
+                      const std::stop_token &stop) {
+    if (excluded.size() > regions.size()) {
+        throw std::invalid_argument("Invalid exclusion count");
+    }
+    Candidates selected;
+    auto &[order, areas] = selected;
+    order.reserve(regions.size() - excluded.size());
+    if (excluded.size() != regions.size()) {
+        areas.reserve(regions.size());
+    }
+    auto skip = excluded.begin();
+    for (size_t i = 0; i < regions.size(); ++i) {
         if (stop.stop_requested()) {
             throw std::runtime_error("Suppression cancelled");
         }
-        if (r.origin != regions.front().origin) {
+        if (skip != excluded.end() && *skip == i) {
+            ++skip;
+            continue;
+        }
+        if (skip != excluded.end() && (*skip < i || *skip >= regions.size())) {
+            throw std::invalid_argument("Invalid exclusion index");
+        }
+        const auto &r = regions[i];
+        if (!order.empty() && r.origin != regions[order.front()].origin) {
             throw std::invalid_argument("Mixed source revisions");
         }
+        order.push_back(i);
         (void)probability(r.score.value, Activation::probability);
         auto area = geo::measure(r.bounds).area;
         if (!r.outline.empty()) {
@@ -57,12 +69,38 @@ Selection nms(std::span<const Region> regions, Suppression policy, std::stop_tok
             }
             area = m.area;
         }
+        // Preserve the original index space without copying any Region.
+        if (areas.size() != i) {
+            areas.resize(i);
+        }
         areas.push_back(area);
+    }
+    if (skip != excluded.end()) {
+        throw std::invalid_argument("Invalid exclusion index");
     }
     std::sort(order.begin(), order.end(), [&](size_t i, size_t j) {
         double a = regions[i].score.value, b = regions[j].score.value;
         return a == b ? i < j : a > b;
     });
+    return selected;
+}
+
+} // namespace
+
+Selection nms(std::span<const Region> regions, Suppression policy, std::stop_token stop) {
+    return nms_except(regions, {}, policy, stop);
+}
+
+Selection nms_except(std::span<const Region> regions, std::span<const size_t> excluded,
+                     Suppression policy, std::stop_token stop) {
+    (void)probability(policy.iou, Activation::probability);
+    if (policy.seam_cover) {
+        (void)probability(*policy.seam_cover, Activation::probability);
+    }
+    if (regions.size() > policy.max_candidates) {
+        throw std::length_error("Candidate limit");
+    }
+    const auto [order, areas] = candidates(regions, excluded, stop);
     Selection out;
     // Compare with survivors only. The output cap bounds work per candidate.
     // Disjoint bounds cannot intersect, even for rotated or clipped shapes.

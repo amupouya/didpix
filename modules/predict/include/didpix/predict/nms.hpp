@@ -30,4 +30,11 @@ struct Selection {
 /// order. Suppress only above the threshold, retaining original indices.
 [[nodiscard]] Selection nms(std::span<const Region> regions, Suppression policy = {},
                             std::stop_token stop = {});
+
+/// Suppress a subset without copying polygons. Excluded indices must be strictly
+/// increasing and in range. Results refer to the original span. Only surviving
+/// candidates need valid geometry. The input limit covers the entire span.
+[[nodiscard]] Selection nms_except(std::span<const Region> regions,
+                                   std::span<const size_t> excluded, Suppression policy = {},
+                                   std::stop_token stop = {});
 } // namespace didpix::predict

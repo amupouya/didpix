@@ -33,4 +33,24 @@ TEST(Nms, RotatedOutlinesDoNotUseEnvelopeIoU) {
                  Region{{1, 1}, 0, 2, {1, .7, 1}, {0, 0, 2, 2}, {{{{2, 0}, {2, 2}, {0, 2}}, {}}}}};
     EXPECT_EQ(nms(r).kept.size(), 2u);
 }
+
+TEST(Nms, SparseTiesAndWitnessesUseTheOriginalRows) {
+    Region a{{1, 1}, 2, 4, {1, .8, 0}, {0, 0, 2, 2}};
+    auto b = a;
+    b.bounds = {4, 4, 6, 6};
+    std::array rows{Region{}, a, Region{}, a, b, a};
+    std::array<size_t, 2> skip{0, 2};
+    auto result = nms_except(rows, skip, {.max_kept = 2});
+    EXPECT_EQ(result.kept, (std::vector<size_t>{1, 4}));
+    EXPECT_EQ(result.limited, (std::vector<size_t>{5}));
+    ASSERT_EQ(result.suppressed.size(), 1u);
+    EXPECT_EQ(result.suppressed[0].kept, 1u);
+    EXPECT_EQ(result.suppressed[0].removed, 3u);
+    EXPECT_DOUBLE_EQ(result.suppressed[0].iou, 1);
+    std::array pair{a, a};
+    EXPECT_TRUE(nms_except(pair, std::array<size_t, 2>{0, 1}).kept.empty());
+    for (auto invalid : {std::array<size_t, 2>{0, 0}, {1, 0}, {0, 2}}) {
+        EXPECT_THROW((void)nms_except(pair, invalid), std::invalid_argument);
+    }
+}
 } // namespace didpix::predict
