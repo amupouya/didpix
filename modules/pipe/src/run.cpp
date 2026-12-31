@@ -168,8 +168,15 @@ struct Frame {
         }
         for (size_t i = 0; i < step.outputs.size(); ++i) {
             const auto &buffer = step.outputs[i];
-            auto bytes = std::span(*blocks[buffer.block].data).first(buffer.layout.bytes());
-            outputs.push_back({node.outputs[i].id, buffer.layout, bytes});
+            auto &storage = *blocks[buffer.block].data;
+            const auto size = buffer.layout.bytes();
+            if (buffer.last == plan.steps().size() && storage.size() > size) {
+                // This slot's previous value is dead. Release it before allocating
+                // the pinned destination to keep the original peak reservation.
+                std::vector<std::byte>().swap(storage);
+                storage.resize(size);
+            }
+            outputs.push_back({node.outputs[i].id, buffer.layout, std::span(storage).first(size)});
         }
     }
 

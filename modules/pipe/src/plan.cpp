@@ -182,7 +182,12 @@ void Plan::allocate(PlanLimits limits, std::stop_token stop) {
     for (auto output : selected_.outputs) {
         const auto slot = graph_.output(output);
         if (slot.node) {
-            steps_[positions_[*slot.node]].outputs[slot.port].last = steps_.size();
+            auto &product = steps_[positions_[*slot.node]].outputs[slot.port];
+            // Different public names may pin the same stage output.
+            if (product.last == steps_.size()) {
+                continue;
+            }
+            product.last = steps_.size();
         }
         const auto &layout = slot.node ? buffer(slot).layout : sources_[slot.port];
         charge(retained_, layout.bytes(), limits.retained);

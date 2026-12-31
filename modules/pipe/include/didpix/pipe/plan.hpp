@@ -105,6 +105,8 @@ public:
 
     [[nodiscard]] std::size_t scratch() const noexcept { return scratch_; }
 
+    /// Declared payload reserved for delivery. Stage aliases share storage.
+    /// Dynamic outputs can retain their declared maximum after shrinking.
     [[nodiscard]] std::size_t retained() const noexcept { return retained_; }
 
 private:

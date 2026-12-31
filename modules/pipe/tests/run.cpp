@@ -169,6 +169,42 @@ TEST(Run, BypassUsesPortIdentitiesAcrossDifferentDeclarationOrders) {
     EXPECT_EQ(result.outputs.at(1).bytes()[0], b[0]);
 }
 
+TEST(Run, TerminalStorageDoesNotPinTheLargestIntermediate) {
+    auto node = [](Id id) { return Node{id, {2, 1}, {{0, scalar}}, {{0, scalar}}}; };
+    Graph graph({1,
+                 {{0, "source", scalar}},
+                 {node(0), node(1), node(2)},
+                 {{{{}, 0}, 0, 0}, {{0, 0}, 1, 0}, {{1, 0}, 2, 0}},
+                 {{0, "score", {2, 0}}, {1, "alias", {2, 0}}}});
+    constexpr size_t large = 1u << 20;
+    const std::vector<Descriptor> stages{
+        {0, {2, 1}, {{{large}, 1}}}, {1, {2, 1}, {byte}}, {2, {2, 1}, {byte}}};
+    const std::array<Id, 2> names{0, 1};
+    Plan plan(std::move(graph), {byte}, stages, names, {.bytes = large + 1, .retained = 1});
+    EXPECT_EQ(plan.retained(), 1u);
+    EXPECT_EQ(plan.reserved(), large + 1);
+    auto write = [](Call call) {
+        std::ranges::fill(call.outputs[0].bytes, call.inputs[0].bytes.front());
+    };
+    Runner runner(std::move(plan),
+                  {{0, {2, 1}, 1, write}, {1, {2, 1}, 1, write}, {2, {2, 1}, 1, write}});
+    const auto record = runner.resolve(key, {});
+    Workspace workspace;
+    std::vector<Result> retained;
+    for (unsigned i = 0; i < 8; ++i) {
+        const std::array input{std::byte(i + 1)};
+        const std::array feeds{Feed{0, {3, 1}, byte, input}};
+        retained.push_back(runner.run_with(workspace, feeds, key, record));
+    }
+    for (size_t i = 0; i < retained.size(); ++i) {
+        const auto &outputs = retained[i].outputs;
+        ASSERT_EQ(outputs.size(), 2u);
+        EXPECT_EQ(outputs[0].storage, outputs[1].storage);
+        EXPECT_EQ(outputs[0].bytes().front(), std::byte(i + 1));
+        EXPECT_EQ(outputs[0].storage->capacity(), std::vector<std::byte>(1).capacity());
+    }
+}
+
 TEST(Run, DynamicOutputsExposeOnlyTheProducedPrefix) {
     Graph graph({1,
                  {{0, "source", scalar}},
