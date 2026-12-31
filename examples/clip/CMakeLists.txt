@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.25)
+project(clip LANGUAGES CXX)
+find_package(DidPix CONFIG REQUIRED COMPONENTS geo.boxes)
+add_executable(clip main.cpp)
+target_link_libraries(clip PRIVATE didpix::geo.boxes)
+enable_testing()
+add_test(NAME clip COMMAND clip)

@@ -1,0 +1,31 @@
+name: Native
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - run: cmake --preset portable -DDIDPIX_BUILD_TESTS=ON
+      - run: cmake --build --preset portable --parallel 2
+      - run: ctest --test-dir build/portable -C Release --output-on-failure --no-tests=error
+      - name: Install and relocate the SDK
+        run: |
+          cmake --install build/portable --config Release --prefix build/staging
+          cmake -E rename build/staging build/sdk
+      - name: Build a separate consumer
+        run: |
+          cmake -S examples/clip -B build/example -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=${{ github.workspace }}/build/sdk"
+          cmake --build build/example --config Release
+          ctest --test-dir build/example -C Release --no-tests=error --output-on-failure -V

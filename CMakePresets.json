@@ -8,6 +8,15 @@
       "environment": { "CMAKE_EXPORT_COMPILE_COMMANDS": "ON" }
     },
     {
+      "name": "portable",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "DIDPIX_BUILD_TESTS": "OFF",
+        "DIDPIX_COMPONENTS": "buf;geo.boxes;geo.coords;geo.maps;geo.frames;mask;tensor;io"
+      }
+    },
+    {
       "name": "debug",
       "inherits": "base",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "DIDPIX_BUILD_TESTS": "ON" }
@@ -19,6 +28,7 @@
     }
   ],
   "buildPresets": [
+    { "name": "portable", "configurePreset": "portable", "configuration": "Release" },
     { "name": "debug", "configurePreset": "debug", "configuration": "Debug" },
     {
       "name": "headers",

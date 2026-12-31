@@ -33,3 +33,8 @@ endif()
 if(DIDPIX_BUILD_VAL)
     add_subdirectory(val)
 endif()
+
+option(DIDPIX_INSTALL "Generate an installable DidPix CMake package" ${PROJECT_IS_TOP_LEVEL})
+if(DIDPIX_INSTALL)
+    include(cmake/Install.cmake)
+endif()
