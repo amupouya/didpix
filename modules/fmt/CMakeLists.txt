@@ -33,6 +33,15 @@ didpix_library(fmt.loss
     TESTS tests/loss.cpp
 )
 
+didpix_declare(fmt.sidecar fmt.loss io.reader io.stream data.sample ann.object ann.schema)
+didpix_library(fmt.sidecar
+    PUBLIC fmt.loss io.reader io.stream data.sample ann.object ann.schema
+    BACKEND cmake/parsers.cmake
+    HEADERS include/didpix/fmt/sidecar.hpp
+    SOURCES src/sidecar.cpp
+    TESTS tests/sidecar.cpp
+)
+
 didpix_declare(fmt.rle mask.runs mask.dense)
 didpix_library(fmt.rle
     PUBLIC mask.runs mask.dense

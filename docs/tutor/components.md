@@ -2,7 +2,7 @@
 
 [Install](install.md) · [Module guide](modules.md) · [Workflows](workflows.md) · [Build options](build.md)
 
-The full CPU build exports **178 targets**. Enabling CUDA adds two more. Follow the links to inspect all 364 public headers. The 27 targets marked **Portable** are included by the portable preset. Other targets require a custom selection or a full build. See [SDK requirements](build.md) before configuring.
+The full CPU build exports **179 targets**. Enabling CUDA adds two more. Follow the links to inspect all 365 public headers. The 27 targets marked **Portable** are included by the portable preset. Other targets require a custom selection or a full build. See [SDK requirements](build.md) before configuring.
 
 Use the name in the first column with `find_package`. Prefix the same name with `didpix::` when linking. Only providers needed by that selection are resolved.
 
@@ -101,6 +101,7 @@ Use the name in the first column with `find_package`. Prefix the same name with 
 | `fmt.profile` | Custom | [profile.hpp](../../modules/fmt/include/didpix/fmt/profile.hpp) |
 | `fmt.record` | Custom | [record.hpp](../../modules/fmt/include/didpix/fmt/record.hpp) |
 | `fmt.rle` | Custom | [rle.hpp](../../modules/fmt/include/didpix/fmt/rle.hpp) |
+| `fmt.sidecar` | Custom | [sidecar.hpp](../../modules/fmt/include/didpix/fmt/sidecar.hpp) |
 | `fmt.tf` | Custom | [tf.hpp](../../modules/fmt/include/didpix/fmt/tf.hpp) |
 | `fmt.voc` | Custom | [voc.hpp](../../modules/fmt/include/didpix/fmt/voc.hpp) |
 | `fmt.yolo` | Custom | [yolo.hpp](../../modules/fmt/include/didpix/fmt/yolo.hpp) |

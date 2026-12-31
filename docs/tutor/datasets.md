@@ -84,3 +84,18 @@ actual algorithm and profile used for each fingerprint. Changing the
 pixel profile makes equality uncertain. A partial snapshot can also leave
 absence unresolved. See [diff tests](../../modules/data/tests/diff.cpp)
 and [lineage examples](../../modules/data/tests/lineage.cpp).
+
+## Preserve row identities
+
+Use [fmt.sidecar](../../modules/fmt/include/didpix/fmt/sidecar.hpp) to write
+versioned evidence alongside labels. A view borrows the export key, names,
+attribute text and rows until the call returns. Keep these values immutable.
+
+Version 1 uses compact UTF-8 JSON. Each row stores the object ID and revision,
+source category, target category and wire index in that order. A missing
+mapping is JSON null. Attribute pairs preserve the original JSON value as
+text. The sample tuple records dataset, sample ID and revision.
+
+Use `sidecar::matches` with a freshly opened reader and the original view.
+It compares the entire canonical representation. Reformatting, reordering
+rows or changing revisions fails the check. See the [wire example](../../modules/fmt/tests/sidecar.cpp).
