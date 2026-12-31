@@ -1,0 +1,10 @@
+# Validation drivers are optional consumers, never dependencies of a product target.
+file(GLOB suites CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/apps/*/val/CMakeLists.txt")
+foreach(suite IN LISTS suites)
+    get_filename_component(dir "${suite}" DIRECTORY)
+    get_filename_component(parent "${dir}" DIRECTORY)
+    get_filename_component(app "${parent}" NAME)
+    if(TARGET didpix_apps.${app})
+        add_subdirectory("${dir}" "${app}")
+    endif()
+endforeach()

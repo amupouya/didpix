@@ -3,6 +3,7 @@ project(DidPix LANGUAGES CXX)
 
 set(CMAKE_CXX_EXTENSIONS OFF)
 option(DIDPIX_WITH_CUDA "Build CUDA tensor storage and enable GPU model execution" OFF)
+option(DIDPIX_BUILD_VAL "Build opt-in model quality validation drivers" OFF)
 option(DIDPIX_BUILD_BENCHES "Enable independent Google Benchmark targets" OFF)
 option(DIDPIX_BUILD_TESTS "Build native correctness tests" ${PROJECT_IS_TOP_LEVEL})
 set(DIDPIX_COMPONENTS "" CACHE STRING "Components to build (empty selects all implemented components)")
@@ -27,4 +28,8 @@ endif()
 
 if(DIDPIX_BUILD_BENCHES)
     add_subdirectory(benches)
+endif()
+
+if(DIDPIX_BUILD_VAL)
+    add_subdirectory(val)
 endif()

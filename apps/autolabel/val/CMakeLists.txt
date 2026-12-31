@@ -1,0 +1,5 @@
+if(TARGET didpix_predict.segment)
+    add_executable(val_autolabel main.cpp)
+    target_link_libraries(val_autolabel PRIVATE didpix::apps.autolabel didpix::predict.segment)
+    set_target_properties(val_autolabel PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/val")
+endif()

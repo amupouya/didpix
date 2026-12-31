@@ -18,7 +18,8 @@
   <a href="docs/tutor/README.md">Tutorial</a> ·
   <a href="docs/tutor/modules.md">Modules</a> ·
   <a href="apps/README.md">Workflows</a> ·
-  <a href="docs/benchmarks/README.md">Benchmarks</a>
+  <a href="docs/benchmarks/README.md">Benchmarks</a> ·
+  <a href="val/README.md">Validation</a>
 </p>
 
 DidPix is a modular C++20 library for preparing vision datasets, inspecting
