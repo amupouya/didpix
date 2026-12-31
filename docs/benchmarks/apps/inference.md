@@ -1,5 +1,225 @@
 # inference · workflows
 
+<!-- current:start -->
+[Current suite](../README.md#current-suite) · [Measurement method](../README.md#current-method)
+
+## Current run
+
+**12 file pairs · 24 kernel cases · 30 scenarios**. Open a file to see its results. CUDA marks cases taken from the GPU-enabled build.
+
+<details>
+<summary>compare.cpp · 2 kernels · 3 scenarios</summary>
+
+[Benchmark](../../../apps/inference/benches/compare.cpp) · [Tests](../../../apps/inference/tests/compare.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `CompareFrames/1024` | cpu | 479.800 µs | 56.241 µs | 479.804 µs | 2,134,223.9 |
+| `CompareFrames/16384` | cpu | 6.888 ms | 88.969 µs | 6.889 ms | 2,378,457.9 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Compare.ThresholdAloneChangesOnlyTheFinalStage` | 101.843 µs | 4.098 µs |
+| `Compare.TolerancesNeverExcuseMismatchedFrames` | 118.564 µs | 9.057 µs |
+| `Compare.SharedKeysCannotHideAnUnrelatedSource` | 91.934 µs | 7.955 µs |
+
+</details>
+
+<details>
+<summary>evidence.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/inference/benches/evidence.cpp) · [Tests](../../../apps/inference/tests/evidence.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `RecordEvidence/1024` | cpu | 410.186 µs | 32.521 µs | 410.174 µs | 2,496,431.3 |
+| `RecordEvidence/16384` | cpu | 14.087 ms | 554.242 µs | 14.087 ms | 1,163,061.2 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Evidence.NegativeFramesRetainAnExplicitDecisionAndProfile` | 122.471 µs | 521.000 ns |
+| `Evidence.RejectsChangedModelOrFrameBeforeRecording` | 83.487 µs | 7.294 µs |
+
+</details>
+
+<details>
+<summary>handoff.cpp · 2 kernels · 3 scenarios</summary>
+
+[Benchmark](../../../apps/inference/benches/handoff.cpp) · [Tests](../../../apps/inference/tests/handoff.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `HandOffFrames/1024` | cpu | 454.972 µs | 14.207 µs | 454.960 µs | 2,250,686.2 |
+| `HandOffFrames/16384` | cpu | 7.566 ms | 119.529 µs | 7.572 ms | 2,165,613.7 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Handoff.SuggestionsRequireHumanReviewAndRejectionsSurviveNewIds` | 103.776 µs | 4.910 µs |
+| `Handoff.DeniesStaleContextsWrongRowsAndUnboundedPayloads` | 93.246 µs | 5.831 µs |
+| `Handoff.EmptyResultsAlsoRequireTheCurrentResourceRevision` | 70.172 µs | 8.626 µs |
+
+</details>
+
+<details>
+<summary>overlay.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/inference/benches/overlay.cpp) · [Tests](../../../apps/inference/tests/overlay.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `BoxOverlays/4096` | cpu | 87.792 µs | 3.714 µs | 87.784 µs | 46,655,731.7 |
+| `BoxOverlays/131072` | cpu | 14.504 ms | 83.376 µs | 14.521 ms | 9,037,107.4 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Overlay.KeepsExactOutlineIncludingHolesAndProvenance` | 13.696 µs | 862.000 ns |
+| `Overlay.BoundsStayHalfOpenAndSourceMustMatch` | 15.128 µs | 211.000 ns |
+
+</details>
+
+<details>
+<summary>run.cpp · 2 kernels · 4 scenarios</summary>
+
+[Benchmark](../../../apps/inference/benches/run.cpp) · [Tests](../../../apps/inference/tests/run.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `RestoreFrames/4096` | cpu | 373.506 µs | 11.516 µs | 373.500 µs | 10,966,352.3 |
+| `RestoreFrames/65536` | cpu | 8.689 ms | 229.000 µs | 8.690 ms | 7,542,166.5 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Run.SavedNegativeHasIdentityWithoutInventedTiming` | 94.518 µs | 2.726 µs |
+| `Run.SavedRowsRequireTheSameClassMapSourceAndDecoder` | 225.495 µs | 30.729 µs |
+| `Run.SavedGeometryMustRemainInItsSourceSupport` | 120.447 µs | 2.045 µs |
+| `Run.UnorderedSavedIdsRetainFrameOrderAndMustStillBeUnique` | 108.855 µs | 2.965 µs |
+
+</details>
+
+<details>
+<summary>sample.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/inference/benches/sample.cpp) · [Tests](../../../apps/inference/tests/sample.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `SelectTimestamps/65536` | cpu | 1.787 ms | 69.754 µs | 1.787 ms | 36,667,330.4 |
+| `SelectTimestamps/1048576` | cpu | 27.671 ms | 241.234 µs | 27.671 ms | 37,894,317.2 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Sample.TimeWindowSeparatesUnknownTimesFromDeliberateSkips` | 13.355 µs | 60.000 ns |
+| `Sample.StrideDoesNotWrapAndCapacityNeverSilentlyTruncates` | 15.780 µs | 120.000 ns |
+
+</details>
+
+<details>
+<summary>source.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/inference/benches/source.cpp) · [Tests](../../../apps/inference/tests/source.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ReadFrames/4096` | cpu | 5.593 ms | 199.422 µs | 5.597 ms | 732,405.9 |
+| `ReadFrames/32768` | cpu | 43.394 ms | 1.559 ms | 43.394 ms | 755,124.1 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Source.FolderPreservesMissingRepeatedAndCorruptSlots` | 134.244 µs | 750.000 ns |
+| `Source.RealVideoReportsRequestsPastTheEnd` | 597.618 µs | 27.322 µs |
+
+</details>
+
+<details>
+<summary>spatial.cpp · 2 kernels · 3 scenarios</summary>
+
+[Benchmark](../../../apps/inference/benches/spatial.cpp) · [Tests](../../../apps/inference/tests/spatial.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `MatchSensors/16384` | cpu | 1.312 ms | 35.905 µs | 1.312 ms | 24,978,537.3 |
+| `MatchSensors/262144` | cpu | 70.497 ms | 1.829 ms | 70.498 ms | 7,437,020.9 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Spatial.MissingSensorAndTimeGapAreDistinct` | 31.289 µs | 3.998 µs |
+| `Spatial.VersionedLidarBoxesLandInTheCameraFrame` | 83.698 µs | 6.422 µs |
+| `Spatial.PreserveQueryMajorOrderAcrossChunkAndTail` | 1.824 ms | 69.812 µs |
+
+</details>
+
+<details>
+<summary>stream.cpp · 2 kernels · 3 scenarios</summary>
+
+[Benchmark](../../../apps/inference/benches/stream.cpp) · [Tests](../../../apps/inference/tests/stream.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `RecycleFrames/65536` | cpu | 8.359 ms | 232.327 µs | 8.359 ms | 7,840,308.3 |
+| `RecycleFrames/262144` | cpu | 33.098 ms | 187.943 µs | 33.098 ms | 7,920,329.5 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Stream.SlowConsumerAccountsForEveryFrameIncludingEqualTimestamps` | 297.592 µs | 12.173 µs |
+| `Stream.BackpressureRetainsOwnershipAndNewestDropIsExplicit` | 24.586 µs | 441.000 ns |
+| `Stream.VirtualCameraTransfersEveryUpstreamOrdinal` | 882.766 µs | 31.680 µs |
+
+</details>
+
+<details>
+<summary>tiles.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/inference/benches/tiles.cpp) · [Tests](../../../apps/inference/tests/tiles.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `TiledDetector/128/real_time` | wall | 11.081 ms | 412.674 µs | 11.081 ms | 369,652.4 |
+| `TiledDetector/512/real_time` | wall | 177.158 ms | 4.762 ms | 177.158 ms | 369,929.4 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Tiles.EdgeAnchorCoversTheLastPixelWithoutExtraPadding` | 31.860 µs | 1.172 µs |
+| `Tiles.PartialOverlapSuppressesDuplicateAndKeepsTouchingNeighbor` | 61.737 µs | 551.000 ns |
+
+</details>
+
+<details>
+<summary>timing.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/inference/benches/timing.cpp) · [Tests](../../../apps/inference/tests/timing.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `AggregateStages/65536` | cpu | 1.028 ms | 19.937 µs | 1.028 ms | 63,732,989.7 |
+| `AggregateStages/1048576` | cpu | 17.207 ms | 375.115 µs | 17.206 ms | 60,939,419.6 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Timing.UnknownDiffersFromMeasuredZero` | 20.789 µs | 2.635 µs |
+| `Timing.RejectsNegativeDurationsAndTotalOverflow` | 8.356 µs | 50.000 ns |
+
+</details>
+
+<details>
+<summary>tune.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/inference/benches/tune.cpp) · [Tests](../../../apps/inference/tests/tune.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `TuneDetections/64` | cpu | 1.988 µs | 35.073 ns | 1.988 µs | 32,194,139.1 |
+| `TuneDetections/4096` | cpu | 109.090 µs | 3.597 µs | 109.082 µs | 37,547,034.1 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Tune.ClassOverrideIncludesEqualityAndPreservesWitnessIndices` | 69.021 µs | 360.000 ns |
+| `Tune.RetainedRowsCannotSupportAnUnobservedLowerThreshold` | 67.297 µs | 1.233 µs |
+
+</details>
+
+## Earlier measurements
+<!-- current:end -->
+
 [All reports](../README.md) · [Method](../README.md#method) · [Tutorial](../../tutor/workflows.md) · [Component](../../../apps/inference)
 
 **12 file pairs · 24 Release cases · 30 Debug scenarios**

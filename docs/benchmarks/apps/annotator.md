@@ -1,5 +1,246 @@
 # annotator · workflows
 
+<!-- current:start -->
+[Current suite](../README.md#current-suite) · [Measurement method](../README.md#current-method)
+
+## Current run
+
+**13 file pairs · 26 kernel cases · 36 scenarios**. Open a file to see its results. CUDA marks cases taken from the GPU-enabled build.
+
+<details>
+<summary>boxes.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/annotator/benches/boxes.cpp) · [Tests](../../../apps/annotator/tests/boxes.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `DragBoxCorners/4096` | cpu | 139.049 µs | 16.273 µs | 139.423 µs | 29,457,271.0 |
+| `DragBoxCorners/65536` | cpu | 3.071 ms | 278.338 µs | 3.071 ms | 21,341,550.4 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Boxes.ReverseDrawingNudgeAndFixedCorner` | 18.104 µs | 551.000 ns |
+| `Boxes.RotatedAxisAndQuarterTurns` | 10.470 µs | 531.000 ns |
+
+</details>
+
+<details>
+<summary>brush.cpp · 2 kernels · 3 scenarios</summary>
+
+[Benchmark](../../../apps/annotator/benches/brush.cpp) · [Tests](../../../apps/annotator/tests/brush.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `RasterizeLongStroke/4096` | cpu | 305.938 µs | 16.044 µs | 305.913 µs | 13,388,317.8 |
+| `RasterizeLongStroke/65536` | cpu | 6.776 ms | 439.706 µs | 6.776 ms | 9,672,113.9 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Brush.NoHolesAcrossSparseEventsOrDepthSlices` | 40.888 µs | 2.043 µs |
+| `Brush.SelectedComponentAndInstanceOverlap` | 31.810 µs | 882.000 ns |
+| `Brush.PolygonHoleStaysBackground` | 60.524 µs | 280.000 ns |
+
+</details>
+
+<details>
+<summary>draft.cpp · 2 kernels · 4 scenarios</summary>
+
+[Benchmark](../../../apps/annotator/benches/draft.cpp) · [Tests](../../../apps/annotator/tests/draft.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `UndoRedoDraft/256` | cpu | 26.842 µs | 1.320 µs | 26.840 µs | 19,074,431.7 |
+| `UndoRedoDraft/4096` | cpu | 1.369 ms | 73.803 µs | 1.369 ms | 5,985,792.9 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Draft.CompetingTabsWithSameNumericHead` | 142.770 µs | 9.348 µs |
+| `Draft.DelayedSaveCannotAcknowledgeUndoAndOfflineRetry` | 74.471 µs | 51.000 ns |
+| `Draft.RehydrateUnsavedUndoOnFreshDocument` | 134.103 µs | 1.443 µs |
+| `Draft.RejectForeignAndLateReceiptsWithoutDroppingTheLocalEdit` | 72.096 µs | 932.000 ns |
+
+</details>
+
+<details>
+<summary>edit.cpp · 2 kernels · 5 scenarios</summary>
+
+[Benchmark](../../../apps/annotator/benches/edit.cpp) · [Tests](../../../apps/annotator/tests/edit.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `RelabelSelection/256` | cpu | 116.964 µs | 5.213 µs | 116.949 µs | 2,188,706.1 |
+| `RelabelSelection/4096` | cpu | 2.968 ms | 101.121 µs | 2.968 ms | 1,380,237.5 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Edit.OneUndoForThreeImagesAndIndependentDeletion` | 176.754 µs | 2.114 µs |
+| `Edit.DuplicateHasIndependentSourceBoundGeometry` | 206.790 µs | 4.920 µs |
+| `Edit.SpatialRegionsAndJointsUseTheirOwnSource` | 168.358 µs | 7.534 µs |
+| `Edit.PolicyEvidenceCannotAuthorizeADifferentClass` | 84.449 µs | 4.018 µs |
+| `Edit.OneStrokeCanBeRecoveredAndUndoneAcrossASlice` | 182.184 µs | 1.934 µs |
+
+</details>
+
+<details>
+<summary>gallery.cpp · 2 kernels · 4 scenarios</summary>
+
+[Benchmark](../../../apps/annotator/benches/gallery.cpp) · [Tests](../../../apps/annotator/tests/gallery.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `FilterArea/64` | cpu | 423.850 ns | 14.193 ns | 423.811 ns | 150,996,960.9 |
+| `FilterArea/4096` | cpu | 20.021 µs | 1.079 µs | 20.020 µs | 204,581,149.1 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Gallery.FilterAndSortWithoutTreatingUnknownAsZero` | 19.738 µs | 262.000 ns |
+| `Gallery.ReconcileMovedStaleAndMissingItems` | 5.040 µs | 101.000 ns |
+| `Gallery.StableOrderingAcrossRepeatedKeysAndOutputBounds` | 5.437 ms | 15.770 µs |
+| `Gallery.SortByClassOrIssueKeepsEmptyValuesLastAndTiesStable` | 35.477 µs | 150.000 ns |
+
+</details>
+
+<details>
+<summary>labels.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/annotator/benches/labels.cpp) · [Tests](../../../apps/annotator/tests/labels.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ResolveFavoriteAliases/4096` | cpu | 87.317 µs | 5.898 µs | 87.309 µs | 46,909,413.3 |
+| `ResolveFavoriteAliases/65536` | cpu | 1.484 ms | 177.041 µs | 1.484 ms | 44,152,397.7 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Labels.FavoritesMultipleClassesAndRequiredFields` | 92.464 µs | 2.695 µs |
+| `Labels.ExplicitNegativeRequiresExhaustiveClearScope` | 29.345 µs | 802.000 ns |
+
+</details>
+
+<details>
+<summary>polys.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/annotator/benches/polys.cpp) · [Tests](../../../apps/annotator/tests/polys.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `CutPolygonHoles/256` | cpu | 1.091 ms | 51.953 µs | 1.090 ms | 234,747.2 |
+| `CutPolygonHoles/4096` | cpu | 15.744 ms | 858.013 µs | 15.745 ms | 260,155.8 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Polys.HoleTopologyAndExplicitClosure` | 139.613 µs | 3.306 µs |
+| `Polys.SnapWithinEdgeTileUsingGlobalCenters` | 22.362 µs | 411.000 ns |
+
+</details>
+
+<details>
+<summary>pose.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/annotator/benches/pose.cpp) · [Tests](../../../apps/annotator/tests/pose.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `MirrorJointVisibility/4096` | cpu | 410.460 µs | 8.967 µs | 411.052 µs | 9,979,046.0 |
+| `MirrorJointVisibility/65536` | cpu | 6.837 ms | 271.556 µs | 6.843 ms | 9,585,612.2 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Pose.MirrorCarriesOcclusionAndMissingLocation` | 23.725 µs | 962.000 ns |
+| `Pose.RejectUnknownOrDuplicateJoints` | 20.469 µs | 271.000 ns |
+
+</details>
+
+<details>
+<summary>schema.cpp · 2 kernels · 4 scenarios</summary>
+
+[Benchmark](../../../apps/annotator/benches/schema.cpp) · [Tests](../../../apps/annotator/tests/schema.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `PredictMergeImpact/4096` | cpu | 59.793 µs | 10.161 µs | 59.787 µs | 68,503,230.3 |
+| `PredictMergeImpact/65536` | cpu | 2.102 ms | 179.008 µs | 2.105 ms | 31,180,971.7 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Schema.RenameAndMergeIdentifyEveryAffectedSplit` | 78.869 µs | 6.663 µs |
+| `Schema.AmbiguousClassRequiresReassignmentAndStaleRowsFail` | 48.782 µs | 3.477 µs |
+| `Schema.AddedOptionalAttributeChangesTheEditorButNotIdentity` | 34.124 µs | 681.000 ns |
+| `Schema.UnchangedFieldAndRevisedRangeHaveDifferentEditorImpact` | 71.174 µs | 6.712 µs |
+
+</details>
+
+<details>
+<summary>spatial.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/annotator/benches/spatial.cpp) · [Tests](../../../apps/annotator/tests/spatial.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `RepositionCuboid/4096` | cpu | 635.802 µs | 93.256 µs | 635.802 µs | 6,442,261.8 |
+| `RepositionCuboid/65536` | cpu | 9.076 ms | 468.460 µs | 9.076 ms | 7,220,544.8 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Spatial.MillimeterCuboidAndMissingCameraKeepOverrides` | 68.129 µs | 6.702 µs |
+| `Spatial.OriginalMeshAndLidarIdsOnly` | 29.005 µs | 4.329 µs |
+
+</details>
+
+<details>
+<summary>tiles.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/annotator/benches/tiles.cpp) · [Tests](../../../apps/annotator/tests/tiles.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `StreamVisibleTiles/512` | cpu | 53.163 µs | 4.720 µs | 53.159 µs | 4,930,966,479.7 |
+| `StreamVisibleTiles/2048` | cpu | 979.132 µs | 66.686 µs | 979.185 µs | 4,283,694,559.9 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Tiles.FourVisibleCornersReadOnce` | 144.473 µs | 19.948 µs |
+| `Tiles.SecondTileFailureAndSeamSpanningUndo` | 413.681 µs | 19.407 µs |
+
+</details>
+
+<details>
+<summary>track.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/annotator/benches/track.cpp) · [Tests](../../../apps/annotator/tests/track.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `PinTimelineFrames/4096` | cpu | 119.957 µs | 973.926 ns | 119.951 µs | 34,145,476.7 |
+| `PinTimelineFrames/65536` | cpu | 1.884 ms | 106.001 µs | 1.885 ms | 34,792,816.7 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Track.VariableRateAndCoincidentFrames` | 40.927 µs | 1.803 µs |
+| `Track.BothDirectionsLocksAndSplitLineage` | 60.554 µs | 7.404 µs |
+
+</details>
+
+<details>
+<summary>view.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/annotator/benches/view.cpp) · [Tests](../../../apps/annotator/tests/view.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `MapZoomedCursor/4096` | cpu | 13.595 µs | 1.625 µs | 13.593 µs | 301,279,932.6 |
+| `MapZoomedCursor/65536` | cpu | 235.922 µs | 39.170 µs | 235.914 µs | 277,786,595.3 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `View.CursorAtFourHundredPercentAndScrolledDrag` | 5.109 µs | 9.000 ns |
+| `View.CenterFitAndInvalidZoom` | 12.644 µs | 171.000 ns |
+
+</details>
+
+## Earlier measurements
+<!-- current:end -->
+
 [All reports](../README.md) · [Method](../README.md#method) · [Tutorial](../../tutor/workflows.md) · [Component](../../../apps/annotator)
 
 **13 file pairs · 26 Release cases · 36 Debug scenarios**

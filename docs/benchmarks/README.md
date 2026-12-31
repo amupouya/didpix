@@ -1,5 +1,67 @@
 # DidPix benchmarks
 
+<!-- current:start -->
+[Run locally](../../benches/README.md) · [Installation](../tutor/install.md) · [Validation](../../val/README.md)
+
+## Current suite
+
+**32 domains · 396 file pairs · 896 kernel cases · 1,403 scenarios**
+
+Native and measurement sources at [`4f80fb2`](https://github.com/amupouya/didpix/commit/4f80fb27d050c01f03f1213f7784deca4270aa09). Each row links to current measurements followed by the earlier report. The dated comparisons below retain their own revisions.
+
+All named cases passed their output checks. This run measures coverage and observed costs on a shared workstation. It has no paired baseline. Concurrent builds, power management and scheduler delays affect wall time. Use the paired experiments below for specific comparisons.
+
+### Core modules
+
+| Component | File pairs | Kernel cases | Scenarios |
+| --- | ---: | ---: | ---: |
+| [ann](modules/ann.md#current-run) | 13 | 29 | 56 |
+| [buf](modules/buf.md#current-run) | 4 | 8 | 27 |
+| [data](modules/data.md#current-run) | 9 | 20 | 54 |
+| [eval](modules/eval.md#current-run) | 12 | 26 | 30 |
+| [fmt](modules/fmt.md#current-run) | 25 | 50 | 125 |
+| [geo](modules/geo.md#current-run) | 49 | 100 | 197 |
+| [img](modules/img.md#current-run) | 12 | 30 | 37 |
+| [io](modules/io.md#current-run) | 5 | 10 | 23 |
+| [mask](modules/mask.md#current-run) | 10 | 30 | 44 |
+| [media](modules/media.md#current-run) | 13 | 28 | 44 |
+| [model](modules/model.md#current-run) | 15 | 33 | 52 |
+| [pipe](modules/pipe.md#current-run) | 15 | 34 | 76 |
+| [predict](modules/predict.md#current-run) | 17 | 48 | 67 |
+| [raster](modules/raster.md#current-run) | 3 | 7 | 20 |
+| [scene](modules/scene.md#current-run) | 9 | 23 | 27 |
+| [tensor](modules/tensor.md#current-run) | 9 | 66 | 42 |
+
+### Application libraries
+
+| Component | File pairs | Kernel cases | Scenarios |
+| --- | ---: | ---: | ---: |
+| [annotator](apps/annotator.md#current-run) | 13 | 26 | 36 |
+| [augmentor](apps/augmentor.md#current-run) | 12 | 24 | 29 |
+| [autolabel](apps/autolabel.md#current-run) | 13 | 21 | 31 |
+| [benchmark](apps/benchmark.md#current-run) | 13 | 13 | 30 |
+| [cleaner](apps/cleaner.md#current-run) | 9 | 20 | 25 |
+| [converter](apps/converter.md#current-run) | 8 | 16 | 26 |
+| [debugger](apps/debugger.md#current-run) | 12 | 27 | 33 |
+| [doctor](apps/doctor.md#current-run) | 8 | 18 | 28 |
+| [evaluator](apps/evaluator.md#current-run) | 13 | 26 | 33 |
+| [explorer](apps/explorer.md#current-run) | 6 | 14 | 22 |
+| [inference](apps/inference.md#current-run) | 12 | 24 | 30 |
+| [inspector](apps/inspector.md#current-run) | 13 | 28 | 31 |
+| [playground](apps/playground.md#current-run) | 12 | 24 | 32 |
+| [probe](apps/probe.md#current-run) | 12 | 24 | 31 |
+| [review](apps/review.md#current-run) | 12 | 32 | 39 |
+| [splitter](apps/splitter.md#current-run) | 8 | 17 | 26 |
+
+### Current method
+
+Linux x86-64, Ryzen 7 3750H, GCC 15.2 and GeForce GTX 1650. Five Release samples per kernel, with a 12 ms target unless overridden by the workload. Three timed Debug samples per scenario after warmup. A test scenario includes its fixture and assertions. Host integration tests and architecture checks are counted separately.
+
+The table reports median and median absolute deviation (MAD) using the stated clock. Wall and units per second are medians of the individual observations. Units are defined in the linked source. Duplicate cases prefer the CPU build. CUDA-only sources use the device build. No speedup or regression is inferred from this unpaired run.
+
+## Earlier experiments
+<!-- current:end -->
+
 [Home](../../README.md) · [Tutorial](../tutor/README.md) · [Run locally](../../benches/README.md) · [Method](#method)
 
 ## Benchmark application

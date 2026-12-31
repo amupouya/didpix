@@ -1,5 +1,219 @@
 # mask · modules
 
+<!-- current:start -->
+[Current suite](../README.md#current-suite) · [Measurement method](../README.md#current-method)
+
+## Current run
+
+**10 file pairs · 30 kernel cases · 44 scenarios**. Open a file to see its results. CUDA marks cases taken from the GPU-enabled build.
+
+<details>
+<summary>components.cpp · 2 kernels · 4 scenarios</summary>
+
+[Benchmark](../../../modules/mask/benches/components.cpp) · [Tests](../../../modules/mask/tests/components.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `LabelVolume/8` | cpu | 2.141 ms | 168.750 µs | 2.140 ms | 15,307,764.6 |
+| `LabelVolume/64` | cpu | 18.843 ms | 2.654 ms | 18.868 ms | 13,911,799.3 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Components.IndependentCellOracleAcrossSeams` | 52.407 ms | 555.729 µs |
+| `Components.LaterBridgeAndFirstEncounterIds` | 75.122 µs | 10.911 µs |
+| `Components.CheckerboardBudgetAndConnectivity` | 215.846 ms | 7.080 ms |
+| `Components.ExtremeSparseAndStridedExpansion` | 42.951 µs | 942.000 ns |
+
+</details>
+
+<details>
+<summary>dense.cpp · 3 kernels · 4 scenarios</summary>
+
+[Benchmark](../../../modules/mask/benches/dense.cpp) · [Tests](../../../modules/mask/tests/dense.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ScanAlternatingRows/1024` | cpu | 1.384 ms | 86.243 µs | 1.384 ms | 757,777,709.4 |
+| `ScanAlternatingRows/4096` | cpu | 21.398 ms | 1.985 ms | 21.397 ms | 784,063,833.2 |
+| `ScanAlternatingRows/8192` | cpu | 99.332 ms | 19.775 ms | 99.332 ms | 675,600,264.8 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Domain.EmptyAndWideVolumes` | 31.159 µs | 2.214 µs |
+| `Dense.SignedStridesBroadcastAndPadding` | 12.093 µs | 1.162 µs |
+| `Dense.WindowScopeAndFailures` | 26.730 µs | 1.122 µs |
+| `Dense.CheckerboardStreamsWithoutMaterializingRuns` | 218.539 ms | 7.081 ms |
+
+</details>
+
+<details>
+<summary>edit_brush.cpp · 3 kernels · 4 scenarios</summary>
+
+[Benchmark](../../../modules/mask/benches/edit_brush.cpp) · [Tests](../../../modules/mask/tests/edit_brush.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `DrawDisjointDisks/4096` | cpu | 821.402 µs | 79.996 µs | 821.420 µs | 4,986,598.8 |
+| `DrawDisjointDisks/65536` | cpu | 14.498 ms | 1.367 ms | 14.509 ms | 4,520,319.1 |
+| `DrawRevisitedDisks/32768` | cpu | 25.634 ms | 699.345 µs | 25.633 ms | 2,556,572.3 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Brush.DiskSphereAndClippedStampMatchSquaredDistance` | 1.864 ms | 278.034 µs |
+| `Brush.HugeRadiusAndBinaryErase` | 23.224 µs | 1.884 µs |
+| `Brush.UnorderedOverlappingSlicesMatchIndependentCellRaster` | 28.919 ms | 997.724 µs |
+| `Brush.SparseVolumeAndCancellation` | 29.085 µs | 2.785 µs |
+
+</details>
+
+<details>
+<summary>edit_patch.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../modules/mask/benches/edit_patch.cpp) · [Tests](../../../modules/mask/tests/edit_patch.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `PreviewFullCanvas/1024` | cpu | 774.458 µs | 133.840 µs | 774.380 µs | 330,553.9 |
+| `PreviewFullCanvas/4096` | cpu | 14.200 ms | 283.111 µs | 14.200 ms | 288,455.5 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Patch.SeamUndoPreservesOriginalInkAndOtherEdits` | 255.121 µs | 18.644 µs |
+| `Patch.LateConflictAndCancellationNeverPublishPartialState` | 74.932 µs | 631.000 ns |
+
+</details>
+
+<details>
+<summary>measure.cpp · 3 kernels · 5 scenarios</summary>
+
+[Benchmark](../../../modules/mask/benches/measure.cpp) · [Tests](../../../modules/mask/tests/measure.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `MeasureCheckerboard/1024` | cpu | 519.539 µs | 40.593 µs | 519.522 µs | 2,018,280,496.3 |
+| `MeasureCheckerboard/4096` | cpu | 9.577 ms | 1.627 ms | 9.578 ms | 1,751,743,171.9 |
+| `MeasureCheckerboard/8192` | cpu | 35.456 ms | 2.662 ms | 35.456 ms | 1,892,720,554.2 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Measure.EmptyAndWideCounts` | 12.604 µs | 1.793 µs |
+| `Measure.AbsoluteWindowCoordinatesAcrossTiles` | 63.980 µs | 4.868 µs |
+| `Measure.PaddedReverseAndBadData` | 15.048 µs | 932.000 ns |
+| `Measure.EveryBinaryWordAtAnOffsetWithEveryTailLength` | 1.989 ms | 143.329 µs |
+| `Measure.PaddedPlanesAndNonbinaryBytes` | 79.030 µs | 6.191 µs |
+
+</details>
+
+<details>
+<summary>ops.cpp · 3 kernels · 4 scenarios</summary>
+
+[Benchmark](../../../modules/mask/benches/ops.cpp) · [Tests](../../../modules/mask/tests/ops.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `TallyShiftedStripes/4096` | cpu | 20.220 µs | 2.866 µs | 20.218 µs | 202,575,972.5 |
+| `TallyShiftedStripes/131072` | cpu | 615.543 µs | 3.647 µs | 615.489 µs | 212,937,240.4 |
+| `TallyShiftedStripes/524288` | cpu | 2.499 ms | 417.633 µs | 2.501 ms | 209,787,139.0 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Ops.SparseEndpointsAndOutputCap` | 45.856 µs | 12.793 µs |
+| `Ops.DenseAndSparseAgainstBooleanOracle` | 5.357 ms | 104.949 µs |
+| `Ops.StridedAndInvalidOperands` | 55.224 µs | 6.753 µs |
+| `Ops.TallyNestedRunsWithSharedEndpointsAndDisjointPlanes` | 27.261 µs | 6.262 µs |
+
+</details>
+
+<details>
+<summary>overlap.cpp · 4 kernels · 5 scenarios</summary>
+
+[Benchmark](../../../modules/mask/benches/overlap.cpp) · [Tests](../../../modules/mask/tests/overlap.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `PairwiseIntersection/64` | cpu | 744.922 µs | 26.441 µs | 744.916 µs | 5,498,562.0 |
+| `PairwiseIntersection/256` | cpu | 12.555 ms | 3.372 ms | 12.554 ms | 5,219,736.1 |
+| `FragmentedMasks/16` | cpu | 1.019 ms | 39.477 µs | 1.019 ms | 251,211.5 |
+| `FragmentedMasks/64` | cpu | 16.518 ms | 205.737 µs | 16.519 ms | 247,966.0 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Overlap.UndefinedOnlyForTwoEmptySets` | 15.990 µs | 1.112 µs |
+| `Overlap.IndependentVoxelCountsAcrossDifferentTileLayouts` | 5.779 ms | 132.821 µs |
+| `Overlap.SparseTilesMissingFromEitherSide` | 101.411 µs | 7.535 µs |
+| `Overlap.SelectedPairsDuplicatesAndBoundedBlocks` | 27.152 µs | 270.000 ns |
+| `Overlap.SelfBlockMirrorsDirectionalCountsAndHandlesPartialAliases` | 17.694 µs | 701.000 ns |
+
+</details>
+
+<details>
+<summary>regions.cpp · 3 kernels · 5 scenarios</summary>
+
+[Benchmark](../../../modules/mask/benches/regions.cpp) · [Tests](../../../modules/mask/tests/regions.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ExtractAcrossTiles/1024` | cpu | 167.225 µs | 24.550 µs | 167.218 µs | 48,892,246.2 |
+| `ExtractAcrossTiles/4096` | cpu | 3.183 ms | 250.233 µs | 3.183 ms | 41,159,250.2 |
+| `ExtractAcrossTiles/8192` | cpu | 12.052 ms | 1.140 ms | 12.824 ms | 43,490,569.6 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Regions.CropMergesTileSeamsBeforeChargingOutput` | 67.147 µs | 3.116 µs |
+| `Regions.HoleAndDisconnectedRowsRemainSeparate` | 78.669 µs | 221.000 ns |
+| `Regions.RandomThreeDimensionalWindowsMatchOriginalCells` | 32.973 ms | 966.514 µs |
+| `Regions.CancellationIsNotEndOfStream` | 27.041 µs | 431.000 ns |
+| `Regions.UnevenTileHeadsKeepSparseRowsAndSeamsInOrder` | 28.118 ms | 805.210 µs |
+
+</details>
+
+<details>
+<summary>runs.cpp · 3 kernels · 6 scenarios</summary>
+
+[Benchmark](../../../modules/mask/benches/runs.cpp) · [Tests](../../../modules/mask/tests/runs.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ScanOccupancy/64` | cpu | 1.881 µs | 263.071 ns | 1.945 µs | 34,016,309.4 |
+| `ScanOccupancy/4096` | cpu | 318.322 µs | 10.906 µs | 329.440 µs | 12,867,457.9 |
+| `ScanOccupancy/262144` | cpu | 24.354 ms | 2.573 ms | 24.354 ms | 10,764,051.6 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Runs.RejectInvalidOrderBoundsAndNeighbors` | 46.748 µs | 921.000 ns |
+| `Runs.BoundedBuilderAndLookup` | 8.186 µs | 352.000 ns |
+| `Runs.OwnedSnapshotScanOrderAndDecode` | 20.940 µs | 40.000 ns |
+| `Runs.WindowSkipsEmptyPlanesAndSuffixes` | 6.663 µs | 70.000 ns |
+| `Runs.RandomCropsMatchDirectVoxelIndexing` | 7.970 ms | 238.801 µs |
+| `Runs.ReverseDecodeCrossesChunkBoundary` | 704.189 µs | 38.794 µs |
+
+</details>
+
+<details>
+<summary>tiles.cpp · 4 kernels · 5 scenarios</summary>
+
+[Benchmark](../../../modules/mask/benches/tiles.cpp) · [Tests](../../../modules/mask/tests/tiles.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `PartitionSquare/1024` | cpu | 140.008 µs | 13.479 µs | 139.995 µs | 58,510,927.0 |
+| `PartitionSquare/4096` | cpu | 2.945 ms | 100.581 µs | 2.948 ms | 44,509,731.8 |
+| `PartitionSquare/8192` | cpu | 12.887 ms | 1.721 ms | 12.887 ms | 40,684,120.3 |
+| `PartitionVolume` | cpu | 10.112 ms | 446.114 µs | 10.112 ms | 52,841,035.3 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Tiles.ClipsOwnershipAtEveryEdge` | 156.766 µs | 6.172 µs |
+| `Tiles.AtomicReplacementAndRemoval` | 36.799 µs | 771.000 ns |
+| `Tiles.SparseLookupNearUnsignedLimit` | 12.814 µs | 130.000 ns |
+| `Tiles.RangeVisitsSkipMissingRowsAndPlanes` | 697.045 µs | 43.232 µs |
+| `Tiles.RevisitedColumnsAndSlicesPreserveEveryFragment` | 145.210 ms | 701.815 µs |
+
+</details>
+
+## Earlier measurements
+<!-- current:end -->
+
 [All reports](../README.md) · [Method](../README.md#method) · [Tutorial](../../tutor/masks.md) · [Component](../../../modules/mask)
 
 **10 file pairs · 31 Release cases · 44 Debug scenarios**

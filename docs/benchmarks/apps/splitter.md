@@ -1,5 +1,162 @@
 # splitter · workflows
 
+<!-- current:start -->
+[Current suite](../README.md#current-suite) · [Measurement method](../README.md#current-method)
+
+## Current run
+
+**8 file pairs · 17 kernel cases · 26 scenarios**. Open a file to see its results. CUDA marks cases taken from the GPU-enabled build.
+
+<details>
+<summary>allocate.cpp · 2 kernels · 10 scenarios</summary>
+
+[Benchmark](../../../apps/splitter/benches/allocate.cpp) · [Tests](../../../apps/splitter/tests/allocate.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `AllocateEqualPartitions/2048` | cpu | 3.650 ms | 411.782 µs | 3.650 ms | 561,044.4 |
+| `AllocateEqualPartitions/32768` | cpu | 93.830 ms | 533.975 µs | 94.938 ms | 349,226.0 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `SplitterAllocate.SeededRandomIsStableAcrossInputOrders` | 61.897 ms | 2.074 ms |
+| `SplitterAllocate.StratifyLabelsAndEnforcePerPartitionMinima` | 372.503 µs | 22.282 µs |
+| `SplitterAllocate.NewSweepFollowsDriveAndDuplicateConflictPreservesHoldout` | 183.967 µs | 6.633 µs |
+| `SplitterAllocate.ClosedHoldoutRejectsCropAndUnknownOriginsAreIncomplete` | 93.777 µs | 772.000 ns |
+| `SplitterAllocate.TemporalSplitUsesRanksAndNeverInventsMissingTime` | 192.293 µs | 7.975 µs |
+| `SplitterAllocate.ExcludedLeaderStillAllowsActiveMembersAndEmptySelections` | 132.691 µs | 2.175 µs |
+| `SplitterAllocate.ASearchLimitIsNotProofOfAnImpossibleQuota` | 170.552 µs | 12.924 µs |
+| `SplitterAllocate.ExhaustiveSmallProblemsAgreeWithIndependentOracle` | 29.919 ms | 1.699 ms |
+| `SplitterAllocate.SoftStratificationBalancesRareLabelsWithoutQuotas` | 1.274 ms | 31.740 µs |
+| `SplitterAllocate.BudgetAndCancellationApplyToTheWholeRequest` | 40.847 µs | 741.000 ns |
+
+</details>
+
+<details>
+<summary>balance.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/splitter/benches/balance.cpp) · [Tests](../../../apps/splitter/tests/balance.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ScoreClassBalance/2048` | cpu | 424.448 µs | 56.023 µs | 429.384 µs | 4,825,093.8 |
+| `ScoreClassBalance/32768` | cpu | 9.777 ms | 1.308 ms | 9.936 ms | 3,351,571.7 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `SplitterBalance.CountWholeGroupsAndUndoEveryLabel` | 102.834 µs | 2.695 µs |
+| `SplitterBalance.AbsentClassAndOverflowRemainVisible` | 40.867 µs | 1.343 µs |
+
+</details>
+
+<details>
+<summary>groups.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/splitter/benches/groups.cpp) · [Tests](../../../apps/splitter/tests/groups.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `GroupSimilarityEvidence/4096` | cpu | 188.764 µs | 34.112 µs | 190.314 µs | 21,699,036.7 |
+| `GroupSimilarityEvidence/65536` | cpu | 8.477 ms | 1.167 ms | 8.936 ms | 7,730,724.6 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `SplitterGroups.ConfirmedSimilarityChainsThroughSynchronizedViews` | 59.292 µs | 4.738 µs |
+| `SplitterGroups.RejectContradictionsBeforeApplyingTheThreshold` | 27.542 µs | 1.943 µs |
+
+</details>
+
+<details>
+<summary>locks.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/splitter/benches/locks.cpp) · [Tests](../../../apps/splitter/tests/locks.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `FreezeHoldoutAssignments/2048` | cpu | 583.127 µs | 83.879 µs | 583.087 µs | 3,512,102.1 |
+| `FreezeHoldoutAssignments/32768` | cpu | 27.419 ms | 1.430 ms | 27.417 ms | 1,195,102.1 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `SplitterLocks.NewFrameInheritsTrainingButCannotEnterAClosedHoldout` | 79.981 µs | 3.126 µs |
+| `SplitterLocks.RebalancingReleasesOnlyMovableRows` | 37.802 µs | 582.000 ns |
+
+</details>
+
+<details>
+<summary>random.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/splitter/benches/random.cpp) · [Tests](../../../apps/splitter/tests/random.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ShuffleAssignmentOrder/65536` | cpu | 1.721 ms | 180.186 µs | 1.741 ms | 38,083,043.0 |
+| `ShuffleAssignmentOrder/1048576` | cpu | 56.004 ms | 7.796 ms | 56.481 ms | 18,723,201.3 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `SplitterRandom.FixedGeneratorSequenceAndEmptyInputs` | 23.995 µs | 290.000 ns |
+| `SplitterRandom.EveryUnitOccursExactlyOnce` | 4.270 ms | 252.387 µs |
+
+</details>
+
+<details>
+<summary>report.cpp · 2 kernels · 3 scenarios</summary>
+
+[Benchmark](../../../apps/splitter/benches/report.cpp) · [Tests](../../../apps/splitter/tests/report.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `SummarizeAllocation/2048` | cpu | 8.555 µs | 632.068 ns | 8.555 µs | 239,387,604.7 |
+| `SummarizeAllocation/32768` | cpu | 470.362 µs | 20.528 µs | 470.371 µs | 69,665,438.8 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `SplitterReport.DistinguishCandidateOverlapFromConfirmedLeakage` | 223.973 µs | 451.000 ns |
+| `SplitterReport.IncompleteHoldoutNeverLooksLikeFullCoverage` | 66.265 µs | 491.000 ns |
+| `SplitterReport.ConflictingExclusionDoesNotRemoveLockedMembersEvenInPreview` | 33.894 µs | 872.000 ns |
+
+</details>
+
+<details>
+<summary>targets.cpp · 3 kernels · 3 scenarios</summary>
+
+[Benchmark](../../../apps/splitter/benches/targets.cpp) · [Tests](../../../apps/splitter/tests/targets.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `Apportion/3` | cpu | 91.961 ns | 4.281 ns | 91.953 ns | 32,622,460.8 |
+| `Apportion/64` | cpu | 1.020 µs | 36.146 ns | 1.020 µs | 62,748,898.0 |
+| `Apportion/4096` | cpu | 50.824 µs | 3.365 µs | 50.819 µs | 80,592,146.8 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `SplitterTargets.FractionalSharesTieByIdAndConserveEverySample` | 13.976 µs | 241.000 ns |
+| `SplitterTargets.FullWidthTotalsAndInvalidWeights` | 24.637 µs | 81.000 ns |
+| `SplitterTargets.ApportionmentIsIndependentOfInputOrderAcrossRemainders` | 4.034 ms | 179.139 µs |
+
+</details>
+
+<details>
+<summary>time.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/splitter/benches/time.cpp) · [Tests](../../../apps/splitter/tests/time.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `PartitionTimeline/2048` | cpu | 205.303 µs | 13.899 µs | 205.563 µs | 9,975,499.1 |
+| `PartitionTimeline/32768` | cpu | 5.462 ms | 531.259 µs | 5.462 ms | 5,999,269.1 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `SplitterTime.LinkedIntervalsBridgeIntermediateSweepsAndRespectExactGap` | 45.656 µs | 131.000 ns |
+| `SplitterTime.ExtremeClockRangeAndMissingEvidence` | 53.341 µs | 882.000 ns |
+
+</details>
+
+## Earlier measurements
+<!-- current:end -->
+
 [All reports](../README.md) · [Method](../README.md#method) · [Tutorial](../../tutor/workflows.md) · [Component](../../../apps/splitter)
 
 **8 file pairs · 17 Release cases · 26 Debug scenarios**

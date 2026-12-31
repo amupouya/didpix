@@ -1,5 +1,81 @@
 # raster · modules
 
+<!-- current:start -->
+[Current suite](../README.md#current-suite) · [Measurement method](../README.md#current-method)
+
+## Current run
+
+**3 file pairs · 7 kernel cases · 20 scenarios**. Open a file to see its results. CUDA marks cases taken from the GPU-enabled build.
+
+<details>
+<summary>audit.cpp · 2 kernels · 6 scenarios</summary>
+
+[Benchmark](../../../modules/raster/benches/audit.cpp) · [Tests](../../../modules/raster/tests/audit.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `CheckFractionalCoverage/4096` | cpu | 525.960 µs | 23.235 µs | 527.132 µs | 7,787,659.6 |
+| `CheckFractionalCoverage/65536` | cpu | 7.256 ms | 62.793 µs | 7.310 ms | 9,032,015.2 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Audit.FractionalErrorsAndClippingAreIndependent` | 252.216 µs | 9.227 µs |
+| `Audit.ClippingSplitsShellAndSamplingDeletesOneIsland` | 442.876 µs | 35.597 µs |
+| `Audit.FilledHoleAndEqualAreaDisplacement` | 302.942 µs | 6.983 µs |
+| `Audit.EmptyAndExactRegions` | 157.538 µs | 18.004 µs |
+| `Audit.PreservesSmallLossBesideVeryLargeClippedArea` | 264.600 µs | 20.710 µs |
+| `Audit.ErrorsPropagateWithoutRepair` | 86.343 µs | 8.155 µs |
+
+</details>
+
+<details>
+<summary>contours.cpp · 2 kernels · 7 scenarios</summary>
+
+[Benchmark](../../../modules/raster/benches/contours.cpp) · [Tests](../../../modules/raster/tests/contours.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `TraceIslands/1024` | cpu | 264.287 µs | 20.256 µs | 264.279 µs | 3,874,570.0 |
+| `TraceIslands/16384` | cpu | 7.670 ms | 347.663 µs | 7.791 ms | 2,136,119.0 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Contours.SparseFullWidthAndDistantRowsUseOnlyCorners` | 94.699 µs | 5.701 µs |
+| `Contours.NestedIslandHolesAndTileSeams` | 423.159 µs | 37.551 µs |
+| `Contours.DiagonalContactsDependOnForegroundConnectivity` | 67.758 µs | 2.775 µs |
+| `Contours.DenseSignedStridesOnlyInspectRequestedPixels` | 41.558 µs | 2.234 µs |
+| `Contours.RejectVolumeInvalidWindowsAndCancellation` | 25.117 µs | 5.820 µs |
+| `Contours.AllThreeByThreePatternsAndSeededGrids` | 57.466 ms | 2.189 ms |
+| `Contours.CheckerboardHonorsLimitsBeforeUnboundedOutput` | 168.120 ms | 1.200 ms |
+
+</details>
+
+<details>
+<summary>fill.cpp · 3 kernels · 7 scenarios</summary>
+
+[Benchmark](../../../modules/raster/benches/fill.cpp) · [Tests](../../../modules/raster/tests/fill.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `FillRectangle/64` | cpu | 917.382 ns | 8.011 ns | 922.820 ns | 69,763,753.4 |
+| `FillRectangle/4096` | cpu | 34.036 µs | 139.606 ns | 34.539 µs | 120,343,898.8 |
+| `FillRectangle/65536` | cpu | 656.365 µs | 29.429 µs | 656.405 µs | 99,846,932.9 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Fill.HalfOpenTiesHolesAndReversedWinding` | 110.549 µs | 7.525 µs |
+| `Fill.DiagonalTiesAndAdjacentFloatingValues` | 93.076 µs | 11.372 µs |
+| `Fill.PreparedWindowsRetainGlobalIndicesAndIndependentOverlap` | 95.290 µs | 12.022 µs |
+| `Fill.SparseExtremesAndNarrowGap` | 96.372 µs | 10.630 µs |
+| `Fill.ExactSignsRecoverCentersLostInInterpolation` | 3.727 ms | 618.788 µs |
+| `Fill.RejectInvalidGeometryWindowsBudgetsAndCancellation` | 153.479 µs | 29.787 µs |
+| `Fill.CompareClippedBatchesToIndependentPointQueries` | 59.339 ms | 2.387 ms |
+
+</details>
+
+## Earlier measurements
+<!-- current:end -->
+
 [All reports](../README.md) · [Method](../README.md#method) · [Tutorial](../../tutor/masks.md) · [Component](../../../modules/raster)
 
 **3 file pairs · 7 Release cases · 20 Debug scenarios**

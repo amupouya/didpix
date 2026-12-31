@@ -1,5 +1,240 @@
 # tensor · modules
 
+<!-- current:start -->
+[Current suite](../README.md#current-suite) · [Measurement method](../README.md#current-method)
+
+## Current run
+
+**9 file pairs · 66 kernel cases · 42 scenarios**. Open a file to see its results. CUDA marks cases taken from the GPU-enabled build.
+
+<details>
+<summary>cast.cpp · 7 kernels · 6 scenarios</summary>
+
+[Benchmark](../../../modules/tensor/benches/cast.cpp) · [Tests](../../../modules/tensor/tests/cast.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `CastHWC/0` | cpu | 1.873 ms | 61.356 µs | 1.917 ms | 262,487,333.4 |
+| `CastHWC/64` | cpu | 1.619 ms | 355.790 µs | 1.619 ms | 303,590,144.5 |
+| `Encode16<DType::f16>/1024` | cpu | 2.286 µs | 66.197 ns | 2.286 µs | 447,897,313.1 |
+| `Encode16<DType::f16>/65536` | cpu | 175.440 µs | 36.676 µs | 175.423 µs | 373,551,309.4 |
+| `Encode16<DType::f16>/4194304` | cpu | 16.800 ms | 1.244 ms | 16.849 ms | 249,664,444.7 |
+| `Encode16<DType::bf16>/1024` | cpu | 5.093 µs | 796.253 ns | 5.092 µs | 201,058,562.9 |
+| `Encode16<DType::bf16>/65536` | cpu | 307.070 µs | 23.617 µs | 318.910 µs | 213,423,317.6 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Cast.HalfPatternsAndRounding` | 11.497 ms | 1.208 ms |
+| `Cast.WideIntegersStraddleBfloatMidpoints` | 33.934 µs | 2.204 µs |
+| `Cast.IntegerExtremesAvoidFloatingIntermediates` | 58.461 µs | 4.640 µs |
+| `Cast.ExceptionalValuesAndBooleanStorage` | 56.296 µs | 5.430 µs |
+| `Cast.StridedAndUnaligned` | 12.564 µs | 560.000 ns |
+| `Cast.FloatToHalfRoundsEachNormalMidpointAndItsNeighbors` | 35.938 ms | 1.002 ms |
+
+</details>
+
+<details>
+<summary>compare.cpp · 6 kernels · 6 scenarios</summary>
+
+[Benchmark](../../../modules/tensor/benches/compare.cpp) · [Tests](../../../modules/tensor/tests/compare.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `StridedTolerance/1024` | cpu | 12.828 µs | 515.794 ns | 12.931 µs | 79,825,014.2 |
+| `StridedTolerance/65536` | cpu | 802.588 µs | 36.003 µs | 810.462 µs | 81,655,804.6 |
+| `FiniteMoments/1024` | cpu | 8.254 µs | 366.322 ns | 8.253 µs | 124,063,252.7 |
+| `FiniteMoments/65536` | cpu | 571.877 µs | 44.554 µs | 571.927 µs | 114,598,011.9 |
+| `LastMismatch/1024` | cpu | 13.865 µs | 738.454 ns | 13.862 µs | 73,855,857.6 |
+| `LastMismatch/65536` | cpu | 919.817 µs | 44.757 µs | 924.369 µs | 71,248,950.7 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Compare.StableFiniteSummary` | 24.185 µs | 1.003 µs |
+| `Compare.RelativeToReferenceAndFirstLogicalIndex` | 44.594 µs | 3.557 µs |
+| `Compare.IntegerPrecisionAtStorageLimits` | 21.550 µs | 4.389 µs |
+| `Compare.ExceptionalValuesAndCancellation` | 28.785 µs | 2.554 µs |
+| `Compare.BytePrefixPreservesLogicalIndexAndAllDistances` | 4.137 ms | 94.819 µs |
+| `Compare.MatchingBlocksAfterFirstDifferenceRetainEveryMeanUpdate` | 7.120 ms | 180.681 µs |
+
+</details>
+
+<details>
+<summary>copy.cpp · 8 kernels · 4 scenarios</summary>
+
+[Benchmark](../../../modules/tensor/benches/copy.cpp) · [Tests](../../../modules/tensor/tests/copy.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `CopyHWC/0` | cpu | 21.044 µs | 1.021 µs | 21.262 µs | 23,357,070,159.9 |
+| `CopyHWC/64` | cpu | 28.258 µs | 1.790 µs | 28.512 µs | 17,394,302,047.8 |
+| `PackReversed/1024` | cpu | 928.239 ns | 28.192 ns | 940.519 ns | 1,103,163,723.0 |
+| `PackReversed/491520` | cpu | 353.651 µs | 33.744 µs | 361.676 µs | 1,389,842,936.7 |
+| `PackPitchedRGB<false>/1080/1920` | cpu | 1.690 ms | 106.819 µs | 1.754 ms | 3,680,854,615.3 |
+| `PackPitchedRGB<false>/2160/3840` | cpu | 6.543 ms | 122.203 µs | 6.542 ms | 3,803,268,331.8 |
+| `PackPitchedRGB<true>/1080/1920` | cpu | 1.555 ms | 56.408 µs | 1.555 ms | 4,000,557,240.7 |
+| `PackPitchedRGB<true>/2160/3840` | cpu | 6.385 ms | 141.080 µs | 6.384 ms | 3,897,058,224.7 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Copy.StridedReversalAndPadding` | 38.242 µs | 2.103 µs |
+| `Copy.BroadcastIntoLargeVolumeAndPreserveBits` | 96.683 ms | 20.233 ms |
+| `Copy.RejectionBeforeWritingAndEmpty` | 56.366 µs | 1.000 ns |
+| `Copy.PitchedRowsRespectOriginsAndSignedStepsAcrossBlockBoundaries` | 2.045 ms | 22.512 µs |
+
+</details>
+
+<details>
+<summary>cuda.cpp · 10 kernels · 2 scenarios · CUDA</summary>
+
+[Benchmark](../../../modules/tensor/benches/cuda.cpp) · [Tests](../../../modules/tensor/tests/cuda.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `CudaTransfer<Route::upload>/1024/65536/real_time` | wall | 7.266 µs | 122.554 ns | 7.266 µs | 140,927,795.8 |
+| `CudaTransfer<Route::upload>/1048576/65536/real_time` | wall | 3.206 ms | 356.209 µs | 3.206 ms | 327,035,714.1 |
+| `CudaTransfer<Route::upload>/1048576/4194304/real_time` | wall | 1.770 ms | 200.655 µs | 1.770 ms | 592,348,820.3 |
+| `CudaTransfer<Route::download>/1024/65536/real_time` | wall | 12.064 µs | 1.996 µs | 12.064 µs | 84,879,510.9 |
+| `CudaTransfer<Route::download>/1048576/65536/real_time` | wall | 4.094 ms | 246.576 µs | 4.094 ms | 256,120,848.7 |
+| `CudaTransfer<Route::download>/1048576/4194304/real_time` | wall | 1.855 ms | 398.573 µs | 1.855 ms | 565,325,272.5 |
+| `CudaTransfer<Route::device_copy>/1024/65536/real_time` | wall | 16.562 µs | 579.147 ns | 16.562 µs | 61,829,886.9 |
+| `CudaTransfer<Route::device_copy>/1048576/65536/real_time` | wall | 546.918 µs | 95.344 µs | 546.918 µs | 1,917,243,611.3 |
+| `CudaTransfer<Route::device_copy>/1048576/4194304/real_time` | wall | 188.629 µs | 8.757 µs | 188.629 µs | 5,558,946,995.1 |
+| `CudaRowWindow/real_time` | wall | 201.543 ns | 97.649 ns | 201.543 ns | 4,961,710.5 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Cuda.ViewsPinTheAllocationAndShareTheBudget` | 4.294 ms | 43.151 µs |
+| `Cuda.UploadWindowDeviceCopyAndDownloadUseWholeElements` | 1.417 ms | 116.700 µs |
+
+</details>
+
+<details>
+<summary>device.cpp · 5 kernels · 3 scenarios</summary>
+
+[Benchmark](../../../modules/tensor/benches/device.cpp) · [Tests](../../../modules/tensor/tests/device.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `HostTransfer/1024` | cpu | 145.461 ns | 2.771 ns | 146.868 ns | 7,039,664,129.0 |
+| `HostTransfer/262144` | cpu | 61.400 µs | 8.844 µs | 62.444 µs | 4,269,442,513.3 |
+| `ChunkedHostBackend/4097` | cpu | 190.379 µs | 46.850 µs | 190.357 µs | 1,376,961,391.8 |
+| `ChunkedHostBackend/65536` | cpu | 63.419 µs | 9.875 µs | 64.894 µs | 4,133,545,760.5 |
+| `ChunkedHostBackend/2097152` | cpu | 55.081 µs | 6.391 µs | 56.458 µs | 4,759,278,716.5 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Device.HostTransferAndBoundedExternalRoutes` | 30.858 µs | 5.500 µs |
+| `Device.MetadataValidatedBeforeTransfer` | 77.937 µs | 15.730 µs |
+| `Device.StopAndBackendFailureAreVisible` | 27.412 µs | 1.022 µs |
+
+</details>
+
+<details>
+<summary>layout.cpp · 8 kernels · 4 scenarios</summary>
+
+[Benchmark](../../../modules/tensor/benches/layout.cpp) · [Tests](../../../modules/tensor/tests/layout.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `PlanPayloads<false>/65536` | cpu | 4.406 ms | 516.747 µs | 4.406 ms | 14,874,005.8 |
+| `PlanPayloads<false>/524288` | cpu | 35.362 ms | 2.208 ms | 35.362 ms | 14,826,499.4 |
+| `PlanPayloads<true>/65536` | cpu | 938.977 µs | 13.486 µs | 938.839 µs | 69,795,069.6 |
+| `PlanPayloads<true>/524288` | cpu | 6.859 ms | 972.973 µs | 7.003 ms | 76,442,853.6 |
+| `RowMajorLayout/4` | cpu | 70.973 ns | 4.272 ns | 70.967 ns | 14,089,908.6 |
+| `RowMajorLayout/64` | cpu | 258.669 ns | 15.858 ns | 259.803 ns | 3,865,940.5 |
+| `InferBatch` | cpu | 33.788 ns | 3.328 ns | 34.063 ns | 29,595,986.7 |
+| `SignedOffset` | cpu | 7.000 ns | 0.288 ns | 7.000 ns | 142,848,509.1 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Layout.CompactAndColumnMajor` | 8.025 µs | 20.000 ns |
+| `Layout.ScalarsEmptyAndOverflow` | 34.054 µs | 100.000 ns |
+| `Layout.DynamicDimensions` | 27.622 µs | 190.000 ns |
+| `Layout.CompactPayloadWithoutStrideStorage` | 34.756 µs | 101.000 ns |
+
+</details>
+
+<details>
+<summary>quant.cpp · 10 kernels · 6 scenarios</summary>
+
+[Benchmark](../../../modules/tensor/benches/quant.cpp) · [Tests](../../../modules/tensor/tests/quant.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `LinearQuant<Direction::encode>/1/1024` | cpu | 22.242 µs | 771.603 ns | 22.240 µs | 138,118,107.8 |
+| `LinearQuant<Direction::encode>/3/1024` | cpu | 27.742 µs | 2.524 µs | 27.738 µs | 110,734,718.7 |
+| `LinearQuant<Direction::encode>/1/163840` | cpu | 3.672 ms | 110.012 µs | 3.672 ms | 133,842,936.3 |
+| `LinearQuant<Direction::encode>/3/163840` | cpu | 4.493 ms | 415.561 µs | 4.496 ms | 109,408,300.7 |
+| `LinearQuant<Direction::encode>/1/1048576` | cpu | 21.233 ms | 1.353 ms | 21.233 ms | 148,150,841.3 |
+| `LinearQuant<Direction::encode>/3/1048576` | cpu | 28.786 ms | 2.301 ms | 28.800 ms | 109,278,236.1 |
+| `LinearQuant<Direction::decode>/1/1024` | cpu | 9.444 µs | 1.723 µs | 9.442 µs | 325,300,866.6 |
+| `LinearQuant<Direction::decode>/3/1024` | cpu | 11.489 µs | 340.579 ns | 11.488 µs | 267,383,070.8 |
+| `LinearQuant<Direction::decode>/1/163840` | cpu | 1.732 ms | 77.509 µs | 1.732 ms | 283,715,944.6 |
+| `LinearQuant<Direction::decode>/3/163840` | cpu | 1.919 ms | 86.804 µs | 1.918 ms | 256,197,402.1 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Quant.BoundEncoderChecksAxisStorageAndRounding` | 27.983 µs | 741.000 ns |
+| `Quant.TiesBeforeOffsetAndSaturation` | 7.865 µs | 140.000 ns |
+| `Quant.StridesAndAxisAreIndependent` | 9.759 µs | 81.000 ns |
+| `Quant.MiddleAxisAcrossChunkBoundary` | 26.467 ms | 585.214 µs |
+| `Quant.RejectInvalidMetadataBeforeWriting` | 132.800 µs | 1.724 µs |
+| `Quant.SharedScaleRespectsReverseRowsAndPadding` | 12.344 µs | 571.000 ns |
+
+</details>
+
+<details>
+<summary>slice.cpp · 4 kernels · 3 scenarios</summary>
+
+[Benchmark](../../../modules/tensor/benches/slice.cpp) · [Tests](../../../modules/tensor/tests/slice.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `SteppedCrop` | cpu | 96.341 ns | 9.798 ns | 96.332 ns | 10,379,828.6 |
+| `ChannelsFirst` | cpu | 69.156 ns | 7.009 ns | 69.148 ns | 14,460,138.0 |
+| `BroadcastChannels` | cpu | 95.353 ns | 8.659 ns | 95.340 ns | 10,487,333.7 |
+| `ReshapePadded` | cpu | 61.397 ns | 1.183 ns | 61.389 ns | 16,287,429.5 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Slice.NegativeBoundsAndEmptyAxes` | 25.278 µs | 751.000 ns |
+| `Slice.ChannelFirstAndSelection` | 59.242 µs | 261.000 ns |
+| `Slice.BroadcastAndReshapeGroups` | 41.409 µs | 2.706 µs |
+
+</details>
+
+<details>
+<summary>view.cpp · 8 kernels · 8 scenarios</summary>
+
+[Benchmark](../../../modules/tensor/benches/view.cpp) · [Tests](../../../modules/tensor/tests/view.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `BorrowWritable/4` | cpu | 68.860 ns | 1.276 ns | 69.608 ns | 14,522,114.9 |
+| `BorrowWritable/8` | cpu | 85.354 ns | 4.111 ns | 85.688 ns | 11,715,846.4 |
+| `BorrowWritable/16` | cpu | 130.820 ns | 17.953 ns | 130.935 ns | 7,644,095.6 |
+| `BorrowWritable/64` | cpu | 401.896 ns | 10.005 ns | 401.834 ns | 2,488,204.5 |
+| `AllocateZeroed/4096` | cpu | 282.253 ns | 7.922 ns | 285.318 ns | 14,511,808,677.2 |
+| `AllocateZeroed/1048576` | cpu | 29.672 µs | 710.975 ns | 29.669 µs | 35,339,004,173.2 |
+| `WalkHWC/0` | cpu | 298.157 ns | 13.304 ns | 304.391 ns | 1,648,527,924,474.0 |
+| `WalkHWC/64` | cpu | 3.507 µs | 133.816 ns | 3.516 µs | 140,158,904,165.0 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `View.PitchedRowsFuseOnlyAcrossSharedDenseAxes` | 13.495 µs | 1.722 µs |
+| `View.ReverseAndBroadcastCanShareASpanButNotCrossPadding` | 8.647 µs | 550.000 ns |
+| `View.DestinationGapsSplitLongInnerRunsWithoutCrossingPlanes` | 10.810 µs | 1.302 µs |
+| `View.OwnerCapacityAndAddress` | 19.737 µs | 260.000 ns |
+| `View.NegativeStrideBroadcastAndBadOutput` | 43.703 µs | 2.093 µs |
+| `View.AllRankBucketsAndEmptyScalar` | 91.082 µs | 2.164 µs |
+| `View.BoundedTraversalAndCancellation` | 18.926 µs | 872.000 ns |
+| `View.PitchedBroadcastStopsBeforeNextRow` | 18.154 µs | 191.000 ns |
+
+</details>
+
+## Earlier measurements
+<!-- current:end -->
+
 [All reports](../README.md) · [Method](../README.md#method) · [Tutorial](../../tutor/storage.md) · [Component](../../../modules/tensor)
 
 **9 file pairs · 66 Release cases · 42 Debug scenarios**

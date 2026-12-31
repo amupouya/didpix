@@ -1,5 +1,515 @@
 # fmt · modules
 
+<!-- current:start -->
+[Current suite](../README.md#current-suite) · [Measurement method](../README.md#current-method)
+
+## Current run
+
+**25 file pairs · 50 kernel cases · 125 scenarios**. Open a file to see its results. CUDA marks cases taken from the GPU-enabled build.
+
+<details>
+<summary>coco.cpp · 2 kernels · 12 scenarios</summary>
+
+[Benchmark](../../../modules/fmt/benches/coco.cpp) · [Tests](../../../modules/fmt/tests/coco.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `DecodePanopticRgb/512` | cpu | 324.037 µs | 33.016 µs | 327.107 µs | 808,995,255.2 |
+| `DecodePanopticRgb/2048` | cpu | 4.615 ms | 172.548 µs | 4.615 ms | 908,820,007.1 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `CocoRgb.KnownRgbIdsAndShuffledDescriptors` | 61.256 µs | 6.442 µs |
+| `CocoRgb.RejectInvalidDescriptionsBeforeEmission` | 81.263 µs | 3.516 µs |
+| `CocoProfile.WireNamesAndExternalInputs` | 95.270 µs | 401.000 ns |
+| `CocoProbe.OnlyDirectFieldsCanConfirmATask` | 244.732 µs | 29.195 µs |
+| `CocoDocument.BoundedFileAndMemorySelectionsUseTheSamePhysicalRows` | 2.095 ms | 88.346 µs |
+| `CocoIndex.ShuffledTablesExactIdsAndSingleByteChunks` | 225.195 µs | 140.000 ns |
+| `CocoIndex.LimitsDuplicateFieldsReferencesAndMalformedDocuments` | 687.007 µs | 9.969 µs |
+| `CocoIndex.LargeSelectionKeepsOriginalOrderAndRejectsLateFailures` | 108.856 ms | 1.823 ms |
+| `CocoIndex.MalformedIdentifiersAndInvalidUtf8` | 325.915 µs | 7.485 µs |
+| `CocoRead.IndependentBoxesMasksExtensionsAndSelection` | 864.552 µs | 59.031 µs |
+| `CocoRead.KeypointsAndPanopticLinks` | 416.356 µs | 9.137 µs |
+| `CocoRead.ResultFamiliesAndBadLengths` | 447.013 µs | 16.711 µs |
+
+</details>
+
+<details>
+<summary>coco_write.cpp · 2 kernels · 5 scenarios</summary>
+
+[Benchmark](../../../modules/fmt/benches/coco_write.cpp) · [Tests](../../../modules/fmt/tests/coco_write.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `WriteCocoInstances/4096` | cpu | 2.564 ms | 459.011 µs | 2.565 ms | 1,597,194.3 |
+| `WriteCocoInstances/32768` | cpu | 19.120 ms | 2.061 ms | 19.120 ms | 1,713,777.3 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `CocoWrite.AuthoredAreaRleAndIndependentShapeBindings` | 513.339 µs | 23.675 µs |
+| `CocoWrite.LossRevisionSinkAndHostileExtensionGuards` | 629.669 µs | 1.814 µs |
+| `CocoWrite.PoseOrderSkeletonAndIndependentPolygonParts` | 677.388 µs | 25.168 µs |
+| `CocoWrite.PanopticRequiresCompleteMaskEvidence` | 475.648 µs | 7.444 µs |
+| `CocoWrite.AllResultDialectsUseExternalCatalog` | 490.596 µs | 10.210 µs |
+
+</details>
+
+<details>
+<summary>custom.cpp · 2 kernels · 6 scenarios</summary>
+
+[Benchmark](../../../modules/fmt/benches/custom.cpp) · [Tests](../../../modules/fmt/tests/custom.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ReadExtendedCsv/4096` | cpu | 1.168 ms | 100.263 µs | 1.168 ms | 3,506,165.4 |
+| `ReadExtendedCsv/65536` | cpu | 21.996 ms | 1.740 ms | 22.008 ms | 2,979,493.9 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `CustomCSV.QuotedHeadersAndDistinctPresence` | 338.629 µs | 14.897 µs |
+| `CustomCSV.TabAndExplicitEscapeDialect` | 172.325 µs | 4.057 µs |
+| `CustomCSV.WideExtensionsRetainOrderAndCannotShadowOutputNames` | 3.997 ms | 361.402 µs |
+| `CustomJSON.NestedObjectsArraysAndExtensions` | 578.151 µs | 123.713 µs |
+| `CustomJSON.LineBoundariesLimitsAndCancellation` | 16.544 ms | 758.220 µs |
+| `CustomJSON.WriterConflictsAndApproval` | 415.134 µs | 24.546 µs |
+
+</details>
+
+<details>
+<summary>custom_rows.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../modules/fmt/benches/custom_rows.cpp) · [Tests](../../../modules/fmt/tests/custom_rows.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `JoinSampleKeys/4096` | cpu | 1.707 ms | 87.894 µs | 1.707 ms | 2,399,340.0 |
+| `JoinSampleKeys/65536` | cpu | 38.727 ms | 2.439 ms | 38.729 ms | 1,692,243.5 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `CustomRows.GroupAndJoinByTypedNamespace` | 149.291 µs | 17.662 µs |
+| `CustomRows.DeclaredSpatialReference` | 120.116 µs | 5.291 µs |
+
+</details>
+
+<details>
+<summary>cvat.cpp · 2 kernels · 4 scenarios</summary>
+
+[Benchmark](../../../modules/fmt/benches/cvat.cpp) · [Tests](../../../modules/fmt/tests/cvat.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ParseImageAnnotations/512` | cpu | 2.521 ms | 157.644 µs | 2.521 ms | 203,128.8 |
+| `ParseImageAnnotations/8192` | cpu | 38.735 ms | 970.133 µs | 38.757 ms | 211,488.4 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `CvatImage.KnownGeometryAndOffsets` | 416.977 µs | 10.079 µs |
+| `CvatImage.CheckedStreamingAndExtensions` | 1.187 ms | 215.406 µs |
+| `CvatImage.LimitsAndInvalidXml` | 1.093 ms | 80.012 µs |
+| `CvatImage.BoundedScanAndCancellation` | 7.240 ms | 265.051 µs |
+
+</details>
+
+<details>
+<summary>cvat_track.cpp · 2 kernels · 3 scenarios</summary>
+
+[Benchmark](../../../modules/fmt/benches/cvat_track.cpp) · [Tests](../../../modules/fmt/tests/cvat_track.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `FindTrackObservations/4096` | cpu | 169.149 µs | 6.009 µs | 169.147 µs | 24,215,308.1 |
+| `FindTrackObservations/32768` | cpu | 2.524 ms | 118.386 µs | 2.524 ms | 12,982,114.0 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `CvatTrack.TwoSensorsSameWireIdAndIndependentTime` | 318.451 µs | 50.415 µs |
+| `CvatTrack.FixedAttributesOrderAndExport` | 847.300 µs | 9.328 µs |
+| `CvatTrack.SkeletonElementVisibilityAndOrdering` | 256.023 µs | 13.085 µs |
+
+</details>
+
+<details>
+<summary>ids.cpp · 2 kernels · 4 scenarios</summary>
+
+[Benchmark](../../../modules/fmt/benches/ids.cpp) · [Tests](../../../modules/fmt/tests/ids.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ResolveWireIds/64` | cpu | 1.465 µs | 138.935 ns | 1.465 µs | 43,693,474.7 |
+| `ResolveWireIds/4096` | cpu | 101.088 µs | 9.765 µs | 101.076 µs | 40,519,317.2 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Ids.TypedKeysAndNamespaces` | 64.552 µs | 7.834 µs |
+| `Ids.DuplicatesOverflowAndMismatchedEvidence` | 42.500 µs | 1.442 µs |
+| `Ids.DenseOrderIsExplicitAndInvertible` | 18.655 µs | 541.000 ns |
+| `Ids.MigrationRetainsAmbiguityAndMergeRisk` | 88.197 µs | 3.136 µs |
+
+</details>
+
+<details>
+<summary>kitti.cpp · 2 kernels · 7 scenarios</summary>
+
+[Benchmark](../../../modules/fmt/benches/kitti.cpp) · [Tests](../../../modules/fmt/tests/kitti.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ReadKittiBoxes/4096` | cpu | 2.237 ms | 286.560 µs | 2.237 ms | 1,830,846.9 |
+| `ReadKittiBoxes/65536` | cpu | 37.982 ms | 793.832 µs | 37.981 ms | 1,725,433.1 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `KittiObject.CameraAxesAndIndependentObservationAngle` | 79.760 µs | 12.743 µs |
+| `KittiObject.SentinelsAndPartialEvidence` | 104.828 µs | 13.957 µs |
+| `KittiObject.BoundsBatchesAndDelivery` | 10.144 ms | 187.404 µs |
+| `KittiTracking.FrameAndTruncationAreProfileSpecific` | 202.362 µs | 19.937 µs |
+| `KittiCalibration.ExactResourceMatrixAndDialect` | 289.006 µs | 50.837 µs |
+| `KittiCalibration.TrackingKeysPreserveCameraSlotsAndTranslations` | 87.505 µs | 16.601 µs |
+| `KittiCalibration.OptionalColonDoesNotCreateAnotherCamera` | 63.520 µs | 12.714 µs |
+
+</details>
+
+<details>
+<summary>labelme.cpp · 2 kernels · 7 scenarios</summary>
+
+[Benchmark](../../../modules/fmt/benches/labelme.cpp) · [Tests](../../../modules/fmt/tests/labelme.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ParseLabelMeShapes/512` | cpu | 376.353 µs | 4.311 µs | 376.320 µs | 1,360,423.3 |
+| `ParseLabelMeShapes/8192` | cpu | 6.014 ms | 300.906 µs | 6.015 ms | 1,362,046.9 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `LabelMe.KnownDocumentGroupsAndCircleEvidence` | 386.359 µs | 55.715 µs |
+| `LabelMe.DefaultPolygonAndTypedGroupsShareOnePointBudget` | 228.150 µs | 15.940 µs |
+| `LabelMe.AbsentNullAndConflictingImages` | 16.126 ms | 143.251 µs |
+| `LabelMe.MaskEndpointsAreInclusiveAndImageBytesAreOpaque` | 174.419 µs | 5.090 µs |
+| `LabelMe.NamedPointsLinesAndIndependentGroupKeys` | 250.923 µs | 5.249 µs |
+| `LabelMe.InvalidInputsLimitsAndCancellation` | 1.172 ms | 150.716 µs |
+| `LabelMe.LargeGroupBatchDoesNotMergeAnonymousShapes` | 59.426 ms | 1.306 ms |
+
+</details>
+
+<details>
+<summary>layout.cpp · 2 kernels · 4 scenarios</summary>
+
+[Benchmark](../../../modules/fmt/benches/layout.cpp) · [Tests](../../../modules/fmt/tests/layout.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `PairSidecarFiles/4096` | cpu | 2.026 ms | 148.554 µs | 2.026 ms | 2,022,086.6 |
+| `PairSidecarFiles/32768` | cpu | 18.708 ms | 526.700 µs | 18.706 ms | 1,751,591.3 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Layout.RelativeStemsAndPhysicalEvidence` | 35.336 µs | 522.000 ns |
+| `Layout.AmbiguityAndDestinationConflicts` | 65.153 µs | 661.000 ns |
+| `Layout.RejectEscapesAndBoundText` | 58.290 µs | 160.000 ns |
+| `Layout.EmbeddedRangeIsRelativeAndPinned` | 9.037 µs | 150.000 ns |
+
+</details>
+
+<details>
+<summary>loss.cpp · 2 kernels · 4 scenarios</summary>
+
+[Benchmark](../../../modules/fmt/benches/loss.cpp) · [Tests](../../../modules/fmt/tests/loss.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `AggregateFieldLoss/4096` | cpu | 925.274 µs | 69.241 µs | 925.324 µs | 4,426,798.5 |
+| `AggregateFieldLoss/65536` | cpu | 23.809 ms | 528.163 µs | 23.810 ms | 2,752,582.8 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Loss.CountsAcrossChunksAreIndependentOfWitnessCap` | 27.902 µs | 670.000 ns |
+| `Loss.DecisionsAreScopedToExactFactsAndPinnedVersions` | 116.941 µs | 3.267 µs |
+| `Loss.MissingSidecarsAndBlockers` | 50.756 µs | 582.000 ns |
+| `Loss.JoinByIdentityAndMeasureOnlyContinuousFields` | 76.064 µs | 962.000 ns |
+
+</details>
+
+<details>
+<summary>nus.cpp · 2 kernels · 4 scenarios</summary>
+
+[Benchmark](../../../modules/fmt/benches/nus.cpp) · [Tests](../../../modules/fmt/tests/nus.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ReadNuScenesAttributes/4096` | cpu | 4.343 ms | 241.945 µs | 4.343 ms | 943,122.6 |
+| `ReadNuScenesAttributes/32768` | cpu | 38.036 ms | 2.001 ms | 38.049 ms | 861,494.0 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `NuScenes.IndependentTicksAndTransformChain` | 543.295 µs | 64.953 µs |
+| `NuScenes.PointOrderAndScopedExtensionTokens` | 942.049 µs | 69.099 µs |
+| `NuScenes.SelectionRequiresExplicitClosure` | 678.851 µs | 54.593 µs |
+| `NuScenes.ForeignKeysAndBrokenSweep` | 1.404 ms | 91.804 µs |
+
+</details>
+
+<details>
+<summary>nus_links.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../modules/fmt/benches/nus_links.cpp) · [Tests](../../../modules/fmt/tests/nus_links.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ResolveAttributeTokens/4096` | cpu | 708.453 µs | 62.288 µs | 708.439 µs | 5,781,611.2 |
+| `ResolveAttributeTokens/32768` | cpu | 7.838 ms | 418.342 µs | 7.838 ms | 4,180,914.6 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `NuScenesLinks.AnnotationCenterAxesAndOptionalVisibility` | 431.795 µs | 34.355 µs |
+| `NuScenesLinks.LargeTableAndInvalidRecords` | 35.011 ms | 569.344 µs |
+
+</details>
+
+<details>
+<summary>oid.cpp · 2 kernels · 7 scenarios</summary>
+
+[Benchmark](../../../modules/fmt/benches/oid.cpp) · [Tests](../../../modules/fmt/tests/oid.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ReadOpenImagesCsv/4096` | cpu | 1.133 ms | 50.860 µs | 1.135 ms | 3,614,959.2 |
+| `ReadOpenImagesCsv/65536` | cpu | 19.672 ms | 262.553 µs | 19.671 ms | 3,331,419.8 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `OpenImages.QuotedRowsAcrossSingleByteChunks` | 263.618 µs | 12.193 µs |
+| `OpenImages.VerificationIsScopedAndMachineScoresAreNotCoverage` | 97.314 µs | 13.926 µs |
+| `OpenImages.AllFlagsAndPointVotes` | 249.901 µs | 37.299 µs |
+| `OpenImages.ShuffledTablesAndMaskFiles` | 476.860 µs | 28.675 µs |
+| `OpenImages.HierarchyPreservesRepeatedClassesAcrossBranches` | 93.456 µs | 12.744 µs |
+| `OpenImages.BoundedScanAndWriterFailures` | 9.932 ms | 277.915 µs |
+| `OpenImages.PointIdUsesCanonicalNameThenAliasInAnyColumn` | 108.204 µs | 7.624 µs |
+
+</details>
+
+<details>
+<summary>openlabel.cpp · 2 kernels · 5 scenarios</summary>
+
+[Benchmark](../../../modules/fmt/benches/openlabel.cpp) · [Tests](../../../modules/fmt/tests/openlabel.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ReadOpenLabelObjects/512` | cpu | 3.586 ms | 288.667 µs | 3.586 ms | 142,762.2 |
+| `ReadOpenLabelObjects/8192` | cpu | 58.745 ms | 715.376 µs | 58.745 ms | 139,449.4 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `OpenLabel.StaticElementsAndDirectedRelationCycle` | 6.899 ms | 432.467 µs |
+| `OpenLabel.ClosedIntervalsAndFrameMembership` | 2.756 ms | 30.137 µs |
+| `OpenLabel.SchemaAndResourceLimits` | 3.615 ms | 160.000 ns |
+| `OpenLabel.ValidatedEditsAndCheckedChunks` | 11.640 ms | 267.916 µs |
+| `OpenLabel.RepresentativeFrameBatch` | 17.571 ms | 463.696 µs |
+
+</details>
+
+<details>
+<summary>openlabel_pose.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../modules/fmt/benches/openlabel_pose.cpp) · [Tests](../../../modules/fmt/tests/openlabel_pose.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ParseOpenLabelCuboids/512` | cpu | 36.406 ms | 521.902 µs | 36.408 ms | 14,063.4 |
+| `ParseOpenLabelCuboids/8192` | cpu | 599.048 ms | 22.683 ms | 599.107 ms | 13,675.0 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `OpenLabelPose.TwoCuboidConventions` | 914.166 µs | 71.856 µs |
+| `OpenLabelPose.ParentCyclesAndMissingTransforms` | 826.710 µs | 70.142 µs |
+
+</details>
+
+<details>
+<summary>profile.cpp · 2 kernels · 4 scenarios</summary>
+
+[Benchmark](../../../modules/fmt/benches/profile.cpp) · [Tests](../../../modules/fmt/tests/profile.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `FindFormatProfiles/512` | cpu | 162.584 µs | 5.426 µs | 162.574 µs | 3,149,137.5 |
+| `FindFormatProfiles/8192` | cpu | 5.161 ms | 142.875 µs | 5.165 ms | 1,587,257.8 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Profile.IndependentDirectionsAndUnavailableCodec` | 31.559 µs | 2.544 µs |
+| `Profile.AmbiguousQuadNeedsContext` | 60.734 µs | 791.000 ns |
+| `Profile.WeakMissingAndConflictingVersions` | 38.813 µs | 271.000 ns |
+| `Profile.InvalidDescriptorsAndProbeLimits` | 6.498 ms | 157.388 µs |
+
+</details>
+
+<details>
+<summary>record.cpp · 2 kernels · 4 scenarios</summary>
+
+[Benchmark](../../../modules/fmt/benches/record.cpp) · [Tests](../../../modules/fmt/tests/record.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ScanTfRecords/4096` | cpu | 381.291 µs | 12.642 µs | 381.286 µs | 10,742,458.7 |
+| `ScanTfRecords/65536` | cpu | 5.968 ms | 113.914 µs | 5.968 ms | 10,982,149.6 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Record.ReferenceShardsAndNonzeroOrigin` | 69.812 µs | 1.764 µs |
+| `Record.ChecksumsAndTruncationBeforeDelivery` | 318.721 µs | 11.001 µs |
+| `Record.ChunkedWritingAndConcatenatedGzip` | 9.278 ms | 466.741 µs |
+| `Record.CancelledAndFailedSinksDoNotResume` | 57.228 µs | 4.789 µs |
+
+</details>
+
+<details>
+<summary>rle.cpp · 2 kernels · 5 scenarios</summary>
+
+[Benchmark](../../../modules/fmt/benches/rle.cpp) · [Tests](../../../modules/fmt/tests/rle.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `DecodeAlternatingRuns/4096` | cpu | 738.131 µs | 41.211 µs | 738.082 µs | 5,549,148.1 |
+| `DecodeAlternatingRuns/65536` | cpu | 18.569 ms | 1.875 ms | 18.567 ms | 3,529,347.8 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Rle.ColumnMajorAndOffsetRowMajorDiffer` | 48.381 µs | 762.000 ns |
+| `Rle.ReferenceVectorsAndSparseHoles` | 264.279 µs | 3.466 µs |
+| `Rle.ExhaustiveSmallPlanesAgainstIndependentPixelScan` | 116.472 ms | 2.217 ms |
+| `Rle.UniformSpansDoNotNeedDenseWorkspace` | 74.511 µs | 10.510 µs |
+| `Rle.MalformedLengthsAndCancellation` | 63.400 µs | 8.717 µs |
+
+</details>
+
+<details>
+<summary>tf.cpp · 2 kernels · 8 scenarios</summary>
+
+[Benchmark](../../../modules/fmt/benches/tf.cpp) · [Tests](../../../modules/fmt/tests/tf.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ParseTensorFlowExample/4096` | cpu | 1.014 ms | 4.268 µs | 1.015 ms | 4,038,741.5 |
+| `ParseTensorFlowExample/65536` | cpu | 16.698 ms | 798.402 µs | 16.698 ms | 3,924,719.6 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `TensorFlowWire.IndependentExampleAndSequence` | 122.601 µs | 4.938 µs |
+| `TensorFlowWire.DuplicateKeysLengthsAndOneof` | 400.416 µs | 17.954 µs |
+| `TensorFlowWire.EmptyAbsentUnknownAndSignedValues` | 163.368 µs | 5.460 µs |
+| `TensorFlowSchema.NormalizedBoxesAndOptionalDimensions` | 233.020 µs | 5.661 µs |
+| `TensorFlowSchema.MaskAndKeypointCardinality` | 363.756 µs | 12.524 µs |
+| `TensorFlowSchema.ExplicitDefaultsOnlyWhenAbsent` | 124.155 µs | 4.929 µs |
+| `TensorFlowSchema.TemporalFeaturesRespectTicksAndAlignment` | 239.973 µs | 5.060 µs |
+| `TensorFlowShard.CheckedCompressionAndPartialDelivery` | 64.350 ms | 1.542 ms |
+
+</details>
+
+<details>
+<summary>voc.cpp · 2 kernels · 5 scenarios</summary>
+
+[Benchmark](../../../modules/fmt/benches/voc.cpp) · [Tests](../../../modules/fmt/tests/voc.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ConvertInclusivePixels/4096` | cpu | 95.979 µs | 12.141 µs | 95.968 µs | 42,676,042.1 |
+| `ConvertInclusivePixels/65536` | cpu | 1.504 ms | 206.521 µs | 1.505 ms | 43,572,509.6 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Voc.PixelConventionsAndPrecision` | 31.900 µs | 6.162 µs |
+| `Voc.XmlFlagsExtensionsAndEscaping` | 589.894 µs | 120.027 µs |
+| `Voc.RejectDtdDuplicatesAndUnsafeElements` | 918.093 µs | 46.367 µs |
+| `Voc.ExplicitRoundingBeforeWritesAndStalePlans` | 599.351 µs | 50.174 µs |
+| `Voc.ScopedClassAndAttachmentBindings` | 190.239 µs | 11.422 µs |
+
+</details>
+
+<details>
+<summary>voc_lists.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../modules/fmt/benches/voc_lists.cpp) · [Tests](../../../modules/fmt/tests/voc_lists.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ParseSplitLabels/4096` | cpu | 284.573 µs | 36.012 µs | 284.569 µs | 14,393,501.4 |
+| `ParseSplitLabels/65536` | cpu | 5.522 ms | 174.702 µs | 5.525 ms | 11,868,612.9 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `VocLists.ClassificationAndSplitEvidence` | 21.475 ms | 735.929 µs |
+| `VocLists.ResolveSidecarRootsAndAmbiguities` | 207.862 µs | 63.720 µs |
+
+</details>
+
+<details>
+<summary>voc_mask.cpp · 2 kernels · 3 scenarios</summary>
+
+[Benchmark](../../../modules/fmt/benches/voc_mask.cpp) · [Tests](../../../modules/fmt/tests/voc_mask.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `DecodePaletteIds/65536` | cpu | 618.210 µs | 20.855 µs | 618.159 µs | 106,009,232.1 |
+| `DecodePaletteIds/1048576` | cpu | 9.365 ms | 483.138 µs | 9.365 ms | 111,969,858.2 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `VocMask.KnownPaletteAndNoninvertibleRendering` | 279.918 µs | 10.830 µs |
+| `VocMask.IndependentInstanceIndicesAndIgnoreRegions` | 139.563 µs | 11.090 µs |
+| `VocMask.EmptyAndVoidOnlyInstances` | 60.023 µs | 6.462 µs |
+
+</details>
+
+<details>
+<summary>yolo.cpp · 2 kernels · 11 scenarios</summary>
+
+[Benchmark](../../../modules/fmt/benches/yolo.cpp) · [Tests](../../../modules/fmt/tests/yolo.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ReadYoloVocabulary/512` | cpu | 447.878 µs | 37.272 µs | 447.839 µs | 1,143,168.8 |
+| `ReadYoloVocabulary/8192` | cpu | 8.299 ms | 1.015 ms | 8.299 ms | 987,066.7 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Yolo.ManifestAndOrderedVocabulary` | 182.554 µs | 391.000 ns |
+| `Yolo.ManifestRejectionsAndBounds` | 301.449 µs | 8.166 µs |
+| `Yolo.LayoutListsAndDirectories` | 148.019 µs | 6.092 µs |
+| `Yolo.ExplicitTaskAndExactCorners` | 266.603 µs | 6.603 µs |
+| `Yolo.StableCorrespondenceAndSparseClassRoundTrip` | 182.745 µs | 8.235 µs |
+| `Yolo.NormalizedEdgesStayInsideWithoutClippingInvalidSources` | 120.838 µs | 2.164 µs |
+| `Yolo.NoImplicitBoundsOrCrowdLoss` | 338.850 µs | 17.733 µs |
+| `Yolo.PosePolygonAndOrientedOutputs` | 277.423 µs | 18.336 µs |
+| `Yolo.BatchProjectionRetainsOutliersAndInvalidTopology` | 4.755 ms | 189.828 µs |
+| `Yolo.ExplicitSpatialLossesAndUnresolvedClasses` | 130.877 µs | 15.890 µs |
+| `Yolo.ImportedPoseDistinguishesOriginFromMissingAndRetainsIdentity` | 79.110 µs | 10.741 µs |
+
+</details>
+
+<details>
+<summary>yolo_txt.cpp · 2 kernels · 5 scenarios</summary>
+
+[Benchmark](../../../modules/fmt/benches/yolo_txt.cpp) · [Tests](../../../modules/fmt/tests/yolo_txt.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `MapYoloBoxes/4096` | cpu | 89.080 µs | 3.666 µs | 89.078 µs | 45,981,164.6 |
+| `MapYoloBoxes/65536` | cpu | 1.772 ms | 14.479 µs | 1.772 ms | 36,989,607.2 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `YoloText.NonSquarePixelsAndIndependentBounds` | 26.761 µs | 3.386 µs |
+| `YoloText.DiagnosticRecoveryAndBytePositions` | 26.771 µs | 882.000 ns |
+| `YoloText.ExplicitQuadAndPoseGrammars` | 43.863 µs | 71.000 ns |
+| `YoloText.ChunkBoundariesShortestDecimalsAndLimits` | 328.760 µs | 42.790 µs |
+| `YoloText.FirstIssueIsIndependentOfBatchSizeAndStopIsObserved` | 39.725 µs | 320.000 ns |
+
+</details>
+
+## Earlier measurements
+<!-- current:end -->
+
 [All reports](../README.md) · [Method](../README.md#method) · [Tutorial](../../tutor/media.md) · [Component](../../../modules/fmt)
 
 **25 file pairs · 50 Release cases · 125 Debug scenarios**

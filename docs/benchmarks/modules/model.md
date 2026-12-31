@@ -1,5 +1,295 @@
 # model · modules
 
+<!-- current:start -->
+[Current suite](../README.md#current-suite) · [Measurement method](../README.md#current-method)
+
+## Current run
+
+**15 file pairs · 33 kernel cases · 52 scenarios**. Open a file to see its results. CUDA marks cases taken from the GPU-enabled build.
+
+<details>
+<summary>backend.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../modules/model/benches/backend.cpp) · [Tests](../../../modules/model/tests/backend.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ExecuteCpuKernel/65536/real_time` | wall | 2.943 ms | 165.442 µs | 2.943 ms | 22,267,230.5 |
+| `ExecuteCpuKernel/1048576/real_time` | wall | 51.583 ms | 1.725 ms | 51.583 ms | 20,327,826.4 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Backend.ValidateBeforeCallingCompiler` | 402.970 µs | 3.817 µs |
+| `Backend.CpuConsumesInlineAndExplicitExternalWeights` | 2.588 ms | 5.280 µs |
+
+</details>
+
+<details>
+<summary>backend_cpu.cpp · 2 kernels · 1 scenarios</summary>
+
+[Benchmark](../../../modules/model/benches/backend_cpu.cpp) · [Tests](../../../modules/model/tests/backend_cpu.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ProbeAbsentAccelerator/65536` | cpu | 1.414 ms | 92.324 µs | 1.414 ms | 46,339,302.8 |
+| `ProbeAbsentAccelerator/524288` | cpu | 11.696 ms | 580.126 µs | 11.697 ms | 44,825,598.5 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `CpuOnly.CudaSelectionIsUnavailableWithoutAProvider` | 5.821 µs | 40.000 ns |
+
+</details>
+
+<details>
+<summary>backend_cuda.cpp · 2 kernels · 3 scenarios · CUDA</summary>
+
+[Benchmark](../../../modules/model/benches/backend_cuda.cpp) · [Tests](../../../modules/model/tests/backend_cuda.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ExecuteCudaKernel/65536/real_time` | wall | 367.896 µs | 6.270 µs | 367.896 µs | 178,137,530.8 |
+| `ExecuteCudaKernel/1048576/real_time` | wall | 6.477 ms | 802.427 µs | 6.477 ms | 161,884,092.4 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `CudaBackend.RejectInvalidConfiguration` | 5.978 ms | 133.743 µs |
+| `CudaBackend.CompileVerifiedExternalWeightsAndReuseWorker` | 43.623 ms | 1.654 ms |
+| `CudaBackend.CpuOnlyScalerCannotFallBackSilently` | 42.704 ms | 4.190 ms |
+
+</details>
+
+<details>
+<summary>batch.cpp · 2 kernels · 4 scenarios</summary>
+
+[Benchmark](../../../modules/model/benches/batch.cpp) · [Tests](../../../modules/model/tests/batch.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `BatchCpu/262147/8/real_time` | wall | 215.520 ms | 16.116 ms | 215.520 ms | 1,216,344.0 |
+| `BatchCpu/1048579/4096/real_time` | wall | 51.118 ms | 11.122 ms | 51.118 ms | 20,512,886.0 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Batch.FiveRowsUseThreeRealCallsAndASharedBias` | 1.068 ms | 108.465 µs |
+| `Batch.ZeroCopyRowWindowsAndCancellationAtDelivery` | 307.760 µs | 19.918 µs |
+| `Batch.RejectUnalignedIdentityBeforeDispatchAndPropagateSinkFailure` | 908.585 µs | 56.586 µs |
+| `Batch.ReusesFullWindowsAndValidatesTailBeforeDelivery` | 50.808 ms | 1.555 ms |
+
+</details>
+
+<details>
+<summary>batch_cuda.cpp · 2 kernels · 1 scenarios · CUDA</summary>
+
+[Benchmark](../../../modules/model/benches/batch_cuda.cpp) · [Tests](../../../modules/model/tests/batch_cuda.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `BatchCuda/65539/128/real_time` | wall | 53.145 ms | 5.486 ms | 53.145 ms | 1,233,216.9 |
+| `BatchCuda/1048579/4096/real_time` | wall | 18.048 ms | 667.972 µs | 18.048 ms | 58,100,728.6 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `CudaBatch.BoundRowsBeforeRunningAndMatchCpuById` | 64.400 ms | 4.093 ms |
+
+</details>
+
+<details>
+<summary>bind.cpp · 4 kernels · 5 scenarios</summary>
+
+[Benchmark](../../../modules/model/benches/bind.cpp) · [Tests](../../../modules/model/tests/bind.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `PrepareRequests<false>/65536/1` | cpu | 18.178 ms | 2.378 ms | 18.369 ms | 3,605,178.6 |
+| `PrepareRequests<false>/4096/32` | cpu | 22.924 ms | 1.297 ms | 23.142 ms | 178,679.5 |
+| `PrepareRequests<true>/65536/1` | cpu | 26.947 ms | 2.562 ms | 27.169 ms | 2,432,077.6 |
+| `PrepareRequests<true>/4096/32` | cpu | 25.447 ms | 2.699 ms | 25.727 ms | 160,959.1 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Bind.ReorderViewsAndPlanOnlyRequestedStorage` | 82.465 µs | 6.331 µs |
+| `Bind.NestedReadsAndOverlappingWriters` | 86.373 µs | 5.530 µs |
+| `Bind.RejectImplicitPackingAndUnresolvedDimensions` | 64.782 µs | 290.000 ns |
+| `Bind.LaterExplicitShapeResolvesEarlierOutputAndExactBudget` | 57.659 µs | 2.424 µs |
+| `Bind.ReadOnlyFastPathStillRejectsUnalignedInputs` | 19.897 µs | 321.000 ns |
+
+</details>
+
+<details>
+<summary>compat.cpp · 2 kernels · 5 scenarios</summary>
+
+[Benchmark](../../../modules/model/benches/compat.cpp) · [Tests](../../../modules/model/tests/compat.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `MatchNamedConventions/1024` | cpu | 184.202 µs | 15.310 µs | 186.768 µs | 5,559,123.9 |
+| `MatchNamedConventions/65536` | cpu | 42.538 ms | 1.525 ms | 42.934 ms | 1,540,655.4 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Compat.MissingOrMisspelledMeaningHasNoImplicitFallback` | 162.567 µs | 8.125 µs |
+| `Compat.ExplainRevisionKernelsTypesAndShapeGaps` | 144.353 µs | 492.000 ns |
+| `Compat.RequireActualSidecarEvidence` | 169.941 µs | 20.819 µs |
+| `Compat.PointFieldOrderCameraOrderUnitsAndMissingCalibrationStayDistinct` | 53.281 µs | 1.153 µs |
+| `Compat.SingleConventionRetainsIdentityAndMetadataValidation` | 32.571 µs | 521.000 ns |
+
+</details>
+
+<details>
+<summary>cuda.cpp · 2 kernels · 2 scenarios · CUDA</summary>
+
+[Benchmark](../../../modules/model/benches/cuda.cpp) · [Tests](../../../modules/model/tests/cuda.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ResidentAffine/65536/real_time` | wall | 95.380 µs | 8.661 µs | 95.380 µs | 687,107,288.4 |
+| `ResidentAffine/1048576/real_time` | wall | 1.138 ms | 160.103 µs | 1.138 ms | 921,021,393.5 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `ResidentCuda.ChainRowViewsAndKeepIntermediatesOnDevice` | 51.287 ms | 8.037 ms |
+| `ResidentCuda.RejectInvalidBindingsBeforeDispatch` | 40.496 ms | 5.038 ms |
+
+</details>
+
+<details>
+<summary>graph.cpp · 2 kernels · 3 scenarios</summary>
+
+[Benchmark](../../../modules/model/benches/graph.cpp) · [Tests](../../../modules/model/tests/graph.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ParseGraph/1` | cpu | 5.440 µs | 205.708 ns | 5.440 µs | 551,443.9 |
+| `ParseGraph/32` | cpu | 176.106 µs | 8.327 µs | 176.095 µs | 545,125.2 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Graph.OfflineInterfaceAndOrderedProducers` | 110.008 µs | 6.032 µs |
+| `Graph.MissingSidecarIsNotOpenedDuringInspection` | 116.400 µs | 1.192 µs |
+| `Graph.MalformedTopologyAndResourceLimits` | 152.939 µs | 1.673 µs |
+
+</details>
+
+<details>
+<summary>inspect.cpp · 2 kernels · 6 scenarios</summary>
+
+[Benchmark](../../../modules/model/benches/inspect.cpp) · [Tests](../../../modules/model/tests/inspect.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `InspectPreparedGraph/1` | cpu | 477.684 ns | 14.352 ns | 481.228 ns | 6,280,296.8 |
+| `InspectPreparedGraph/256` | cpu | 129.193 µs | 5.352 µs | 129.184 µs | 5,944,576.7 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Inspect.LogicalBytesExcludeRuntimeOverhead` | 171.073 µs | 8.837 µs |
+| `Inspect.PerAxisEvidenceRemainsUnknownWhenBudgetIsExhausted` | 183.266 µs | 240.000 ns |
+| `Inspect.DataDependentOutputRemainsUnresolved` | 91.273 µs | 1.000 ns |
+| `Inspect.SharedRangesResolveOnceWithoutChangingDeclarations` | 66.857 µs | 901.000 ns |
+| `Inspect.CombinedReportPreservesDynamicPortEvidenceAndCancellation` | 128.252 µs | 230.000 ns |
+| `Inspect.MatrixProductCapturesAllThreeScalePairs` | 241.476 µs | 391.000 ns |
+
+</details>
+
+<details>
+<summary>meta.cpp · 2 kernels · 3 scenarios</summary>
+
+[Benchmark](../../../modules/model/benches/meta.cpp) · [Tests](../../../modules/model/tests/meta.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `SnapshotArtifacts/64` | cpu | 60.803 µs | 3.417 µs | 60.796 µs | 262,094,017.7 |
+| `SnapshotArtifacts/512` | cpu | 480.169 µs | 24.456 µs | 480.131 µs | 265,506,422.0 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Meta.SnapshotHashesOnlyTheBoundedWindow` | 30.357 µs | 261.000 ns |
+| `Meta.SharedSidecarSlicesAndWholeFileChecksum` | 72.577 µs | 8.005 µs |
+| `Meta.RejectAbsoluteLocationsTraversalAndInvalidRanges` | 84.590 µs | 3.427 µs |
+
+</details>
+
+<details>
+<summary>run.cpp · 2 kernels · 7 scenarios</summary>
+
+[Benchmark](../../../modules/model/benches/run.cpp) · [Tests](../../../modules/model/tests/run.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `RunCpu/65536/real_time` | wall | 2.993 ms | 123.241 µs | 2.993 ms | 21,898,568.8 |
+| `RunCpu/1048576/real_time` | wall | 48.379 ms | 3.295 ms | 48.379 ms | 21,674,420.1 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Run.ResolveOutputsBeforeFillingTheBoundInput` | 974.209 µs | 144.673 µs |
+| `Run.ExplicitOutputOrderAndMixedOwnershipSurviveAnotherCall` | 1.036 ms | 67.006 µs |
+| `Run.NonzeroRequiresAConcreteCapacityBeforeInvocation` | 748.743 µs | 52.038 µs |
+| `Run.ZeroMatchesCanProduceAnEmptyIndexTensor` | 755.867 µs | 105.789 µs |
+| `Run.RealPerAxisQuantizationSaturatesAndRoundsTiesToEven` | 877.396 µs | 72.808 µs |
+| `Run.BackendFailureCannotPublishAPartialResult` | 286.521 µs | 10.950 µs |
+| `Run.SlidingWindowsPreserveResultsAndRejectInvalidStorage` | 1.104 ms | 25.739 µs |
+
+</details>
+
+<details>
+<summary>run_cuda.cpp · 2 kernels · 4 scenarios · CUDA</summary>
+
+[Benchmark](../../../modules/model/benches/run_cuda.cpp) · [Tests](../../../modules/model/tests/run_cuda.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `RunCuda/65536/real_time` | wall | 915.982 µs | 130.629 µs | 915.982 µs | 71,547,248.3 |
+| `RunCuda/1048576/real_time` | wall | 7.009 ms | 1.860 ms | 7.009 ms | 149,607,990.6 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `CudaInference.SpatialConvolutionMatchesCpuAndHandComputedValues` | 46.179 ms | 1.305 ms |
+| `CudaInference.HalfPrecisionConvolutionUsesBinary16Storage` | 56.387 ms | 73.438 µs |
+| `CudaInference.PerAxisQuantizationRoundsAndSaturates` | 31.724 ms | 3.762 ms |
+| `CudaInference.DynamicOutputUsesExplicitCallerCapacity` | 29.481 ms | 13.782 ms |
+
+</details>
+
+<details>
+<summary>session.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../modules/model/benches/session.cpp) · [Tests](../../../modules/model/tests/session.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ReuseCpuSession/1024/real_time` | wall | 6.444 ms | 1.162 ms | 6.444 ms | 158,906.2 |
+| `ReuseCpuSession/32768/real_time` | wall | 170.808 ms | 3.991 ms | 170.808 ms | 191,840.7 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Session.CompileOnceSeparateWarmupAndRejectReentry` | 236.166 µs | 24.797 µs |
+| `Session.FailureAndCancellationReleaseTheWorker` | 297.322 µs | 30.206 µs |
+
+</details>
+
+<details>
+<summary>signature.cpp · 3 kernels · 4 scenarios</summary>
+
+[Benchmark](../../../modules/model/benches/signature.cpp) · [Tests](../../../modules/model/tests/signature.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `BindPortShapes/64` | cpu | 9.548 µs | 514.692 ns | 9.547 µs | 6,702,850.6 |
+| `BindPortShapes/4096` | cpu | 563.512 µs | 28.925 µs | 563.433 µs | 7,268,702.8 |
+| `BindPortShapes/65536` | cpu | 11.115 ms | 1.075 ms | 11.162 ms | 5,896,332.6 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Signature.SharedPointCountAndExplicitFrame` | 38.944 µs | 742.000 ns |
+| `Signature.UnknownRankIsDifferentFromScalarAndZero` | 15.038 µs | 29.000 ns |
+| `Signature.RejectAmbiguousOrImpossibleInterfaces` | 70.653 µs | 341.000 ns |
+| `Signature.IntersectionsAreOwnedAndLookupsSurviveCopy` | 24.276 µs | 151.000 ns |
+
+</details>
+
+## Earlier measurements
+<!-- current:end -->
+
 [All reports](../README.md) · [Method](../README.md#method) · [Tutorial](../../tutor/models.md) · [Component](../../../modules/model)
 
 **15 file pairs · 33 Release cases · 52 Debug scenarios**

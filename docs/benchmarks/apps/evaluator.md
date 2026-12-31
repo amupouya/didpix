@@ -1,5 +1,243 @@
 # evaluator · workflows
 
+<!-- current:start -->
+[Current suite](../README.md#current-suite) · [Measurement method](../README.md#current-method)
+
+## Current run
+
+**13 file pairs · 26 kernel cases · 33 scenarios**. Open a file to see its results. CUDA marks cases taken from the GPU-enabled build.
+
+<details>
+<summary>compare.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/evaluator/benches/compare.cpp) · [Tests](../../../apps/evaluator/tests/compare.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `AttributeMisses/1024` | cpu | 315.599 µs | 5.998 µs | 315.593 µs | 3,244,622.7 |
+| `AttributeMisses/16384` | cpu | 8.332 ms | 550.976 µs | 8.338 ms | 1,966,449.1 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Compare.AttributeLabelCorrectionThenModelRegression` | 63.610 µs | 371.000 ns |
+| `Compare.IdenticalModelTokenCannotHideRemovedPrediction` | 51.837 µs | 4.989 µs |
+
+</details>
+
+<details>
+<summary>confusion.cpp · 2 kernels · 3 scenarios</summary>
+
+[Benchmark](../../../apps/evaluator/benches/confusion.cpp) · [Tests](../../../apps/evaluator/tests/confusion.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `IndexPixels/64` | cpu | 2.254 µs | 102.728 ns | 2.254 µs | 28,396,767.1 |
+| `IndexPixels/4096` | cpu | 91.123 µs | 3.866 µs | 91.115 µs | 44,950,269.2 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Confusion.NavigatePastPreviewAndPreserveAbstention` | 41.829 µs | 2.565 µs |
+| `Confusion.RejectDuplicateOrForeignElements` | 32.872 µs | 301.000 ns |
+| `Confusion.PaginateLargeCellsAndRequireExplicitSampleAbsence` | 4.756 ms | 334.561 µs |
+
+</details>
+
+<details>
+<summary>curve.cpp · 2 kernels · 3 scenarios</summary>
+
+[Benchmark](../../../apps/evaluator/benches/curve.cpp) · [Tests](../../../apps/evaluator/tests/curve.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `AveragePrecisionGrid/1024` | cpu | 455.582 µs | 22.226 µs | 455.599 µs | 2,247,676.9 |
+| `AveragePrecisionGrid/16384` | cpu | 10.997 ms | 860.283 µs | 10.997 ms | 1,489,829.7 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Curve.AverageAcrossLevelsBeforeDisplayCutoff` | 53.641 µs | 3.206 µs |
+| `Curve.RefuseFilteredPredictionsAndUnorderedGrids` | 61.456 µs | 1.011 µs |
+| `Curve.CancellationAndResourceLimits` | 50.595 µs | 480.000 ns |
+
+</details>
+
+<details>
+<summary>depth.cpp · 2 kernels · 3 scenarios</summary>
+
+[Benchmark](../../../apps/evaluator/benches/depth.cpp) · [Tests](../../../apps/evaluator/tests/depth.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ScoreDepthPixels/512` | cpu | 3.131 ms | 474.114 µs | 3.132 ms | 83,738,052.0 |
+| `ScoreDepthPixels/2048` | cpu | 43.887 ms | 2.371 ms | 44.725 ms | 95,569,952.0 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Depth.KeepPixelLocationAndWeightByValidPairs` | 12.193 µs | 621.000 ns |
+| `Depth.RejectRelativeScaleAndTruncatedGrid` | 14.287 µs | 772.000 ns |
+| `Depth.RequirePinnedCalibrationAndReportMissingDepth` | 8.226 µs | 552.000 ns |
+
+</details>
+
+<details>
+<summary>detect.cpp · 2 kernels · 3 scenarios</summary>
+
+[Benchmark](../../../apps/evaluator/benches/detect.cpp) · [Tests](../../../apps/evaluator/tests/detect.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `MatchDetections/1024` | cpu | 273.365 µs | 7.707 µs | 273.347 µs | 3,745,912.1 |
+| `MatchDetections/16384` | cpu | 6.835 ms | 65.182 µs | 6.834 ms | 2,397,246.1 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Detect.CountEmptyImagesAndIgnoredCrowds` | 64.983 µs | 3.867 µs |
+| `Detect.DisjointHeightsKeepTheirFootprint` | 115.047 µs | 1.102 µs |
+| `Detect.RotatedPolygonAndSparseInstanceOverlap` | 203.735 µs | 3.197 µs |
+
+</details>
+
+<details>
+<summary>evidence.cpp · 2 kernels · 3 scenarios</summary>
+
+[Benchmark](../../../apps/evaluator/benches/evidence.cpp) · [Tests](../../../apps/evaluator/tests/evidence.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `FreezeDetections/1024` | cpu | 231.068 µs | 6.313 µs | 231.048 µs | 4,431,596.9 |
+| `FreezeDetections/16384` | cpu | 5.567 ms | 265.970 µs | 5.567 ms | 2,943,237.8 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Evidence.FreezeOtherSideIncludingEmptyImages` | 48.532 µs | 1.542 µs |
+| `Evidence.RejectBadGeometryWithoutCandidates` | 46.748 µs | 2.915 µs |
+| `Evidence.PolygonHolesReduceOverlapAndSamplesNeverCrossMatch` | 411.166 µs | 23.014 µs |
+
+</details>
+
+<details>
+<summary>pose.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/evaluator/benches/pose.cpp) · [Tests](../../../apps/evaluator/tests/pose.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ScoreVisibleJoints/4096` | cpu | 903.977 µs | 71.619 µs | 905.342 µs | 4,531,087.3 |
+| `ScoreVisibleJoints/65536` | cpu | 14.672 ms | 328.178 µs | 14.673 ms | 4,466,671.2 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Pose.MissingAndOccludedLandmarksHaveDifferentDenominators` | 20.399 µs | 480.000 ns |
+| `Pose.KeepSpatialUnitsAndRejectRepeatedSubjects` | 22.502 µs | 571.000 ns |
+
+</details>
+
+<details>
+<summary>protocol.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/evaluator/benches/protocol.cpp) · [Tests](../../../apps/evaluator/tests/protocol.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `CheckVocabulary/4096` | cpu | 2.808 µs | 228.292 ns | 2.808 µs | 1,458,487,070.7 |
+| `CheckVocabulary/65536` | cpu | 44.955 µs | 2.558 µs | 44.989 µs | 1,457,814,274.3 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Protocol.PinUnitsAndVocabulary` | 12.063 µs | 81.000 ns |
+| `Protocol.RejectAmbiguousClassesAndDegenerateCutoffs` | 11.973 µs | 90.000 ns |
+
+</details>
+
+<details>
+<summary>roster.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/evaluator/benches/roster.cpp) · [Tests](../../../apps/evaluator/tests/roster.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `IndexSamples/4096` | cpu | 130.003 µs | 14.816 µs | 129.991 µs | 31,507,071.8 |
+| `IndexSamples/65536` | cpu | 5.093 ms | 448.167 µs | 5.093 ms | 12,866,794.9 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Roster.DatasetQualifiedIdsIncludeNegatives` | 14.377 µs | 571.000 ns |
+| `Roster.RevisionChangesDoNotRemoveLeakage` | 12.143 µs | 371.000 ns |
+
+</details>
+
+<details>
+<summary>segment.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/evaluator/benches/segment.cpp) · [Tests](../../../apps/evaluator/tests/segment.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ScoreVoxelMasks/4096` | cpu | 12.641 µs | 836.348 ns | 12.903 µs | 324,028,458.5 |
+| `ScoreVoxelMasks/65536` | cpu | 182.985 µs | 1.104 µs | 182.984 µs | 358,148,618.7 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Segment.WeightSamplesAndCellsSeparately` | 27.412 µs | 40.000 ns |
+| `Segment.CheckOrderAndSparseScratchCap` | 20.799 µs | 81.000 ns |
+
+</details>
+
+<details>
+<summary>slice.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/evaluator/benches/slice.cpp) · [Tests](../../../apps/evaluator/tests/slice.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `SelectBoxArea/1024` | cpu | 302.915 µs | 6.258 µs | 302.902 µs | 3,380,490.4 |
+| `SelectBoxArea/16384` | cpu | 7.297 ms | 265.975 µs | 7.297 ms | 2,245,180.4 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Slice.HalfOpenAreaAndOriginalDatasetKeys` | 96.292 µs | 9.327 µs |
+| `Slice.HumanAttributionNeverInfersCausesFromCounts` | 56.627 µs | 2.665 µs |
+
+</details>
+
+<details>
+<summary>threshold.cpp · 2 kernels · 3 scenarios</summary>
+
+[Benchmark](../../../apps/evaluator/benches/threshold.cpp) · [Tests](../../../apps/evaluator/tests/threshold.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `FitValidationThreshold/1024` | cpu | 18.779 µs | 448.301 ns | 18.778 µs | 54,528,780.1 |
+| `FitValidationThreshold/16384` | cpu | 590.738 µs | 12.011 µs | 590.730 µs | 27,734,807.6 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Threshold.FreezeValidationDecisionBeforeTest` | 159.361 µs | 1.523 µs |
+| `Threshold.CalibrationUsesOnlyCompleteScores` | 59.933 µs | 791.000 ns |
+| `Threshold.RejectAllRemainsDifferentFromScoreOne` | 49.383 µs | 120.000 ns |
+
+</details>
+
+<details>
+<summary>track.cpp · 2 kernels · 3 scenarios</summary>
+
+[Benchmark](../../../apps/evaluator/benches/track.cpp) · [Tests](../../../apps/evaluator/tests/track.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ScoreLongTrack/1024` | cpu | 186.526 µs | 11.815 µs | 186.514 µs | 5,489,856.6 |
+| `ScoreLongTrack/16384` | cpu | 3.258 ms | 118.636 µs | 3.258 ms | 5,029,161.2 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Track.RestoreTimelineAndResetOnCuts` | 101.682 µs | 481.000 ns |
+| `Track.RequireSceneBoundariesAndCompleteTimeline` | 23.615 µs | 341.000 ns |
+| `Track.MissingViewCannotContainAnIgnoredReference` | 23.054 µs | 211.000 ns |
+
+</details>
+
+## Earlier measurements
+<!-- current:end -->
+
 [All reports](../README.md) · [Method](../README.md#method) · [Tutorial](../../tutor/workflows.md) · [Component](../../../apps/evaluator)
 
 **13 file pairs · 26 Release cases · 33 Debug scenarios**

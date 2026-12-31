@@ -1,5 +1,227 @@
 # Benchmark workflow measurements
 
+<!-- current:start -->
+[Current suite](../README.md#current-suite) · [Measurement method](../README.md#current-method)
+
+## Current run
+
+**13 file pairs · 13 kernel cases · 30 scenarios**. Open a file to see its results. CUDA marks cases taken from the GPU-enabled build.
+
+<details>
+<summary>check.cpp · 1 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/benchmark/benches/check.cpp) · [Tests](../../../apps/benchmark/tests/check.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `CompareMillionValues` | cpu | 12.544 ms | 472.068 µs | 12.576 ms | 83,591,483.6 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Check.AppliesExplicitNaNPolicyAndTolerance` | 39.454 µs | 141.000 ns |
+| `Check.RequiresFiniteLinkedEvaluation` | 12.874 µs | 170.000 ns |
+
+</details>
+
+<details>
+<summary>compare.cpp · 1 kernels · 3 scenarios</summary>
+
+[Benchmark](../../../apps/benchmark/benches/compare.cpp) · [Tests](../../../apps/benchmark/tests/compare.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `BootstrapPairedBlocks` | cpu | 1.249 ms | 113.415 µs | 1.260 ms | 3,280,580.7 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Compare.PairedImprovementAndRegressionRequireAnIndependentControl` | 4.527 ms | 248.108 µs |
+| `Compare.NoWinnerOnUnverifiedQualityBudgetOrUndeclaredAxis` | 4.011 ms | 478.022 µs |
+| `Compare.IndependentEvidenceAndMemoryRequirements` | 2.508 ms | 73.679 µs |
+
+</details>
+
+<details>
+<summary>memory.cpp · 1 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/benchmark/benches/memory.cpp) · [Tests](../../../apps/benchmark/tests/memory.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `TrackTransientPeaks` | cpu | 242.858 µs | 24.572 µs | 244.693 µs | 269,853,274.5 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Memory.PreservesTransientPeaksAndMethod` | 4.688 µs | 149.000 ns |
+| `Memory.RejectsInvalidScopeAndReversedTime` | 10.350 µs | 20.000 ns |
+
+</details>
+
+<details>
+<summary>model.cpp · 1 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/benchmark/benches/model.cpp) · [Tests](../../../apps/benchmark/tests/model.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `PreparedAffine` | cpu | 359.817 µs | 26.902 µs | 359.826 µs | 22,767,106.3 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Model.NamedSharedBiasAndSelectedOutputsWithNoReload` | 1.168 ms | 18.996 µs |
+| `Model.UnbatchedTensorRepresentsOneIndependentSample` | 764.323 µs | 51.336 µs |
+
+</details>
+
+<details>
+<summary>model_cuda.cpp · 1 kernels · 2 scenarios · CUDA</summary>
+
+[Benchmark](../../../apps/benchmark/benches/model_cuda.cpp) · [Tests](../../../apps/benchmark/tests/model_cuda.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ResidentAffine/real_time` | wall | 108.338 µs | 17.494 µs | 108.338 µs | 604,921,310.4 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Model.ResidentConvolutionUsesPreparedDeviceBuffers` | 49.233 ms | 14.675 ms |
+| `Model.Binary16HostOutputsOnStrictCuda` | 44.523 ms | 9.932 ms |
+
+</details>
+
+<details>
+<summary>pipeline.cpp · 1 kernels · 1 scenarios</summary>
+
+[Benchmark](../../../apps/benchmark/benches/pipeline.cpp) · [Tests](../../../apps/benchmark/tests/pipeline.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `PreparedDetector` | cpu | 303.118 µs | 14.872 µs | 303.125 µs | 3,378,225.1 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Pipeline.DecodeOnceThenRenderAndRejectWrongId` | 979.168 µs | 9.788 µs |
+
+</details>
+
+<details>
+<summary>plan.cpp · 1 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/benchmark/benches/plan.cpp) · [Tests](../../../apps/benchmark/tests/plan.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `PairedSchedule` | cpu | 4.648 ms | 290.005 µs | 4.722 ms | 7,050,796.9 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Plan.AlternatesAndPreservesUnsupportedCases` | 38.573 µs | 241.000 ns |
+| `Plan.NeverTruncatesTimingsToFit` | 21.070 µs | 441.000 ns |
+
+</details>
+
+<details>
+<summary>report.cpp · 1 kernels · 3 scenarios</summary>
+
+[Benchmark](../../../apps/benchmark/benches/report.cpp) · [Tests](../../../apps/benchmark/tests/report.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `SavedEvidenceReader` | cpu | 103.248 ms | 7.078 ms | 103.265 ms | 79,343.3 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Report.PreservesFailedPartialAndCompleteWithoutExecutableText` | 3.739 ms | 282.223 µs |
+| `Report.RejectsInvalidVersionLimitsAndPaths` | 2.653 ms | 34.856 µs |
+| `Report.RejectsDuplicateKeysNegativeCountersAndUnplannedBatches` | 3.429 ms | 29.616 µs |
+
+</details>
+
+<details>
+<summary>run.cpp · 1 kernels · 5 scenarios</summary>
+
+[Benchmark](../../../apps/benchmark/benches/run.cpp) · [Tests](../../../apps/benchmark/tests/run.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `SchedulePreparedBatches` | cpu | 4.067 ms | 431.215 µs | 4.115 ms | 16,112,992.8 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Run.OneFactoryAndSeparateStartupWithShortTail` | 58.029 µs | 2.664 µs |
+| `Run.CancelAndRetainFailure` | 97.123 µs | 2.244 µs |
+| `Run.ConcurrentWorkersCoverEachRowOnce` | 267.585 µs | 8.396 µs |
+| `Run.BackpressureAndMonitorUseDifferentBoundaries` | 55.274 µs | 1.513 µs |
+| `Run.NoSetupForCancelledOrExcludedWork` | 40.046 µs | 852.000 ns |
+
+</details>
+
+<details>
+<summary>spec.cpp · 1 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/benchmark/benches/spec.cpp) · [Tests](../../../apps/benchmark/tests/spec.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `IdentifyChangedSidecar` | cpu | 34.138 µs | 1.309 µs | 34.134 µs | 29,995,928.1 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Spec.ChangedWeightsBehindSameNameAndHybridDevice` | 14.958 µs | 1.092 µs |
+| `Spec.RejectsPartialOrUnmatchedConfigurations` | 19.456 µs | 1.742 µs |
+
+</details>
+
+<details>
+<summary>stats.cpp · 1 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/benchmark/benches/stats.cpp) · [Tests](../../../apps/benchmark/tests/stats.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `NearestRankAndDeviation` | cpu | 78.302 ms | 894.630 µs | 79.172 ms | 12,771,049.4 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Stats.ExactRanksAndTailSupport` | 223.212 µs | 4.569 µs |
+| `Stats.UsesOnlyDeliveredRealUnitsAndOuterWall` | 21.331 µs | 131.000 ns |
+
+</details>
+
+<details>
+<summary>trace.cpp · 1 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/benchmark/benches/trace.cpp) · [Tests](../../../apps/benchmark/tests/trace.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `RecordOverlap` | cpu | 297.608 ns | 10.792 ns | 300.390 ns | 36,961,315.9 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Trace.OverlapAndIndependentDeviceEpoch` | 16.471 µs | 641.000 ns |
+| `Trace.PartialReceiptsAndWrappedTimesAreInvalid` | 9.307 µs | 70.000 ns |
+
+</details>
+
+<details>
+<summary>workload.cpp · 1 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../apps/benchmark/benches/workload.cpp) · [Tests](../../../apps/benchmark/tests/workload.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `PartitionVariableDensity` | cpu | 8.324 ms | 482.357 µs | 8.441 ms | 12,013,535.5 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Workload.PreservesOrderShapeBoundariesAndRealTail` | 20.363 ms | 1.958 ms |
+| `Workload.InvalidCountersAndRepeatedIdentity` | 48.261 µs | 2.685 µs |
+
+</details>
+
+## Earlier measurements
+<!-- current:end -->
+
 [Benchmark index](../README.md) · [C++ usage](../../../apps/benchmark/README.md) · [Direct comparison](../../../apps/benchmark/val/README.md)
 
 Native revision [`bd121ca`](https://github.com/amupouya/didpix/commit/bd121ca1a2c0096bc2209bc08b3f747c124ae56e) on an AMD Ryzen 7 3750H and NVIDIA GTX 1650 running Linux.

@@ -1,5 +1,129 @@
 # explorer · workflows
 
+<!-- current:start -->
+[Current suite](../README.md#current-suite) · [Measurement method](../README.md#current-method)
+
+## Current run
+
+**6 file pairs · 14 kernel cases · 22 scenarios**. Open a file to see its results. CUDA marks cases taken from the GPU-enabled build.
+
+<details>
+<summary>cloud.cpp · 2 kernels · 1 scenarios</summary>
+
+[Benchmark](../../../apps/explorer/benches/cloud.cpp) · [Tests](../../../apps/explorer/tests/cloud.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `PickVisibleVoxels/1024` | cpu | 16.546 µs | 1.835 µs | 17.613 µs | 61,889,609.5 |
+| `PickVisibleVoxels/16384` | cpu | 329.774 µs | 14.807 µs | 329.791 µs | 49,682,442.2 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Cloud.VisibleVoxelRetainsOriginalPointAndAllContributorIdentities` | 81.714 µs | 8.295 µs |
+
+</details>
+
+<details>
+<summary>handoff.cpp · 2 kernels · 3 scenarios</summary>
+
+[Benchmark](../../../apps/explorer/benches/handoff.cpp) · [Tests](../../../apps/explorer/tests/handoff.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `CollectSnapshot/1024` | cpu | 85.050 µs | 1.903 µs | 85.161 µs | 12,039,940.9 |
+| `CollectSnapshot/16384` | cpu | 1.902 ms | 118.978 µs | 1.901 ms | 8,616,161.1 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Handoff.ExplicitScanRejectsPartialMembershipAndInsufficientBudgets` | 139.984 µs | 2.505 µs |
+| `Handoff.NoSilentReplacementsOrPartialQueue` | 64.422 µs | 4.169 µs |
+| `Handoff.ObjectAmbiguityAndIndependentParentRevisions` | 42.751 µs | 170.000 ns |
+
+</details>
+
+<details>
+<summary>inventory.cpp · 2 kernels · 6 scenarios</summary>
+
+[Benchmark](../../../apps/explorer/benches/inventory.cpp) · [Tests](../../../apps/explorer/tests/inventory.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `PairInventory/1024` | cpu | 389.657 µs | 25.437 µs | 389.888 µs | 2,627,951.7 |
+| `PairInventory/16384` | cpu | 12.642 ms | 1.814 ms | 12.996 ms | 1,296,011.1 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Inventory.CompetingFolderConventionsStayVisible` | 68.990 µs | 50.000 ns |
+| `Inventory.MixedPatchReportsRemovalAndAddition` | 34.986 µs | 3.607 µs |
+| `Inventory.ResolveOnlyWithCompleteStructuralEvidence` | 165.202 µs | 1.373 µs |
+| `Inventory.SameStemNeverPicksTheFirstImage` | 54.302 µs | 481.000 ns |
+| `Inventory.RefreshSharesOtherBlocksAndPreservesOriginal` | 68.219 µs | 2.505 µs |
+| `Inventory.CompetingExtensionsAndOrphanCountEveryResource` | 33.844 µs | 1.082 µs |
+
+</details>
+
+<details>
+<summary>page.cpp · 2 kernels · 4 scenarios</summary>
+
+[Benchmark](../../../apps/explorer/benches/page.cpp) · [Tests](../../../apps/explorer/tests/page.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ReadSnapshotPage/1024` | cpu | 66.906 µs | 9.875 µs | 66.898 µs | 15,305,167.6 |
+| `ReadSnapshotPage/16384` | cpu | 1.263 ms | 121.886 µs | 1.263 ms | 12,971,332.3 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Page.SparseKeysRetainDatasetAndOwningSnapshot` | 75.743 µs | 5.631 µs |
+| `Page.EmptyWindowAdvancesAndRejectsChangedInputs` | 93.968 µs | 10.862 µs |
+| `Page.MissingFileAndUnknownCoverageRemainDistinct` | 31.790 µs | 1.362 µs |
+| `Page.BoundedInvalidAndCancelledRequests` | 45.586 µs | 1.212 µs |
+
+</details>
+
+<details>
+<summary>preview.cpp · 4 kernels · 4 scenarios</summary>
+
+[Benchmark](../../../apps/explorer/benches/preview.cpp) · [Tests](../../../apps/explorer/tests/preview.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `PreviewPng/32/0` | cpu | 7.656 µs | 1.188 µs | 7.800 µs | 133,753,939.3 |
+| `PreviewPng/512/0` | cpu | 1.034 ms | 63.785 µs | 1.034 ms | 253,595,345.7 |
+| `PreviewPng/32/1` | cpu | 11.956 µs | 3.018 µs | 12.007 µs | 85,646,440.8 |
+| `PreviewPng/512/1` | cpu | 1.083 ms | 140.626 µs | 1.081 ms | 242,037,463.8 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Preview.JPEGMetadataDrivesRotatedThumbnail` | 203.805 µs | 17.313 µs |
+| `Preview.DecodeOnlyVisibleAssetAndOrientOnce` | 352.916 µs | 9.789 µs |
+| `Preview.TileReadsUseSourceCoordinatesAndBoundScratch` | 246.085 µs | 17.273 µs |
+| `Preview.LinkedViewsPreserveMissingSensorsAndOriginalPoint` | 58.400 µs | 3.496 µs |
+
+</details>
+
+<details>
+<summary>search.cpp · 2 kernels · 4 scenarios</summary>
+
+[Benchmark](../../../apps/explorer/benches/search.cpp) · [Tests](../../../apps/explorer/tests/search.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `IndexMultilabelGallery/1024` | cpu | 1.037 ms | 92.661 µs | 1.037 ms | 987,766.5 |
+| `IndexMultilabelGallery/16384` | cpu | 28.074 ms | 396.917 µs | 28.458 ms | 583,590.7 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Search.ClassCountsDoNotDuplicateMultilabelObjects` | 124.876 µs | 13.796 µs |
+| `Search.InvalidateOnlyChangedViewsAcrossRevisions` | 61.927 µs | 240.000 ns |
+| `Search.StableBoundedRankingAgreesWithFullSort` | 2.560 ms | 56.398 µs |
+| `Search.ConstantGrayImageHasZeroPerceptualHash` | 69.300 µs | 5.211 µs |
+
+</details>
+
+## Earlier measurements
+<!-- current:end -->
+
 [All reports](../README.md) · [Method](../README.md#method) · [Tutorial](../../tutor/workflows.md) · [Component](../../../apps/explorer)
 
 **6 file pairs · 14 Release cases · 22 Debug scenarios**

@@ -1,5 +1,256 @@
 # media · modules
 
+<!-- current:start -->
+[Current suite](../README.md#current-suite) · [Measurement method](../README.md#current-method)
+
+## Current run
+
+**13 file pairs · 28 kernel cases · 44 scenarios**. Open a file to see its results. CUDA marks cases taken from the GPU-enabled build.
+
+<details>
+<summary>array.cpp · 2 kernels · 7 scenarios</summary>
+
+[Benchmark](../../../modules/media/benches/array.cpp) · [Tests](../../../modules/media/tests/array.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ReadNpyBatch/65536/32` | cpu | 37.774 ms | 2.213 ms | 37.774 ms | 1,776,566,848.1 |
+| `ReadNpyBatch/64/1024` | cpu | 6.227 ms | 696.690 µs | 6.226 ms | 10,777,811,754.0 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Array.ExplicitBigEndianAndFortranOrder` | 61.446 µs | 4.318 µs |
+| `Array.LiteralScalarAndForbiddenObjects` | 38.283 µs | 7.184 µs |
+| `Array.SelectOneMemberAndCheckBudget` | 611.594 µs | 54.073 µs |
+| `Array.MetadataKeepsExactIds` | 272.825 µs | 11.903 µs |
+| `Array.OffsetReaderAndIndependentHeaderAndPayloadLimits` | 76.765 µs | 1.613 µs |
+| `Array.CompressedPayloadCrossesChunksAndPreservesShapeAndBudget` | 23.441 ms | 1.223 ms |
+| `Array.CompressedBooleanValidationAndDeferredChecksum` | 756.017 µs | 79.029 µs |
+
+</details>
+
+<details>
+<summary>cloud.cpp · 2 kernels · 4 scenarios</summary>
+
+[Benchmark](../../../modules/media/benches/cloud.cpp) · [Tests](../../../modules/media/tests/cloud.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `StreamLidarPly/65536` | cpu | 45.782 ms | 6.932 ms | 45.782 ms | 1,431,488.7 |
+| `StreamLidarPly/262144` | cpu | 157.180 ms | 1.831 ms | 157.181 ms | 1,667,796.4 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Cloud.TypedBatchesAndStableSourceRows` | 177.165 µs | 2.245 µs |
+| `Cloud.PointProfilesPreserveMeasuredCoordinates` | 979.068 µs | 50.455 µs |
+| `Cloud.UnknownVectorFieldsAndTruncation` | 268.977 µs | 6.311 µs |
+| `Cloud.EarlyExitReleasesCompressedStream` | 598.299 µs | 12.955 µs |
+
+</details>
+
+<details>
+<summary>depth.cpp · 2 kernels · 3 scenarios</summary>
+
+[Benchmark](../../../modules/media/benches/depth.cpp) · [Tests](../../../modules/media/tests/depth.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `LoadDepthPlane/512` | cpu | 33.769 µs | 1.897 µs | 33.765 µs | 7,762,962,209.9 |
+| `LoadDepthPlane/2048` | cpu | 1.656 ms | 49.791 µs | 1.657 ms | 2,532,133,243.1 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Depth.StoredUnitsAndPageSelection` | 192.964 µs | 35.247 µs |
+| `Depth.StereoConfidenceAndSeparateColorSensor` | 1.268 ms | 243.530 µs |
+| `Depth.NoInventedUnitsOrInvalidMasks` | 627.675 µs | 68.068 µs |
+
+</details>
+
+<details>
+<summary>image.cpp · 4 kernels · 4 scenarios</summary>
+
+[Benchmark](../../../modules/media/benches/image.cpp) · [Tests](../../../modules/media/tests/image.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `DecodePng/32/0` | cpu | 6.826 µs | 207.044 ns | 6.855 µs | 150,019,738.6 |
+| `DecodePng/512/0` | cpu | 1.024 ms | 33.544 µs | 1.024 ms | 256,088,923.7 |
+| `DecodePng/32/1` | cpu | 9.376 µs | 354.570 ns | 9.375 µs | 109,218,100.0 |
+| `DecodePng/512/1` | cpu | 1.101 ms | 125.414 µs | 1.101 ms | 238,110,702.4 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Image.KnownPngAndHeader` | 63.821 µs | 3.857 µs |
+| `Image.NativeGray16AndLimits` | 156.726 µs | 7.814 µs |
+| `Image.ColorProfilesAndPaddedRows` | 336.535 µs | 13.726 µs |
+| `Image.LosslessWebpKeepsTransparentEvidence` | 225.766 µs | 9.959 µs |
+
+</details>
+
+<details>
+<summary>live.cpp · 2 kernels · 3 scenarios</summary>
+
+[Benchmark](../../../modules/media/benches/live.cpp) · [Tests](../../../modules/media/tests/live.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `DrainVirtualCameras/8` | cpu | 3.358 ms | 646.211 µs | 6.822 ms | 23,824.0 |
+| `DrainVirtualCameras/64` | cpu | 26.904 ms | 2.828 ms | 55.486 ms | 23,788.4 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Live.BoundedVirtualCameraAndDrain` | 917.141 µs | 52.850 µs |
+| `Live.DropAccountingAndCancellation` | 1.860 ms | 108.795 µs |
+| `Live.RefuseOtherProtocolsBeforeOpen` | 28.374 µs | 231.000 ns |
+
+</details>
+
+<details>
+<summary>mesh.cpp · 2 kernels · 4 scenarios</summary>
+
+[Benchmark](../../../modules/media/benches/mesh.cpp) · [Tests](../../../modules/media/tests/mesh.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `LoadObjFaces/4096` | cpu | 2.949 ms | 223.963 µs | 2.949 ms | 1,388,985.1 |
+| `LoadObjFaces/65536` | cpu | 35.541 ms | 4.765 ms | 35.573 ms | 1,843,968.0 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Mesh.ObjIndicesAndShading` | 862.308 µs | 30.407 µs |
+| `Mesh.AssetBundles` | 2.625 ms | 97.194 µs |
+| `Mesh.RejectPolygonBadIndexAndOversize` | 2.158 ms | 27.381 µs |
+| `Mesh.EmbeddedTextureSurvivesGlbWithoutExternalReads` | 1.088 ms | 6.492 µs |
+
+</details>
+
+<details>
+<summary>meta.cpp · 2 kernels · 3 scenarios</summary>
+
+[Benchmark](../../../modules/media/benches/meta.cpp) · [Tests](../../../modules/media/tests/meta.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ParseExifOrientation/4096` | cpu | 410.853 µs | 56.311 µs | 410.829 µs | 9,969,506.2 |
+| `ParseExifOrientation/65536` | cpu | 6.375 ms | 498.701 µs | 6.384 ms | 10,280,337.5 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Meta.BothByteOrdersAndMalformedOffsets` | 13.766 µs | 601.000 ns |
+| `Meta.IndexSkipsPixelsAndRetainsRawColorBytes` | 19.106 µs | 341.000 ns |
+| `Meta.SharedImageRetainsOffsetsAndRejectsLateCancellation` | 12.614 µs | 220.000 ns |
+
+</details>
+
+<details>
+<summary>probe.cpp · 2 kernels · 5 scenarios</summary>
+
+[Benchmark](../../../modules/media/benches/probe.cpp) · [Tests](../../../modules/media/tests/probe.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ProbeOffsetPng/4096` | cpu | 45.915 µs | 8.270 µs | 59.773 µs | 89,207,685.9 |
+| `ProbeOffsetPng/65536` | cpu | 704.486 µs | 86.262 µs | 713.269 µs | 93,026,719.0 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Probe.BoundedSignatureAtCurrentPosition` | 14.377 µs | 110.000 ns |
+| `Probe.ContainersAndHintsStayDistinct` | 13.946 µs | 41.000 ns |
+| `Probe.OperationsAreProfileSpecific` | 2.735 µs | 300.000 ns |
+| `Probe.SharedImageRespectsWindowsBudgetsAndStorageLifetime` | 15.009 µs | 391.000 ns |
+| `Probe.FilePrefixAndTailCoverTheExactUnreadWindow` | 251.644 µs | 4.648 µs |
+
+</details>
+
+<details>
+<summary>seq.cpp · 2 kernels · 1 scenarios</summary>
+
+[Benchmark](../../../modules/media/benches/seq.cpp) · [Tests](../../../modules/media/tests/seq.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `DecodeSparseSequence/256` | cpu | 12.092 ms | 478.580 µs | 12.092 ms | 21,170.3 |
+| `DecodeSparseSequence/2048` | cpu | 84.846 ms | 3.887 ms | 84.847 ms | 24,137.9 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Sequence.LazyReverseRequestsPreserveGapsAndRepeats` | 60.865 µs | 1.213 µs |
+
+</details>
+
+<details>
+<summary>tiff.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../modules/media/benches/tiff.cpp) · [Tests](../../../modules/media/tests/tiff.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ReadTiledPage/512` | cpu | 65.976 µs | 2.798 µs | 65.974 µs | 3,973,327,967.1 |
+| `ReadTiledPage/2048` | cpu | 3.238 ms | 59.502 µs | 3.238 ms | 1,295,332,422.3 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Tiff.WindowAcrossFourTilesAndTwoPages` | 208.053 µs | 6.273 µs |
+| `Tiff.StripAndWriteCeiling` | 261.353 µs | 10.169 µs |
+
+</details>
+
+<details>
+<summary>time.cpp · 2 kernels · 2 scenarios</summary>
+
+[Benchmark](../../../modules/media/benches/time.cpp) · [Tests](../../../modules/media/tests/time.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `SeekFrameTimestamps/4096` | cpu | 174.408 µs | 14.364 µs | 174.393 µs | 23,485,204.7 |
+| `SeekFrameTimestamps/65536` | cpu | 3.624 ms | 273.061 µs | 3.624 ms | 18,082,389.3 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Time.VariableRateGapAndDuplicateTimestamps` | 7.173 µs | 129.000 ns |
+| `Time.RejectUnmarkedDiscontinuity` | 13.436 µs | 141.000 ns |
+
+</details>
+
+<details>
+<summary>video.cpp · 2 kernels · 3 scenarios</summary>
+
+[Benchmark](../../../modules/media/benches/video.cpp) · [Tests](../../../modules/media/tests/video.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `DecodeVideoStream/64` | cpu | 12.054 ms | 1.005 ms | 12.054 ms | 5,309.3 |
+| `DecodeVideoStream/512` | cpu | 83.455 ms | 4.331 ms | 83.456 ms | 6,135.0 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Video.VariableRateFramesDrainAndSeek` | 538.496 µs | 12.914 µs |
+| `Video.RejectDuplicatePtsAndShortOutput` | 226.157 µs | 1.723 µs |
+| `Video.LimitedRangeLumaUsesVideoBlackAndWhite` | 216.920 µs | 5.450 µs |
+
+</details>
+
+<details>
+<summary>volume.cpp · 2 kernels · 3 scenarios</summary>
+
+[Benchmark](../../../modules/media/benches/volume.cpp) · [Tests](../../../modules/media/tests/volume.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `InflateVoxelGrid/64` | cpu | 793.472 µs | 11.473 µs | 793.496 µs | 330,375,992.0 |
+| `InflateVoxelGrid/256` | cpu | 46.302 ms | 1.882 ms | 46.323 ms | 362,340,337.3 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Volume.PhysicalGridChannelsAndOwnership` | 938.371 µs | 8.396 µs |
+| `Volume.UnknownIsNotFree` | 1.845 ms | 14.227 µs |
+| `Volume.RejectMismatchedShapeAndContradictoryEvidence` | 42.690 µs | 101.000 ns |
+
+</details>
+
+## Earlier measurements
+<!-- current:end -->
+
 [All reports](../README.md) · [Method](../README.md#method) · [Tutorial](../../tutor/media.md) · [Component](../../../modules/media)
 
 **13 file pairs · 28 Release cases · 44 Debug scenarios**
