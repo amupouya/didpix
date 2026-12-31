@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability privately
+    url: https://github.com/amupouya/didpix/security/advisories/new
+    about: Use a private advisory for sensitive reports.
+  - name: Installation and examples
+    url: https://github.com/amupouya/didpix/blob/main/docs/tutor/install.md
+    about: Build a minimal SDK and check a standalone consumer.

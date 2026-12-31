@@ -9,6 +9,7 @@
 <p align="center">C++ tools for computer vision data, from pixel buffers to 3D annotations.</p>
 <p align="center">
   <a href="https://github.com/amupouya/didpix/tree/main"><img alt="Status: dev" src="https://img.shields.io/badge/status-dev-00a880"></a>
+  <a href="https://github.com/amupouya/didpix/actions/workflows/native.yml"><img alt="Portable build and tests" src="https://github.com/amupouya/didpix/actions/workflows/native.yml/badge.svg?branch=main"></a>
   <img alt="C++20" src="https://img.shields.io/badge/C%2B%2B-20-2867ac">
   <a href="CMakeLists.txt"><img alt="CMake 3.25 or newer" src="https://img.shields.io/badge/CMake-3.25%2B-45556c"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-00a880"></a>
@@ -20,7 +21,8 @@
   <a href="docs/tutor/modules.md">Modules</a> ·
   <a href="apps/README.md">Workflows</a> ·
   <a href="docs/benchmarks/README.md">Benchmarks</a> ·
-  <a href="val/README.md">Validation</a>
+  <a href="val/README.md">Validation</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
 DidPix is a modular C++20 library for preparing vision datasets, inspecting
@@ -32,6 +34,7 @@ storage, display and publication.
 
 Start with CMake 3.25+ and a C++20 compiler. The portable preset builds 27
 targets for buffers, I/O, tensors, geometry and masks without external SDKs.
+CI checks this preset on Linux, macOS and Windows.
 
 ```sh
 git clone https://github.com/amupouya/didpix.git
@@ -83,7 +86,12 @@ See [the first lesson](docs/tutor/start.md) for the calculation.
 | Review model suggestions | [AutoLabel](apps/README.md#autolabel) · [Batch and interactive review](docs/tutor/workflows.md#review-model-suggestions) |
 | Verify a workload | [Build and test](docs/tutor/build.md) · [Measurements](docs/benchmarks/README.md) · [Run locally](benches/README.md) |
 
-## Project
+## Contributing
 
-Development version · [Contributing](docs/tutor/build.md#contributing) ·
-[MIT license](LICENSE). See [third-party notices](THIRD_PARTY.md) for optional dependencies.
+[Report an issue](https://github.com/amupouya/didpix/issues/new/choose) or
+[propose a change](CONTRIBUTING.md). Include the component, a small input
+and the result you expect. Use [private reporting](SECURITY.md) for security issues.
+
+## License
+
+[MIT](LICENSE) · [Third-party notices](THIRD_PARTY.md)

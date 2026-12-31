@@ -1,0 +1,20 @@
+name: Documentation
+description: Flag an unclear step, broken link or example that does not work.
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Page or source link
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Which step needs improvement?
+      description: Include the command, version and result if an example failed.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested correction

@@ -1,0 +1,36 @@
+name: Bug or performance regression
+description: Report incorrect output, build failures or a reproducible slowdown.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For security issues, [report privately](https://github.com/amupouya/didpix/security/advisories/new).
+        Remove secrets and private data from logs and examples.
+  - type: input
+    id: component
+    attributes:
+      label: Component and Git revision
+      placeholder: "geo.boxes, commit from git rev-parse HEAD"
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Build and runtime environment
+      description: Include OS, compiler, CMake settings and relevant SDK or device versions.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Minimal reproduction
+      description: Provide the commands, a small input and the code needed to reproduce it.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and observed results
+      description: For a slowdown, include baseline and current measurements on the same input.
+    validations:
+      required: true

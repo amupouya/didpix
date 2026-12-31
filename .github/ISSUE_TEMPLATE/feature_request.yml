@@ -1,0 +1,22 @@
+name: Feature request
+description: Propose a capability or an extension to a public component.
+body:
+  - type: textarea
+    id: use_case
+    attributes:
+      label: Use case
+      description: What are you trying to do, and where does the current API fall short?
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example input and expected output
+      description: Include the format, units and relevant boundary conditions.
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints and alternatives
+      description: Mention data volume, memory limits or optional backends if relevant.

@@ -103,6 +103,8 @@ links to measurements, input sizes and limitations for each component.
 
 ## Contributing
 
+See the [contribution guide](../../CONTRIBUTING.md) for issue forms, pull requests and verification steps.
+
 Start with the owning module's public header and its tests. Include a small
 reproducible input, the expected result and the component name in a bug report.
 For changes, add a focused test with an independently known answer and run
