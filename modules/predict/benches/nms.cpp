@@ -91,5 +91,26 @@ void CocoAtlas(benchmark::State &state) {
 [[maybe_unused]] const auto atlas = std::getenv("DIDPIX_BENCH_NMS")
                                         ? benchmark::RegisterBenchmark("CocoAtlas", CocoAtlas)
                                         : nullptr;
+
+// Exclude suppression from the timing. Each winner has one equally weighted neighbor.
+void VoteBoxes(benchmark::State &state) {
+    const auto n = static_cast<size_t>(state.range(0));
+    std::vector<Region> rows;
+    Selection selection;
+    for (size_t i = 0; i < n; ++i) {
+        double x = 20. * i;
+        rows.push_back({{1, 1}, 0, i * 2, {1, .75, 0}, {x, 0, x + 10, 10}});
+        rows.push_back({{1, 1}, 0, i * 2 + 1, {1, .75, 0}, {x + 1, 0, x + 11, 10}});
+        selection.kept.push_back(i * 2);
+        selection.suppressed.push_back({i * 2, i * 2 + 1, 9. / 11});
+    }
+    bench::measure(state, rows.size(), [&] {
+        auto result = voted_boxes(rows, selection, .65);
+        return result.size() == n && result.front().bounds.x1 == .5 &&
+               result.back().bounds.x1 == 20. * (n - 1) + .5;
+    });
+}
+
+BENCHMARK(VoteBoxes)->Arg(4096)->Arg(65536);
 } // namespace
 } // namespace didpix::predict

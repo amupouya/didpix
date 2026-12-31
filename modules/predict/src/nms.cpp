@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <stdexcept>
 #include <numeric>
+#include <cmath>
 #include <set>
 
 namespace didpix::predict {
@@ -179,6 +180,60 @@ Selection nms_except(std::span<const Region> regions, std::span<const size_t> ex
         }
     }
     return out;
+}
+
+std::vector<Region> voted_boxes(std::span<const Region> regions, const Selection &selection,
+                                double min_iou, std::stop_token stop) {
+    (void)probability(min_iou, Activation::probability);
+    const auto count = selection.kept.size();
+    if (count > regions.size() || selection.suppressed.size() > regions.size() - count) {
+        throw std::invalid_argument("Invalid voting population");
+    }
+    // A row is either unvisited, a winner's output index or already consumed.
+    // No all-pairs pass or per-winner list is needed after suppression.
+    std::vector<size_t> index(regions.size(), count);
+    std::vector<double> weight;
+    std::vector<Region> result;
+    result.reserve(count);
+    weight.reserve(count);
+    auto consume = [&](size_t i, size_t status) -> const Region & {
+        if (stop.stop_requested()) {
+            throw std::runtime_error("Box voting cancelled");
+        }
+        if (i >= regions.size() || index[i] != count || !regions[i].outline.empty()) {
+            throw std::invalid_argument("Invalid or repeated voting box");
+        }
+        const auto &r = regions[i];
+        (void)checked_area(r, result.empty() ? r.origin : result.front().origin);
+        index[i] = status;
+        return r;
+    };
+    for (auto i : selection.kept) {
+        const auto &r = consume(i, result.size());
+        result.push_back(r);
+        weight.push_back(r.score.value);
+    }
+    for (const auto &m : selection.suppressed) {
+        if (m.kept >= regions.size() || index[m.kept] >= count) {
+            throw std::invalid_argument("Missing voting winner");
+        }
+        const auto &r = consume(m.removed, count + 1);
+        const auto k = index[m.kept];
+        if (probability(m.iou, Activation::probability) < min_iou ||
+            r.score.label != result[k].score.label || r.score.value == 0) {
+            continue;
+        }
+        weight[k] += r.score.value;
+        const double t = r.score.value / weight[k];
+        auto &a = result[k].bounds;
+        const auto &b = r.bounds;
+        a = {std::lerp(a.x1, b.x1, t), std::lerp(a.y1, b.y1, t), std::lerp(a.x2, b.x2, t),
+             std::lerp(a.y2, b.y2, t)};
+        if (a.x1 >= a.x2 || a.y1 >= a.y2) {
+            throw std::range_error("Collapsed voting box");
+        }
+    }
+    return result;
 }
 
 Filtered retune(const Classes &classes, std::span<const Region> rows, const Cutoffs &policy,

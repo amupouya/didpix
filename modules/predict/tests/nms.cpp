@@ -193,4 +193,50 @@ TEST(Nms, LargeAndSmallSurvivorsCompeteInOriginalOrder) {
     EXPECT_EQ(out.suppressed[0].kept, 96u);
     EXPECT_EQ(out.suppressed[1].kept, 128u);
 }
+
+TEST(Nms, BoxVotesPreserveRankAndUseOnlySameClassWitnesses) {
+    Region a{{1, 1}, 2, 4, {1, .75, 0}, {0, 0, 10, 10}};
+    auto b = a;
+    b.score.value = .25;
+    b.tile = 3;
+    b.bounds = {2, 0, 12, 10};
+    auto other = b;
+    other.score.label = 2;
+    auto far = a;
+    far.bounds = {50, 0, 60, 10};
+    std::array r{b, far, a, other};
+    auto picked = nms(r, {.class_agnostic = true});
+    auto out = voted_boxes(r, picked, 2. / 3);
+    ASSERT_EQ(out.size(), 2u);
+    EXPECT_EQ(out[0].bounds, far.bounds);
+    EXPECT_EQ(out[1].bounds, (geo::XYXY{.5, 0, 10.5, 10}));
+    EXPECT_EQ(out[1].tile, 2u);
+    EXPECT_EQ(out[1].row, 4u);
+    EXPECT_EQ(out[1].score.value, .75);
+    EXPECT_EQ(voted_boxes(r, picked, .7)[1].bounds, a.bounds);
+    EXPECT_EQ(r[2].bounds, a.bounds);
+}
+
+TEST(Nms, BoxVotesRejectBrokenWitnessesAndRespectZeroWeight) {
+    Region a{{1, 1}, 0, 0, {1, 0, 0}, {0, 0, 2, 2}};
+    std::array r{a, a, a};
+    auto sel = nms(r);
+    EXPECT_EQ(voted_boxes(r, sel, 1).at(0).bounds, a.bounds);
+    EXPECT_TRUE(voted_boxes({}, {}, 0).empty());
+    EXPECT_THROW((void)voted_boxes(r, sel, -1), std::invalid_argument);
+    std::stop_source stop;
+    stop.request_stop();
+    EXPECT_THROW((void)voted_boxes(r, sel, .5, stop.get_token()), std::runtime_error);
+    auto bad = sel;
+    bad.suppressed[1] = bad.suppressed[0];
+    EXPECT_THROW((void)voted_boxes(r, bad, 0), std::invalid_argument);
+    bad = sel;
+    bad.suppressed[0].kept = 7;
+    EXPECT_THROW((void)voted_boxes(r, bad, 0), std::invalid_argument);
+    r[1].origin.revision++;
+    EXPECT_THROW((void)voted_boxes(r, sel, 0), std::invalid_argument);
+    r[1] = a;
+    r[1].outline.push_back({});
+    EXPECT_THROW((void)voted_boxes(r, sel, 0), std::invalid_argument);
+}
 } // namespace didpix::predict

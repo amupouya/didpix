@@ -39,6 +39,15 @@ struct Selection {
                                    std::span<const size_t> excluded, Suppression policy = {},
                                    std::stop_token stop = {});
 
+/// Refine axis-aligned winners using the unmodified rows and suppression
+/// witnesses of the same NMS call. Each same-class witness at or above
+/// min_iou votes once, weighted by confidence. Zero total retains the winner.
+/// Output follows kept order and preserves winner provenance and confidence.
+/// Retain the original selection to audit contributing row and tile identities.
+[[nodiscard]] std::vector<Region> voted_boxes(std::span<const Region> regions,
+                                              const Selection &selection, double min_iou,
+                                              std::stop_token stop = {});
+
 struct Cutoffs {
     /// An absent cutoff retains the recorded channel floor.
     std::optional<double> confidence = {};
