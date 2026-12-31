@@ -29,6 +29,17 @@ def normalize(rgb):
     return np.ascontiguousarray(x.transpose(0, 3, 1, 2))
 
 
+def crop(photo):
+    """Match the ImageNet resize and center crop for both archives."""
+    photo = photo.convert("RGB")
+    w, h = photo.size
+    w, h = (256, int(h * 256 / w)) if w <= h else (int(w * 256 / h), 256)
+    x, y = round((w - 224) / 2), round((h - 224) / 2)
+    return np.asarray(
+        photo.resize((w, h), Image.Resampling.BILINEAR).crop((x, y, x + 224, y + 224))
+    )
+
+
 def classify(net, src, dst, split="val"):
     names = [s.split()[0] for s in (src / "synset.txt").read_text().splitlines()]
     allowed = [names.index(s) for s in SYNSETS]
@@ -44,17 +55,7 @@ def classify(net, src, dst, split="val"):
             if not entry.isfile() or p.suffix != ".JPEG" or p.parts[1] != split:
                 continue
             with Image.open(archive.extractfile(entry)) as photo:
-                photo = photo.convert("RGB")
-                w, h = photo.size
-                w, h = (256, int(h * 256 / w)) if w <= h else (int(w * 256 / h), 256)
-                x, y = round((w - 224) / 2), round((h - 224) / 2)
-                batch.append(
-                    np.asarray(
-                        photo.resize((w, h), Image.Resampling.BILINEAR).crop(
-                            (x, y, x + 224, y + 224)
-                        )
-                    )
-                )
+                batch.append(crop(photo))
             ids.append(p.name)
             truth.append(SYNSETS.index(p.parent.name))
             if len(batch) == 8:
@@ -88,13 +89,17 @@ def grid(side):
 
 
 def detect(net, src, dst):
+    detect_images(net, images(src, 5000), dst)
+
+
+def detect_images(net, samples, dst):
     # Decode once before either suppression implementation. Keep the winning
     # channel per anchor, exactly as in the YOLOX ONNX demo.
     side = 416
     anchors = grid(side)
     ids, lengths, rows = [], [], []
     canvas = np.empty((side, side, 3), np.uint8)
-    for key, bgr in images(src, 5000):
+    for key, bgr in samples:
         h, w = bgr.shape[:2]
         ratio = min(side / w, side / h)
         nw, nh = int(w * ratio), int(h * ratio)
@@ -121,8 +126,12 @@ def detect(net, src, dst):
 
 
 def segment(net, src, dst):
+    segment_images(net, images(src, 512), dst)
+
+
+def segment_images(net, samples, dst):
     ids, margins = [], []
-    for key, bgr in images(src, 512):
+    for key, bgr in samples:
         rgb = cv2.resize(bgr, (256, 256))[:, :, ::-1]
         logits = net.run(["out"], {"input": normalize(rgb[None])})[0][0]
         if logits.shape != (21, 256, 256):

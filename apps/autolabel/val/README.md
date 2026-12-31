@@ -98,3 +98,66 @@ On Imagenette, an unrestricted 1,000-class prediction reached 67.847% top-1.
 With 9,469 training vectors the OpenCV SVM reached 97.783% and ridge reached
 97.758%. Keep the simple mapped policy for this closed vocabulary. For masks
 the original zero margin won calibration, so no threshold change was justified.
+
+## Frozen external evaluation
+
+Use `python val autolabel --holdout --collect` to score a fixed policy on
+different datasets. Add `--cuda` to request the CUDA provider. For replay,
+use `python val autolabel --holdout`. The output is isolated in
+`build/val/autolabel/holdout/`. The holdout never searches thresholds or
+fits a head. The existing model files and previous image archives remain
+necessary for collection and exact overlap checks.
+
+Place the following Hugging Face files alongside the original inputs. Preserve
+each downloaded file name. The collector verifies [these hashes](holdout.sha256).
+Review the upstream terms before using or redistributing any dataset. Images,
+annotations, weights and generated evidence are not part of this repository.
+
+| Input | Pinned dataset file |
+|---|---|
+| VOC 2007 test | [VOCtest_06-Nov-2007.tar](https://huggingface.co/datasets/davin11/VOC2007/blob/fa6fc00e5e617859ce9b7aa7abd581c7bd8ffa15/VOCtest_06-Nov-2007.tar) |
+| VOC 2012 segmentation validation | [val-00000-of-00001.parquet](https://huggingface.co/datasets/nateraw/pascal-voc-2012/blob/65505efaf0a3c4afe512dfc27c3abe2eac397bf9/data/val-00000-of-00001.parquet) |
+| ImageNetV2 matched frequency | [imagenetv2-matched-frequency.tar.gz](https://huggingface.co/datasets/vaishaal/ImageNetV2/blob/d626240be2538720e83103a0e1178d24aca8b12c/imagenetv2-matched-frequency.tar.gz) |
+
+The run on 31 December 2026 used one prepared ONNX session per model.
+All methods within each task received the same model evidence.
+
+| Evaluation | Samples | Reference | Native |
+|---|---:|---:|---:|
+| YOLOX-Tiny, COCO-style box AP | 4,952 | OpenCV 52.382 | Plain 52.382, voting 52.547 |
+| FCN-ResNet50, person IoU | 1,449 | OpenCV 84.688% | 84.688% |
+| MobileNetV2, top-1 over all 1,000 channels | 10,000 | NumPy 59.08% | 59.08% |
+| MobileNetV2, top-5 | 10,000 | NumPy 81.21% | 81.21% |
+
+For detection, keep the winning COCO channel per anchor, then map only
+the twenty VOC channels before suppression. Convert one-based inclusive
+boxes to zero-based half-open coordinates. Score all objects, including
+2,944 marked difficult. This uses COCO interpolation and IoU levels, so
+the numbers cannot be compared directly to VOC 2007 eleven-point AP.
+Voting improved 15 of 20 categories with the same 98,601 returned boxes
+as tuned OpenCV. The original 0.45 setting returned 72,727 boxes at 51.768 AP.
+
+For segmentation, ignore palette index 255 and compare the person channel
+at a zero logit margin. For classification, retain all 1,000 ImageNet classes
+and break ties by channel order. The ten-class Imagenette results describe
+a different task.
+
+Across the three tasks there were 16,297 distinct decoded images. The two
+VOC splits shared 104 photographs. None matched the prior 18,394 COCO and
+Imagenette images by decoded shape and pixel digest. Resized copies, visual
+near-duplicates and overlap with model pretraining are still possible.
+
+A separate CUDA run of the prepared C++ detector used one session for
+4,952 invocations. All 98,601 proposals passed through the inbox. The
+4,945 nonempty samples went through simulated acceptance, undo and redo
+in temporary documents. The other seven were empty. Direct detection
+and replay produced equal AP. In image 007752, two same-class scores near
+0.014 tied in the float replay and reversed order relative to the direct
+run. One-to-one matching by class and nearest edges found a maximum edge
+difference below 0.00008 pixels across the full set.
+
+An independent pycocotools check reproduced 52.547 AP. At score 0.50 and
+matching IoU 0.50, 10,341 of 12,352 proposals matched 14,976 reference
+objects, giving 83.72% precision and 69.05% recall. At score 0.75 the
+figures were 94.93% precision and 49.96% recall. These are descriptive
+operating points. The run did not change production defaults.

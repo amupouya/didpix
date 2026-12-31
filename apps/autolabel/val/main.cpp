@@ -92,15 +92,20 @@ void detect(double iou, bool vote) {
     }
 }
 
-void classify(bool mapped) {
-    auto p = profile(app::Task::classify, 10, mapped);
+void classify(const std::string &mode) {
+    const bool full = mode == "imagenet";
+    auto p = profile(app::Task::classify, full ? 1000 : 10, mode == "mapped");
     std::vector<float> scores(p.classes().size());
     std::vector<predict::Score> best;
     while (std::cin.peek() != EOF) {
         read(scores.data(), scores.size());
-        p.classes().rank(scores, best, 1);
-        const uint32_t channel = best.at(0).label - 1;
-        write(&channel, 1);
+        const size_t count = full ? 5 : 1;
+        p.classes().rank(scores, best, count);
+        std::array<uint32_t, 5> channels{};
+        for (size_t i = 0; i < count; ++i) {
+            channels[i] = best.at(i).label - 1;
+        }
+        write(channels.data(), count);
     }
 }
 
@@ -134,8 +139,8 @@ int main(int argc, char **argv) {
         if (mode == "detect" && argc == 4 &&
             (std::string(argv[3]) == "vote" || std::string(argv[3]) == "plain")) {
             detect(std::stod(argv[2]), std::string(argv[3]) == "vote");
-        } else if ((mode == "classify" || mode == "mapped") && argc == 2) {
-            classify(mode == "mapped");
+        } else if ((mode == "classify" || mode == "mapped" || mode == "imagenet") && argc == 2) {
+            classify(mode);
         } else if (mode == "segment" && argc == 3) {
             segment(std::stod(argv[2]));
         } else {

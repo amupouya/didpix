@@ -47,3 +47,7 @@ export PYTHONPATH="$PYTHONPATH:val:apps/autolabel/val"
 python -m unittest discover -s val/tests
 python -m unittest discover -s apps/autolabel/val
 ```
+
+For the [external AutoLabel datasets](../apps/autolabel/val/README.md#frozen-external-evaluation),
+add `--holdout` to both collection and replay. This keeps the original
+calibration run and the fixed external evaluation in separate directories.

@@ -4,3 +4,4 @@ Pillow==13.0.0
 pycocotools==2.0.11
 faster-coco-eval==1.8.1
 onnxruntime==1.23.2
+pyarrow==27.0.0
