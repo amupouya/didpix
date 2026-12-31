@@ -13,6 +13,8 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <cstring>
+#include <memory>
 #else
 #include <cerrno>
 #include <cstdio>
@@ -164,7 +166,17 @@ public:
         checkpoint(stop);
         const DWORD flags = mode == Publish::replace ? MOVEFILE_REPLACE_EXISTING : 0;
         if (!MoveFileExW(temp_.c_str(), target_.c_str(), flags)) {
+#ifdef FILE_RENAME_FLAG_POSIX_SEMANTICS
+            const auto error = GetLastError();
+            if (mode == Publish::replace &&
+                (error == ERROR_ACCESS_DENIED || error == ERROR_SHARING_VIOLATION)) {
+                replace_open_target(stop);
+            } else {
+                fail("Publish output");
+            }
+#else
             fail("Publish output");
+#endif
         }
         owned_ = false;
 #else
@@ -200,6 +212,36 @@ private:
     bool owned_ = false;
 #ifdef _WIN32
     HANDLE file_ = INVALID_HANDLE_VALUE;
+
+#ifdef FILE_RENAME_FLAG_POSIX_SEMANTICS
+    // MoveFileExW can reject an existing open destination even with delete
+    // sharing. POSIX rename keeps previous readers attached to the old file
+    // while publishing the new name atomically, without unlinking it first.
+    void replace_open_target(const std::stop_token &stop) {
+        const auto bytes = target_.native().size() * sizeof(wchar_t);
+        if (bytes > MAXDWORD - sizeof(FILE_RENAME_INFO)) {
+            throw std::length_error("Output path too long");
+        }
+        const auto size = static_cast<DWORD>(sizeof(FILE_RENAME_INFO) + bytes);
+        auto storage = std::make_unique<std::byte[]>(size);
+        auto &info = *reinterpret_cast<FILE_RENAME_INFO *>(storage.get());
+        info.Flags = FILE_RENAME_FLAG_REPLACE_IF_EXISTS | FILE_RENAME_FLAG_POSIX_SEMANTICS;
+        info.RootDirectory = nullptr;
+        info.FileNameLength = static_cast<DWORD>(bytes);
+        std::memcpy(info.FileName, target_.c_str(), bytes);
+
+        file_ = CreateFileW(temp_.c_str(), DELETE,
+                            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (file_ == INVALID_HANDLE_VALUE) {
+            fail("Reopen staging file for rename");
+        }
+        checkpoint(stop);
+        if (!SetFileInformationByHandle(file_, FileRenameInfoEx, &info, size)) {
+            fail("Replace open output");
+        }
+    }
+#endif
 #else
     int dir_ = -1, file_ = -1;
 #endif
