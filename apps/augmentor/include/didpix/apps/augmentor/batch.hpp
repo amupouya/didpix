@@ -35,4 +35,25 @@ void batch(const Recipe &recipe, std::span<const Input> inputs, std::span<const 
            ann::SchemaVersion schema, const ann::Policy &policy,
            const std::function<void(const Variation &)> &receive, Budget budget = {});
 
+/// An independently owned variation. The replay retains source identity and seed.
+struct Product {
+    Replay replay;
+    tensor::Tensor pixels;
+    std::vector<Mapping> maps;
+    Evidence evidence;
+    Assessment assessment;
+
+    [[nodiscard]] img::View image() const & { return {pixels.read(), replay.output().format}; }
+
+    img::View image() const && = delete;
+};
+
+/// Collect one bounded batch in source-major order. retained_bytes covers
+/// compact pixel payloads, workspace covers scratch. Label and event limits
+/// apply to each variation. An exception discards the incomplete batch.
+[[nodiscard]] std::vector<Product> collect(const Recipe &recipe, std::span<const Input> inputs,
+                                           std::span<const Seed> seeds, ann::SchemaVersion schema,
+                                           const ann::Policy &policy, size_t retained_bytes,
+                                           Budget budget = {});
+
 } // namespace didpix::apps::augmentor

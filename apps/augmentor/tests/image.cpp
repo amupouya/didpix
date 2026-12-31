@@ -34,6 +34,15 @@ TEST(Image, IdentityBorrowsAndRejectsChangedRevision) {
     Replay replay(Sample(Recipe({}, {}), src, {3}), src);
     Workspace w(0);
     EXPECT_EQ(w.render(replay, o).pixels.bytes().data(), pixels.data());
+    img::Writable alias({pixels, img::DType::u8, tensor::Layout({2, 2})}, img::Format::gray);
+    EXPECT_THROW((void)w.render_into(replay, o, alias), std::invalid_argument);
+    std::array<std::byte, 5> dest{};
+    img::Writable wrong({dest, img::DType::u8, tensor::Layout({1, 4})}, img::Format::gray);
+    EXPECT_THROW((void)w.render_into(replay, o, wrong), std::invalid_argument);
+    dest[2] = std::byte{99};
+    img::Writable out({dest, img::DType::u8, tensor::Layout({2, 2}, {3, 1})}, img::Format::gray);
+    EXPECT_EQ(w.render_into(replay, o, out).pixels.bytes().data(), dest.data());
+    EXPECT_EQ(dest[2], std::byte{99});
     ++o.ref.revision;
     EXPECT_THROW((void)w.render(replay, o), std::invalid_argument);
 }

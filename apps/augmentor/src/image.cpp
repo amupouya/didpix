@@ -35,6 +35,21 @@ void check(std::stop_token stop) {
 } // namespace
 
 Image Workspace::render(const Replay &replay, Original input, std::stop_token stop) & {
+    return execute(replay, input, {}, stop);
+}
+
+Image Workspace::render_into(const Replay &replay, Original input, img::Writable output,
+                             std::stop_token stop) & {
+    auto spec = replay.output();
+    if (output.cols() != spec.width || output.rows() != spec.height ||
+        output.format() != spec.format || output.dtype() != spec.dtype) {
+        throw std::invalid_argument("Wrong augmentation destination");
+    }
+    return execute(replay, input, output, stop);
+}
+
+Image Workspace::execute(const Replay &replay, Original input, std::optional<img::Writable> output,
+                         std::stop_token stop) {
     check(stop);
     auto source = input.source();
     if (replay.sample().source() != source) {
@@ -43,7 +58,11 @@ Image Workspace::render(const Replay &replay, Original input, std::stop_token st
     std::array<size_t, 2> required{};
     size_t i = 0;
     auto spec = source;
-    for (auto &step : replay.steps()) {
+    auto intermediates = replay.steps();
+    if (output && !intermediates.empty()) {
+        intermediates = intermediates.first(intermediates.size() - 1);
+    }
+    for (auto &step : intermediates) {
         advance(spec, step);
         auto &n = required[i++ % 2];
         n = std::max(n, bytes(spec, limit_));
@@ -51,12 +70,18 @@ Image Workspace::render(const Replay &replay, Original input, std::stop_token st
     if (required[0] > limit_ - required[1]) {
         throw std::length_error("Live augmentation buffers exceed limit");
     }
+    auto overlap = [](std::span<const std::byte> a, std::span<const std::byte> b) {
+        std::less<const std::byte *> less;
+        return !a.empty() && !b.empty() && less(a.data(), b.data() + b.size()) &&
+               less(b.data(), a.data() + a.size());
+    };
     auto pixels = input.pixels.bytes();
-    std::less<const std::byte *> less;
+    if (output && overlap(pixels, output->bytes())) {
+        throw std::invalid_argument("Overlapping augmentation input and destination");
+    }
     for (auto &b : buffers_) {
-        if (!b.empty() && less(pixels.data(), b.data() + b.size()) &&
-            less(b.data(), pixels.data() + pixels.size())) {
-            throw std::invalid_argument("Expected original pixels outside workspace");
+        if (overlap(pixels, b) || (output && overlap(output->bytes(), b))) {
+            throw std::invalid_argument("Expected external pixels outside workspace");
         }
     }
     // Release old capacities before growing the opposite slot on a shape change.
@@ -73,15 +98,25 @@ Image Workspace::render(const Replay &replay, Original input, std::stop_token st
         }
     }
     Image out{source, replay.sample().recipe().version(), replay.sample().seed(), input.pixels, {}};
+    if (output && replay.steps().empty()) {
+        for (int y = 0; y < input.pixels.rows(); ++y) {
+            check(stop);
+            std::ranges::copy(input.pixels.row(y), output->row(y).begin());
+        }
+        out.pixels = output->read();
+    }
     spec = source;
     i = 0;
     for (auto &step : replay.steps()) {
         check(stop);
         advance(spec, step);
-        img::Writable dest({buffers_[i++ % 2], spec.dtype,
-                            tensor::Layout({size_t(spec.height), size_t(spec.width),
-                                            size_t(img::channels(spec.format))})},
-                           spec.format);
+        auto dest = output && i == intermediates.size()
+                        ? *output
+                        : img::Writable({buffers_[i % 2], spec.dtype,
+                                         tensor::Layout({size_t(spec.height), size_t(spec.width),
+                                                         size_t(img::channels(spec.format))})},
+                                        spec.format);
+        ++i;
         if (auto w = std::get_if<Warp>(&step.operation)) {
             auto where = pipe::transform(out.pixels, dest, w->operation, w->sampling,
                                          pipe::Plane::color, stop);

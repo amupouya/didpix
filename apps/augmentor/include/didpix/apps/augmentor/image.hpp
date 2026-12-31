@@ -38,7 +38,14 @@ public:
     [[nodiscard]] Image render(const Replay &replay, Original original,
                                std::stop_token stop = {}) &;
 
+    /// Write the final stage directly into independent caller storage.
+    /// An identity copies only logical rows. Destination and input must be
+    /// disjoint from each other and from both workspace slots.
+    [[nodiscard]] Image render_into(const Replay &replay, Original original, img::Writable output,
+                                    std::stop_token stop = {}) &;
+
 private:
+    Image execute(const Replay &, Original, std::optional<img::Writable>, std::stop_token);
     size_t limit_;
     std::array<std::vector<std::byte>, 2> buffers_;
 };
