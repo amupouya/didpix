@@ -186,6 +186,47 @@ struct Invoke {
 };
 } // namespace
 
+mask::Runs Local::refine(const Ticket &t, const SamRefine &a, const Live &live,
+                         std::stop_token stop) {
+    const Requests request{&t, 1};
+    const auto &s = local_spec(t.profile);
+    check(request, t.profile, Route::local);
+    current(request, live, stop);
+    const auto &source = t.pin.source;
+    const auto size = a.prompts.size();
+    if (s.task != Task::refine || s.digest != a.model.digest() || s.runtime != a.model.device() ||
+        !s.weights.empty() || s.preprocessing != "slimsam-rgb-v1" || s.axes != "NCHW" ||
+        !s.prompts.clicks || s.prompts.box || s.prompts.mask || s.prompts.text || !a.read ||
+        a.prompts.target() != source || a.prompts.profile() != t.profile ||
+        a.prompts.generation() != t.pin.context.generation) {
+        throw std::invalid_argument("Incompatible SAM refinement");
+    }
+    const auto prompt = a.prompts.current();
+    if (prompt.clicks.empty() || prompt.clicks.size() > 256) {
+        throw std::invalid_argument("Invalid SAM prompt count");
+    }
+    const auto &b = s.limits;
+    FeatureKey key{source, a.model.key({source.asset.id, source.asset.revision}, size), "full"};
+    const model::Limits limits{b.workspace, b.workspace, stop};
+    auto lease = a.features.acquire(
+        key,
+        [&](predict::Embedding &slot) {
+            auto image = a.read();
+            if (size.width != uint32_t(image.cols()) || size.height != uint32_t(image.rows())) {
+                throw std::invalid_argument("SAM image dimensions changed");
+            }
+            charge({&image, 1}, b.input);
+            a.model.encode(image, slot, key.encoder, limits);
+        },
+        stop);
+    current(request, live, stop);
+    auto cut = a.cut;
+    cut.max_runs = std::min(cut.max_runs, b.output / sizeof(mask::Run));
+    auto result = a.model.refine(*lease, key.encoder, size, prompt.clicks, cut, limits);
+    current(request, live, stop);
+    return result;
+}
+
 Output Local::run(Requests requests, const Input &input, const Live &live,
                   std::stop_token stop) const {
     check(requests, profile_, Route::local);

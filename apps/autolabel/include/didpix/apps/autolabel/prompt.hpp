@@ -19,6 +19,8 @@ public:
     bool undo();
     bool redo();
 
+    [[nodiscard]] geo::Extent2 size() const noexcept { return size_; }
+
     [[nodiscard]] uint64_t generation() const noexcept { return generation_; }
 
     [[nodiscard]] const Source &target() const & noexcept { return target_; }

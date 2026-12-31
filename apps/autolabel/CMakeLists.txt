@@ -11,7 +11,7 @@ set(providers
 set(headers include/didpix/apps/autolabel/saved.hpp)
 if(DIDPIX_AUTOLABEL_LOCAL)
     list(APPEND families local tiles)
-    list(APPEND providers predict.tiles predict.run predict.local)
+    list(APPEND providers predict.tiles predict.run predict.local predict.sam)
     list(APPEND headers include/didpix/apps/autolabel.hpp)
 endif()
 
