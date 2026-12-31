@@ -64,13 +64,21 @@ Result run(const Plan &plan, Original original, const Inspect &inspect, std::sto
             std::memcpy(buffers[0].data() + y * row.size(), row.data(), row.size());
         }
     }
-    size_t slot = 0;
     for (size_t i = 0; i < stages.size(); ++i) {
         checkpoint(stop);
         auto &stage = stages[i];
         auto spec = stage.output;
-        slot = i % 2;
-        tensor::Writable dest{buffers[slot], spec.dtype, tensor::Layout(spec.layout().shape)};
+        auto &slot = buffers[i % 2];
+        auto layout = spec.layout();
+        const auto size = layout.bytes();
+        if (i + 1 == stages.size() && slot.size() > size) {
+            // The input lives in the other slot. Retire this intermediate before
+            // writing the owned result so a thumbnail cannot pin a full frame.
+            std::vector<std::byte>().swap(slot);
+            slot.resize(size);
+        }
+        tensor::Writable dest{std::span(slot).first(size), spec.dtype,
+                              tensor::Layout(std::move(layout.shape))};
         result.records_.push_back(execute(steps[stage.index], spec, current, dest, stop));
         if (inspect) {
             inspect(result.records_.back(), dest.read());
@@ -80,8 +88,7 @@ Result run(const Plan &plan, Original original, const Inspect &inspect, std::sto
         }
     }
     checkpoint(stop);
-    result.bytes_ = std::move(buffers[slot]);
-    result.bytes_.resize(plan.output().layout().bytes());
+    result.bytes_ = std::move(buffers[stages.empty() ? 0 : (stages.size() - 1) % 2]);
     return result;
 }
 

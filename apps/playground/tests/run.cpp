@@ -31,6 +31,32 @@ TEST(Run, InspectCropThresholdAndTerminalNormalization) {
     EXPECT_EQ(raw[2], 50);
 }
 
+TEST(Run, TerminalCropReleasesTheLargeSlotBeforeWriting) {
+    constexpr size_t side = 256;
+    std::vector<std::byte> bytes(side * side);
+    for (size_t i = 0; i < bytes.size(); ++i) {
+        bytes[i] = std::byte(i % 251);
+    }
+    img::View image({bytes, img::DType::u8, tensor::Layout({side, side})}, img::Format::gray);
+    Recipe recipe({}, {{1, Warp{pipe::Crop{0, 0}, 256, 256}},
+                       {2, Warp{pipe::Crop{8, 8}, 32, 32}},
+                       {3, Warp{pipe::Crop{1, 2}, 4, 3}}});
+    const Plan plan(recipe, describe(image), bytes.size() + 32 * 32);
+    const std::byte *destination = nullptr;
+    auto output = run(plan, {{}, image}, [&](const Record &record, const tensor::View &view) {
+        if (record.id == 3) {
+            EXPECT_EQ(view.storage().size(), 12u);
+            destination = view.flat().data();
+        }
+    });
+    EXPECT_EQ(output.view().flat().data(), destination);
+    for (int y = 0; y < 3; ++y) {
+        for (int x = 0; x < 4; ++x) {
+            EXPECT_EQ(output.image().row(y)[x], bytes[(10 + y) * side + 9 + x]);
+        }
+    }
+}
+
 TEST(Run, IdentitySkipsRowPaddingAndHonorsCancellation) {
     std::array<std::byte, 6> b{std::byte{5}, std::byte{6}, std::byte{99}, std::byte{7},
                                std::byte{8}};
