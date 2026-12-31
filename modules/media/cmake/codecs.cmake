@@ -18,6 +18,11 @@ elseif(name STREQUAL "media.tiff")
     media_codec(tiff tiffio.h)
 elseif(name STREQUAL "media.array")
     media_codec(zip zip.h)
+    # dladdr must see the actual libzip and Assimp symbols. In a non-PIE
+    # consumer, direct addresses can otherwise both point into the executable's PLT.
+    if(CMAKE_EXECUTABLE_FORMAT STREQUAL "ELF")
+        set_property(TARGET didpix_${name} PROPERTY POSITION_INDEPENDENT_CODE ON)
+    endif()
     if(CMAKE_DL_LIBS)
         target_link_libraries(didpix_codecs_${name} INTERFACE ${CMAKE_DL_LIBS})
     endif()
