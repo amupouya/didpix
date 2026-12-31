@@ -59,3 +59,32 @@ prepared worker, the same frames and an explicit output mapping. Compare raw
 outputs before postprocessing. Keep the dropped-frame count for live input
 and the complete request ledger for an offline batch. Route suggestions to
 a reviewer. A prediction alone cannot approve a label.
+
+## Review model suggestions
+
+An editor can open saved predictions on a machine without an inference
+runtime. Configure the [AutoLabel library](../../apps/README.md#autolabel)
+with `DIDPIX_AUTOLABEL_LOCAL=OFF` for this path.
+
+Suppose two overlapping windows contain the same car and a nearby bicycle.
+Restore both windows to source coordinates before suppression. Keep the
+winning car, the suppressed row and the bicycle's independent proposal ID.
+Change the bicycle threshold on retained rows. If the result requests a
+new decode, return to the original output tensor. Ask for a new model run
+only if the required observations are unavailable.
+
+When a user adjusts a mask, advance the prompt generation and keep the
+encoder features for the same source, crop and preprocessing. Compare each
+reply with the current source, even if it contains zero objects. If the user
+moved the bicycle while a request was in flight, discard that old reply.
+
+For group review, freeze the selected proposal IDs and preview the changes.
+If one target is locked, show the conflict and leave the document untouched.
+The reviewer can choose a smaller group and preview it again. Keep the
+original model suggestion alongside any correction. A completed inference
+run never establishes that an image is a confirmed negative.
+
+The [native workflow test](../../tests/autolabel/run.cpp) follows a prepared
+detector through batching, threshold selection, a typed handoff, human
+approval and undo. The [resume tests](../../apps/autolabel/tests/batch.cpp)
+show how to reconcile a lost receipt without sending a batch twice.

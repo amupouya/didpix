@@ -2,6 +2,16 @@
 
 [Home](../../README.md) · [Tutorial](../tutor/README.md) · [Run locally](../../benches/README.md) · [Method](#method)
 
+## AutoLabel
+
+[AutoLabel report](apps/autolabel.md) · 13 source pairs · 22 Release cases ·
+31 Debug scenarios. The new report covers prepared sessions, 3,920 held-out
+images on CPU and CUDA, a 10,241-item tail check and an independent
+OpenCV comparison. The earlier suite below retains its original revision
+and counts.
+
+## Suite snapshot
+
 **16 modules · 14 workflows · 365 paired source files · 850 isolated measurements · 1,314 scenarios**
 
 This snapshot covers native revision [`be42d13`](https://github.com/amupouya/didpix/commit/be42d13e3d39e61d301b94eb74d3abd073180b90).

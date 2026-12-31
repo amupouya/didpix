@@ -23,7 +23,7 @@
 
 DidPix is a modular C++20 library for preparing vision datasets, inspecting
 models and evaluating predictions. Link one operation or compose a workflow
-from **16 modules** and **14 application libraries**. Your program controls
+from **16 modules** and **15 application libraries**. Your program controls
 storage, display and publication.
 
 ## Quickstart
@@ -51,6 +51,7 @@ int main() {
 | Work with pixels, tensors and 3D data | [Storage](docs/tutor/storage.md) · [Masks](docs/tutor/masks.md) · [Images and sensors](docs/tutor/images.md) |
 | Prepare training data | [Media](docs/tutor/media.md) · [Annotations](docs/tutor/datasets.md) · [Pipelines](docs/tutor/pipelines.md) |
 | Run a model and investigate errors | [ONNX and CUDA](docs/tutor/models.md) · [Predictions](docs/tutor/predictions.md) · [Evaluation](docs/tutor/evaluation.md) |
+| Review model suggestions | [AutoLabel](apps/README.md#autolabel) · [Batch and interactive review](docs/tutor/workflows.md#review-model-suggestions) |
 | Verify a workload | [Build and test](docs/tutor/build.md) · [Measurements](docs/benchmarks/README.md) · [Run locally](benches/README.md) |
 
 ## Project

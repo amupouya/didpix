@@ -6,8 +6,8 @@ the result through a terminal, an API or an editor. The host application owns
 project persistence, including autosave, conflict checks against saved revisions
 and recovery after a restart. Workflows accept inputs in memory.
 
-**Status · dev** — Explorer, Doctor, Converter, Splitter, Cleaner, Annotator, Review, Evaluator, Playground, Augmentor, Pipeline Debugger, PixelProbe, Model Inspector and Inference Playground are C++20 libraries.
-The other 2 tools have dependency declarations only.
+**Status · dev** — Explorer, Doctor, Converter, Splitter, Cleaner, Annotator, Review, Evaluator, Playground, Augmentor, Pipeline Debugger, PixelProbe, Model Inspector, Inference Playground and AutoLabel are C++20 libraries.
+Benchmark has a dependency declaration only.
 
 ## Explorer
 
@@ -808,6 +808,83 @@ Use an authorized camera or a running solid-red RTSP test stream. The check
 accepts five frames, verifies three evictions and compares predictions on the
 two retained frames. It writes no frames to disk. A CPU-only build compares
 two CPU sessions.
+
+## AutoLabel
+
+Link `didpix::apps.autolabel` and include `<didpix/apps/autolabel.hpp>`.
+For review without a model runtime, configure `DIDPIX_COMPONENTS=apps.autolabel`
+and `DIDPIX_AUTOLABEL_LOCAL=OFF`, then include `<didpix/apps/autolabel/saved.hpp>`.
+This build also supports a host-provided service callback.
+
+### Review a saved suggestion
+
+A ticket pins the dataset, sample, resource, object revision, interpretation
+and prompt generation. Register it before dispatch. Resolve the current pin
+from the project each time the library calls `live`. Returning the original
+ticket from that callback would defeat the stale-result check.
+
+```cpp
+#include <didpix/apps/autolabel/saved.hpp>
+
+namespace al = didpix::apps::autolabel;
+
+al::Preview review(const al::Inbox& inbox, al::Document document,
+                   al::Id id, const al::Live& live,
+                   std::uint64_t reviewer, std::int64_t time) {
+    al::Choice choice{id, {didpix::ann::Disposition::accepted,
+                           reviewer, time, "verified by reviewer"}};
+    return al::preview(inbox, document, document.records.head(), {choice}, live);
+}
+```
+
+1. Call `Inbox::open` with a fresh attempt. Use `restore` for a typed
+   detection handoff or `propose` for a list of typed observations.
+   Supply the original class scores, shape support and IDs. An opaque
+   proposal is inspectable but cannot supply an accepted shape.
+2. Pass the delivery to `Inbox::receive` with the rejection index for
+   this dataset, document and source. Page by cursor. A complete empty
+   delivery leaves coverage unchanged. A full inbox refuses the whole
+   delivery. Release entries only after the host has retained the evidence.
+3. Preview the exact IDs the reviewer chose. Inspect `conflicts()` before
+   calling `apply(document, live)` on an explicit approval. The group is
+   atomic within that document. Resolve a conflict by preparing a new preview.
+   For a panoptic change, supply the existing, unaffected layer.
+4. Save the returned edit for `ann::Document::publish` with the current
+   head and direction `undo` or `redo`. A prompt undo changes only that
+   target's prompt history. Neither undo operation runs a model.
+
+### Generate and refine
+
+Prepare the runtime and model once per exclusive worker slot in the host.
+A detector borrows a `predict::Worker`. Use the session device in
+`Spec::runtime` and the real model digest, external file identities, axes,
+schema and channel order. The typed `Local` adapter borrows a
+`predict::Local` for classification, vocabulary scoring, sparse masks, point
+and mesh labels, voxels, joints or cuboids. A compatible vocabulary model
+requires host-supplied term vectors in the declared order. The library
+does not tokenize text or download weights.
+
+- Use `plan` for a pinned, ranked selection. It materializes one descriptor
+  per subject. Use bounded pages for very large inventories. `generate`
+  streams lightweight descriptors, keeps one batch and one lookahead,
+  and returns a cursor. Changing the ordered selection or interpretation
+  requires a new plan version. Resolve an uncertain receipt before retrying.
+- Retain prefilter rows to adjust thresholds with `select`. Honor a
+  `decode` or `rerun` response. A selected result cannot reconstruct
+  discarded rows. Use `tiled` for one decoded image, or feed restored
+  windows to `Tiles` for larger sources. Final suppression requires all
+  windows. An unresolved seam is a request for review.
+- Keep one `Prompts` history per target. Include the crop, calibration,
+  preprocessing and encoder-dependent conditioning in the feature key.
+  The decoder can reuse the same feature lease after a click. A new
+  generation invalidates replies from an earlier edit.
+- Supply scoped, expiring authorization for `hosted`. The host checks consent
+  at transmission, enforces transport size and timeout limits and matches the
+  service output to the original tickets. A local failure never triggers
+  an upload. A synchronous callback must implement its own interruption.
+
+See the [session examples](../tests/autolabel/run.cpp) and
+[measurement protocol](../docs/benchmarks/apps/autolabel.md).
 
 ## Tool catalog
 
