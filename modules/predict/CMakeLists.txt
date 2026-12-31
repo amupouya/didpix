@@ -129,3 +129,20 @@ didpix_library(predict.payload
     SOURCES src/payload.cpp
     TESTS tests/payload.cpp
 )
+
+didpix_declare(predict.sam predict.prompt predict.segment model.run img.view img.warp)
+didpix_library(predict.sam
+    PUBLIC predict.prompt predict.segment model.run img.view
+    PRIVATE img.warp
+    HEADERS include/didpix/predict/sam.hpp
+    SOURCES src/sam.cpp
+    TESTS tests/sam.cpp
+)
+
+didpix_declare(predict.track geo.boxes)
+didpix_library(predict.track
+    PUBLIC geo.boxes
+    HEADERS include/didpix/predict/track.hpp
+    SOURCES src/track.cpp
+    TESTS tests/track.cpp
+)
