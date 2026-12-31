@@ -51,3 +51,7 @@ python -m unittest discover -s apps/autolabel/val
 For the [external AutoLabel datasets](../apps/autolabel/val/README.md#frozen-external-evaluation),
 add `--holdout` to both collection and replay. This keeps the original
 calibration run and the fixed external evaluation in separate directories.
+
+For the [extended AutoLabel checks](../apps/autolabel/val/extended/README.md),
+use `--extended` instead of `--holdout`. This suite adds CLIP, SlimSAM,
+ShapeNetPart and MOT17. Its output lives in `build/val/autolabel/extended`.

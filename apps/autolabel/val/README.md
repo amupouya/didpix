@@ -161,3 +161,7 @@ matching IoU 0.50, 10,341 of 12,352 proposals matched 14,976 reference
 objects, giving 83.72% precision and 69.05% recall. At score 0.75 the
 figures were 94.93% precision and 49.96% recall. These are descriptive
 operating points. The run did not change production defaults.
+
+## Extended checks
+
+See [interactive masks, zero-shot classification, tracking and 3D parts](extended/README.md) for additional model and dataset checks.

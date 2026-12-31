@@ -28,18 +28,32 @@ def main():
         action="store_true",
         help="Request the CUDA provider during collection",
     )
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--extended",
+        dest="variant",
+        action="store_const",
+        const="extended",
+        help="Run the optional external checks",
+    )
+    mode.add_argument(
         "--holdout",
-        action="store_true",
+        dest="variant",
+        action="store_const",
+        const="holdout",
         help="Use the app's separate frozen evaluation suite",
     )
     args = parser.parse_args()
     if args.cuda and not args.collect:
         parser.error("--cuda requires --collect")
     sys.path.insert(0, str(suites[args.app]))
-    if args.holdout and not (suites[args.app] / "holdout.py").is_file():
-        parser.error("No holdout suite for this app")
-    suite = importlib.import_module("holdout" if args.holdout else "suite")
+    variant = args.variant or ""
+    if variant == "extended":
+        sys.path.insert(0, str(suites[args.app] / "extended"))
+    module = "holdout" if variant == "holdout" else "suite"
+    if not (Path(sys.path[0]) / (module + ".py")).is_file():
+        parser.error(f"No {variant} suite for this app")
+    suite = importlib.import_module(module)
     driver = (
         args.build
         / "val"
@@ -47,15 +61,20 @@ def main():
     )
     if not driver.is_file():
         parser.error(f"Missing {driver}. Build with DIDPIX_BUILD_VAL=ON.")
+    if (
+        variant == "extended"
+        and not driver.with_stem(driver.stem + "_extended").is_file()
+    ):
+        parser.error(f"Build {driver.stem}_extended with local ONNX Runtime enabled")
     out = args.output / args.app
-    if args.holdout:
-        out = out / "holdout"
+    if variant:
+        out = out / variant
     out.mkdir(parents=True, exist_ok=True)
     if args.collect:
         suite.collect(args.inputs, out, args.cuda)
     data = suite.evaluate(driver, args.inputs, out)
     data.update(
-        app=args.app + (" holdout" if args.holdout else ""),
+        app=f"{args.app} {variant}".rstrip(),
         driver=digest(driver),
         evidence=digest(out / "evidence.json"),
     )

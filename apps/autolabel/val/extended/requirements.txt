@@ -1,0 +1,4 @@
+h5py==3.16.0
+onnx==1.19.1
+scipy==1.18.1
+tokenizers==0.22.1
