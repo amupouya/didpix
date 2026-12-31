@@ -40,7 +40,9 @@ ctest --test-dir build/portable -C Release -L "^architecture$" --no-tests=error 
 
 For other components use a separate build tree and the [dependency guide](docs/tutor/build.md).
 See [native CI](.github/workflows/native.yml) for the portable build, test,
-installation and consumer checks on Linux, macOS and Windows.
+installation and consumer checks on Linux, macOS and Windows. Push and pull
+request jobs use the standard macOS Intel runner. Maintainers can choose
+Apple silicon (`macos-latest`) or Intel from **Actions → Native → Run workflow**.
 
 ## Where a change belongs
 
