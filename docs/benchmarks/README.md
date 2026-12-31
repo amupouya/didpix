@@ -7,7 +7,7 @@
 
 **32 domains · 396 file pairs · 896 kernel cases · 1,403 scenarios**
 
-Native and measurement sources at [`4f80fb2`](https://github.com/amupouya/didpix/commit/4f80fb27d050c01f03f1213f7784deca4270aa09). Each row links to current measurements followed by the earlier report. The dated comparisons below retain their own revisions.
+Native and measurement sources at [`7ef7590`](https://github.com/amupouya/didpix/commit/7ef75908fb8fd91ca313efb29916fb87a101f02b). Each row links to current measurements followed by the earlier report. The dated comparisons below retain their own revisions.
 
 All named cases passed their output checks. This run measures coverage and observed costs on a shared workstation. It has no paired baseline. Concurrent builds, power management and scheduler delays affect wall time. Use the paired experiments below for specific comparisons.
 

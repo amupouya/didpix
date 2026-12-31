@@ -101,6 +101,33 @@ See [Native benchmarks](../../benches/README.md) for per-file scenario timings,
 isolated workloads and paired comparisons. The [report index](../benchmarks/README.md)
 links to measurements, input sizes and limitations for each component.
 
+## Run sanitizers on Linux
+
+For a full dependency build with GCC, use a fresh directory. Set up the SDKs
+above and use the same test data as your regular build. This configuration
+also exercises a non-PIE consumer loading Assimp and libzip together.
+
+```sh
+cmake -S . -B build/sanitize -DCMAKE_BUILD_TYPE=Debug -DDIDPIX_BUILD_TESTS=ON \
+  "-DCMAKE_CXX_FLAGS_DEBUG=-g0 -O0 -fno-omit-frame-pointer -fno-pie -fsanitize=address,undefined -fno-sanitize-recover=all" \
+  -DCMAKE_EXE_LINKER_FLAGS=-no-pie
+cmake --build build/sanitize --parallel 2
+ctest --test-dir build/sanitize -j1 --timeout 150 --output-on-failure --no-tests=error
+```
+
+- Use an ASan-instrumented Protobuf Lite runtime matching the headers and
+  generated sources. Mixed builds can disagree about which elements of a
+  repeated field are accessible. Keep container checks enabled. Match the
+  Abseil build configuration when compiling the runtime.
+- Make the shared libraries visible to the loader **before building**.
+  GoogleTest discovery runs the test executables during the build. Some
+  FFmpeg packages load SDL3 dynamically through an SDL2 compatibility library.
+- Set `DIDPIX_TEST_SAM` to the [SlimSAM input directory](../../apps/autolabel/val/extended/README.md)
+  containing `vision_encoder.onnx` and `prompt_encoder_mask_decoder.onnx` to
+  include the real-session test. Without these files it reports a skip.
+- If model or archive checks fail, isolate the relevant cases with
+  `ctest --test-dir build/sanitize -R '^(model[.]graph|fmt[.]tf|media[.]Codecs)[.]' --output-on-failure`.
+
 ## Contributing
 
 See the [contribution guide](../../CONTRIBUTING.md) for issue forms, pull requests and verification steps.

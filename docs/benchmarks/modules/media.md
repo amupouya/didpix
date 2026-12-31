@@ -14,18 +14,18 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `ReadNpyBatch/65536/32` | cpu | 37.774 ms | 2.213 ms | 37.774 ms | 1,776,566,848.1 |
-| `ReadNpyBatch/64/1024` | cpu | 6.227 ms | 696.690 µs | 6.226 ms | 10,777,811,754.0 |
+| `ReadNpyBatch/65536/32` | cpu | 31.704 ms | 3.210 ms | 31.935 ms | 2,116,738,912.8 |
+| `ReadNpyBatch/64/1024` | cpu | 4.149 ms | 608.317 µs | 4.190 ms | 16,176,124,361.8 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `Array.ExplicitBigEndianAndFortranOrder` | 61.446 µs | 4.318 µs |
-| `Array.LiteralScalarAndForbiddenObjects` | 38.283 µs | 7.184 µs |
-| `Array.SelectOneMemberAndCheckBudget` | 611.594 µs | 54.073 µs |
-| `Array.MetadataKeepsExactIds` | 272.825 µs | 11.903 µs |
-| `Array.OffsetReaderAndIndependentHeaderAndPayloadLimits` | 76.765 µs | 1.613 µs |
-| `Array.CompressedPayloadCrossesChunksAndPreservesShapeAndBudget` | 23.441 ms | 1.223 ms |
-| `Array.CompressedBooleanValidationAndDeferredChecksum` | 756.017 µs | 79.029 µs |
+| `Array.ExplicitBigEndianAndFortranOrder` | 34.045 µs | 121.000 ns |
+| `Array.LiteralScalarAndForbiddenObjects` | 19.938 µs | 120.000 ns |
+| `Array.SelectOneMemberAndCheckBudget` | 328.500 µs | 9.949 µs |
+| `Array.MetadataKeepsExactIds` | 177.616 µs | 26.499 µs |
+| `Array.OffsetReaderAndIndependentHeaderAndPayloadLimits` | 48.472 µs | 31.000 ns |
+| `Array.CompressedPayloadCrossesChunksAndPreservesShapeAndBudget` | 17.065 ms | 280.410 µs |
+| `Array.CompressedBooleanValidationAndDeferredChecksum` | 388.474 µs | 9.667 µs |
 
 </details>
 
@@ -36,8 +36,8 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `StreamLidarPly/65536` | cpu | 45.782 ms | 6.932 ms | 45.782 ms | 1,431,488.7 |
-| `StreamLidarPly/262144` | cpu | 157.180 ms | 1.831 ms | 157.181 ms | 1,667,796.4 |
+| `StreamLidarPly/65536` | cpu | 33.520 ms | 4.631 ms | 33.578 ms | 1,955,118.0 |
+| `StreamLidarPly/262144` | cpu | 131.244 ms | 15.352 ms | 131.933 ms | 1,997,380.3 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
@@ -55,14 +55,14 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `LoadDepthPlane/512` | cpu | 33.769 µs | 1.897 µs | 33.765 µs | 7,762,962,209.9 |
-| `LoadDepthPlane/2048` | cpu | 1.656 ms | 49.791 µs | 1.657 ms | 2,532,133,243.1 |
+| `LoadDepthPlane/512` | cpu | 28.183 µs | 5.377 µs | 28.180 µs | 9,301,632,478.0 |
+| `LoadDepthPlane/2048` | cpu | 1.595 ms | 152.058 µs | 1.596 ms | 2,630,056,573.4 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `Depth.StoredUnitsAndPageSelection` | 192.964 µs | 35.247 µs |
-| `Depth.StereoConfidenceAndSeparateColorSensor` | 1.268 ms | 243.530 µs |
-| `Depth.NoInventedUnitsOrInvalidMasks` | 627.675 µs | 68.068 µs |
+| `Depth.StoredUnitsAndPageSelection` | 103.185 µs | 1.262 µs |
+| `Depth.StereoConfidenceAndSeparateColorSensor` | 821.240 µs | 179.188 µs |
+| `Depth.NoInventedUnitsOrInvalidMasks` | 385.968 µs | 11.481 µs |
 
 </details>
 
@@ -73,10 +73,10 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `DecodePng/32/0` | cpu | 6.826 µs | 207.044 ns | 6.855 µs | 150,019,738.6 |
-| `DecodePng/512/0` | cpu | 1.024 ms | 33.544 µs | 1.024 ms | 256,088,923.7 |
-| `DecodePng/32/1` | cpu | 9.376 µs | 354.570 ns | 9.375 µs | 109,218,100.0 |
-| `DecodePng/512/1` | cpu | 1.101 ms | 125.414 µs | 1.101 ms | 238,110,702.4 |
+| `DecodePng/32/0` | cpu | 5.580 µs | 400.085 ns | 5.579 µs | 183,526,488.9 |
+| `DecodePng/512/0` | cpu | 899.400 µs | 84.456 µs | 899.392 µs | 291,465,472.6 |
+| `DecodePng/32/1` | cpu | 8.411 µs | 1.088 µs | 8.411 µs | 121,739,790.5 |
+| `DecodePng/512/1` | cpu | 972.075 µs | 20.723 µs | 1.007 ms | 269,674,616.1 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
@@ -94,8 +94,8 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `DrainVirtualCameras/8` | cpu | 3.358 ms | 646.211 µs | 6.822 ms | 23,824.0 |
-| `DrainVirtualCameras/64` | cpu | 26.904 ms | 2.828 ms | 55.486 ms | 23,788.4 |
+| `DrainVirtualCameras/8` | cpu | 2.183 ms | 519.149 µs | 5.300 ms | 36,648.8 |
+| `DrainVirtualCameras/64` | cpu | 21.019 ms | 5.432 ms | 47.175 ms | 30,448.5 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
@@ -112,8 +112,8 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `LoadObjFaces/4096` | cpu | 2.949 ms | 223.963 µs | 2.949 ms | 1,388,985.1 |
-| `LoadObjFaces/65536` | cpu | 35.541 ms | 4.765 ms | 35.573 ms | 1,843,968.0 |
+| `LoadObjFaces/4096` | cpu | 2.391 ms | 231.491 µs | 2.433 ms | 1,713,039.0 |
+| `LoadObjFaces/65536` | cpu | 32.894 ms | 1.852 ms | 33.653 ms | 1,992,330.7 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
@@ -131,8 +131,8 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `ParseExifOrientation/4096` | cpu | 410.853 µs | 56.311 µs | 410.829 µs | 9,969,506.2 |
-| `ParseExifOrientation/65536` | cpu | 6.375 ms | 498.701 µs | 6.384 ms | 10,280,337.5 |
+| `ParseExifOrientation/4096` | cpu | 313.998 µs | 28.795 µs | 314.220 µs | 13,044,671.3 |
+| `ParseExifOrientation/65536` | cpu | 5.773 ms | 313.466 µs | 5.779 ms | 11,351,861.6 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
@@ -149,8 +149,8 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `ProbeOffsetPng/4096` | cpu | 45.915 µs | 8.270 µs | 59.773 µs | 89,207,685.9 |
-| `ProbeOffsetPng/65536` | cpu | 704.486 µs | 86.262 µs | 713.269 µs | 93,026,719.0 |
+| `ProbeOffsetPng/4096` | cpu | 35.468 µs | 3.790 µs | 35.466 µs | 115,482,949.8 |
+| `ProbeOffsetPng/65536` | cpu | 495.927 µs | 25.988 µs | 502.800 µs | 132,148,561.5 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
@@ -169,8 +169,8 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `DecodeSparseSequence/256` | cpu | 12.092 ms | 478.580 µs | 12.092 ms | 21,170.3 |
-| `DecodeSparseSequence/2048` | cpu | 84.846 ms | 3.887 ms | 84.847 ms | 24,137.9 |
+| `DecodeSparseSequence/256` | cpu | 11.135 ms | 678.070 µs | 11.611 ms | 22,991.3 |
+| `DecodeSparseSequence/2048` | cpu | 75.604 ms | 6.067 ms | 76.286 ms | 27,088.6 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
@@ -185,8 +185,8 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `ReadTiledPage/512` | cpu | 65.976 µs | 2.798 µs | 65.974 µs | 3,973,327,967.1 |
-| `ReadTiledPage/2048` | cpu | 3.238 ms | 59.502 µs | 3.238 ms | 1,295,332,422.3 |
+| `ReadTiledPage/512` | cpu | 59.635 µs | 7.182 µs | 60.054 µs | 4,395,793,778.9 |
+| `ReadTiledPage/2048` | cpu | 3.170 ms | 197.419 µs | 3.170 ms | 1,322,976,312.4 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
@@ -202,8 +202,8 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `SeekFrameTimestamps/4096` | cpu | 174.408 µs | 14.364 µs | 174.393 µs | 23,485,204.7 |
-| `SeekFrameTimestamps/65536` | cpu | 3.624 ms | 273.061 µs | 3.624 ms | 18,082,389.3 |
+| `SeekFrameTimestamps/4096` | cpu | 148.978 µs | 1.340 µs | 150.155 µs | 27,493,998.9 |
+| `SeekFrameTimestamps/65536` | cpu | 3.016 ms | 55.625 µs | 3.017 ms | 21,730,753.1 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
@@ -219,8 +219,8 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `DecodeVideoStream/64` | cpu | 12.054 ms | 1.005 ms | 12.054 ms | 5,309.3 |
-| `DecodeVideoStream/512` | cpu | 83.455 ms | 4.331 ms | 83.456 ms | 6,135.0 |
+| `DecodeVideoStream/64` | cpu | 9.964 ms | 290.642 µs | 10.067 ms | 6,423.4 |
+| `DecodeVideoStream/512` | cpu | 70.915 ms | 4.810 ms | 72.001 ms | 7,219.9 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
@@ -237,14 +237,14 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `InflateVoxelGrid/64` | cpu | 793.472 µs | 11.473 µs | 793.496 µs | 330,375,992.0 |
-| `InflateVoxelGrid/256` | cpu | 46.302 ms | 1.882 ms | 46.323 ms | 362,340,337.3 |
+| `InflateVoxelGrid/64` | cpu | 735.321 µs | 106.871 µs | 745.258 µs | 356,502,953.8 |
+| `InflateVoxelGrid/256` | cpu | 39.106 ms | 1.324 ms | 39.667 ms | 429,018,195.2 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `Volume.PhysicalGridChannelsAndOwnership` | 938.371 µs | 8.396 µs |
-| `Volume.UnknownIsNotFree` | 1.845 ms | 14.227 µs |
-| `Volume.RejectMismatchedShapeAndContradictoryEvidence` | 42.690 µs | 101.000 ns |
+| `Volume.PhysicalGridChannelsAndOwnership` | 710.031 µs | 51.116 µs |
+| `Volume.UnknownIsNotFree` | 1.326 ms | 108.655 µs |
+| `Volume.RejectMismatchedShapeAndContradictoryEvidence` | 35.427 µs | 1.693 µs |
 
 </details>
 
