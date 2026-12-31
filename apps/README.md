@@ -6,8 +6,7 @@ the result through a terminal, an API or an editor. The host application owns
 project persistence, including autosave, conflict checks against saved revisions
 and recovery after a restart. Workflows accept inputs in memory.
 
-**Status · dev** — Explorer, Doctor, Converter, Splitter, Cleaner, Annotator, Review, Evaluator, Playground, Augmentor, Pipeline Debugger, PixelProbe, Model Inspector, Inference Playground and AutoLabel are C++20 libraries.
-Benchmark has a dependency declaration only.
+**Status · dev** — Explorer, Doctor, Converter, Splitter, Cleaner, Annotator, Review, Evaluator, Playground, Augmentor, Pipeline Debugger, PixelProbe, Model Inspector, Inference Playground, AutoLabel and Benchmark are C++20 libraries.
 
 ## Explorer
 
@@ -885,6 +884,15 @@ does not tokenize text or download weights.
 
 See the [session examples](../tests/autolabel/run.cpp) and
 [measurement protocol](../docs/benchmarks/apps/autolabel.md).
+
+## Benchmark
+
+Link `didpix::apps.benchmark` to compare prepared model sessions, workflows
+and saved runs. Keep input order and processing contracts fixed. Declare the
+axes that may vary and provide independent evidence for accuracy. A host
+can render [an offline report](benchmark/README.md) without a model runtime.
+The [paired reference client](benchmark/val/README.md) checks model outputs
+against direct ONNX Runtime calls.
 
 ## Tool catalog
 

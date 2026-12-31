@@ -88,3 +88,12 @@ The [native workflow test](../../tests/autolabel/run.cpp) follows a prepared
 detector through batching, threshold selection, a typed handoff, human
 approval and undo. The [resume tests](../../apps/autolabel/tests/batch.cpp)
 show how to reconcile a lost receipt without sending a batch twice.
+
+## Compare deployments
+
+Freeze the input manifest and the processing profiles. In [Benchmark](../../apps/benchmark/README.md)
+supply a baseline, a candidate and an independently prepared copy of the
+baseline. Start with one changing axis. Record every real batch size, including
+the tail. Check output parity on a separate pass. When the model itself changes,
+attach quality measurements from the same evaluation protocol. Read the
+reported exclusions, dropped requests and uncertainty before choosing a device.

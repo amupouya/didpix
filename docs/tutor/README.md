@@ -19,7 +19,7 @@ and decides when to publish changes.
 | 08 · [Models](models.md) | Inspect ONNX inputs and choose CPU or CUDA execution. |
 | 09 · [Predictions](predictions.md) | Match output ports, restore coordinates and handle proposals. |
 | 10 · [Evaluation](evaluation.md) | Score saved boxes and trace a change in measured accuracy. |
-| 11 · [Workflows](workflows.md) | Compose the 14 available application libraries without coupling them. |
+| 11 · [Workflows](workflows.md) | Compose the 16 available application libraries without coupling them. |
 
 ## Run the examples
 

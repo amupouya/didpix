@@ -24,7 +24,7 @@
 
 DidPix is a modular C++20 library for preparing vision datasets, inspecting
 models and evaluating predictions. Link one operation or compose a workflow
-from **16 modules** and **15 application libraries**. Your program controls
+from **16 modules** and **16 application libraries**. Your program controls
 storage, display and publication.
 
 ## Quickstart

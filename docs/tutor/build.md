@@ -6,6 +6,10 @@ For the full build, install the OpenCV 4 C++ development files for `core` and
 `imgproc`. If CMake cannot find them, pass `-DOpenCV_DIR=/path/to/opencv4`
 to the configure command, pointing to the directory containing `OpenCVConfig.cmake`.
 
+Benchmark uses nlohmann JSON headers privately. Follow the
+[offline or live setup](../../apps/benchmark/README.md#build) to configure
+the include directory. Other selective builds omit this dependency.
+
 Model inspection uses OpenSSL Crypto, Protobuf with `protoc` and the pinned
 [ONNX 1.19.1 schema](https://raw.githubusercontent.com/onnx/onnx/v1.19.1/onnx/onnx.proto).
 Place the schema at `<prefix>/include/onnx.proto` or set `DIDPIX_ONNX_PROTO`.
