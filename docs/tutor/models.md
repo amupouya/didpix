@@ -84,3 +84,25 @@ Use `onnx_cpu()` for CPU-only execution.
   with `tensor::CudaPool` and pass named inputs and outputs to `model::run_device`.
   Supply exact output shapes. Row views share storage. Intermediate tensors
   can feed the next call without a round trip through host memory.
+
+### External CUDA storage
+
+In a CUDA build, borrow a compact device region once and reuse it across
+synchronous calls. Pass a shared owner that keeps the allocation alive and
+the stream on which the producer finished writing. The default stream is
+selected explicitly with `nullptr`.
+
+```cpp
+auto input = didpix::tensor::CudaBuffer::borrow(
+    {device, pointer, byte_count, owner}, didpix::tensor::DType::f32,
+    {1, 3, 224, 224}, producer_stream);
+```
+
+The borrow waits for that stream once. Keep other writers off the region
+until the last borrow or row view is gone. Inputs are read-only by default.
+Set the last field of `ExternalCuda` to `true` for a writable output. The
+owner remains responsible for allocation and release. A borrow does not
+consume the DidPix pool budget. The driver must recognize the device
+allocation and its range. Host, managed and unsupported memory are rejected.
+See the [device tests](../../modules/tensor/tests/cuda.cpp) for bounds and
+[resident inference](../../modules/model/tests/cuda.cpp) for output binding.

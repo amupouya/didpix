@@ -1,6 +1,7 @@
 #include <didpix/tensor/cuda.hpp>
 #include <didpix/tensor/slice.hpp>
 #include <cuda_runtime_api.h>
+#include <cudaTypedefs.h>
 #include <atomic>
 #include <stdexcept>
 
@@ -40,7 +41,7 @@ void *address(Region r) {
 }
 
 // tensor::transfer has already validated both ranges and cut them into
-// element-aligned chunks. This callback is private to owned CUDA allocations.
+// element-aligned chunks. Both endpoints remain pinned throughout the transfer.
 void move_bytes(Source source, Target target, size_t bytes) {
     if (const auto *host = std::get_if<0>(&source)) {
         check(cudaMemcpy(address(std::get<Region>(target)), host->data(), bytes,
@@ -90,9 +91,16 @@ struct CudaBuffer::Storage {
     std::shared_ptr<CudaPool::Budget> budget;
     size_t bytes;
     void *pointer = nullptr;
+    int device;
+    std::shared_ptr<const void> owner;
+    bool writable = true;
+
+    explicit Storage(ExternalCuda region)
+        : bytes(region.bytes), pointer(region.address), device(region.device),
+          owner(std::move(region.owner)), writable(region.writable) {}
 
     Storage(std::shared_ptr<CudaPool::Budget> pool, size_t size)
-        : budget(std::move(pool)), bytes(size) {
+        : budget(std::move(pool)), bytes(size), device(budget->device) {
         if (!bytes) {
             return;
         }
@@ -106,7 +114,7 @@ struct CudaBuffer::Storage {
     }
 
     ~Storage() {
-        if (pointer) {
+        if (pointer && budget) {
             // cudaFree accepts the allocation address regardless of the
             // calling thread's current device. Destruction must not throw.
             (void)cudaFree(pointer);
@@ -146,8 +154,59 @@ CudaBuffer CudaPool::allocate(DType type, Shape shape) const {
 CudaBuffer::CudaBuffer(std::shared_ptr<Storage> storage, DType type, Layout layout)
     : storage_(std::move(storage)), type_(type), layout_(std::move(layout)) {}
 
+namespace {
+
+// Resolve through cudart so CPU builds and runtime-only CUDA installations
+// do not need a driver library at link time.
+PFN_cuMemGetAddressRange allocation_query() {
+    void *entry = nullptr;
+#if CUDART_VERSION >= 12050
+    check(
+        cudaGetDriverEntryPointByVersion("cuMemGetAddressRange", &entry, 3020, cudaEnableDefault));
+#else
+    check(cudaGetDriverEntryPoint("cuMemGetAddressRange", &entry, cudaEnableDefault));
+#endif
+    if (!entry) {
+        throw std::runtime_error("CUDA allocation query unavailable");
+    }
+    return reinterpret_cast<PFN_cuMemGetAddressRange>(entry);
+}
+
+} // namespace
+
+CudaBuffer CudaBuffer::borrow(ExternalCuda region, DType type, Shape shape, void *producer_stream) {
+    Layout layout(std::move(shape));
+    const auto size = layout.bytes(type);
+    const auto start = reinterpret_cast<uintptr_t>(region.address);
+    if (!region.owner || !start || !size || start % width(type) || region.device < 0) {
+        throw std::invalid_argument("Expected a pinned, aligned CUDA region");
+    }
+    if (size > region.bytes) {
+        throw std::length_error("CUDA tensor exceeds supplied region");
+    }
+    cudaPointerAttributes attributes{};
+    check(cudaPointerGetAttributes(&attributes, region.address));
+    if (attributes.type != cudaMemoryTypeDevice || attributes.device != region.device) {
+        throw std::invalid_argument("Expected device memory on the declared GPU");
+    }
+    Current current(region.device);
+    static const auto query = allocation_query();
+    CUdeviceptr base = 0;
+    size_t capacity = 0;
+    if (query(&base, &capacity, start) != CUDA_SUCCESS || start < base || start - base > capacity ||
+        region.bytes > capacity - (start - base)) {
+        throw std::invalid_argument("Invalid or unsupported CUDA allocation range");
+    }
+    check(cudaStreamSynchronize(static_cast<cudaStream_t>(producer_stream)));
+    return CudaBuffer(std::make_shared<Storage>(std::move(region)), type, std::move(layout));
+}
+
+bool CudaBuffer::writable() const noexcept {
+    return storage_->writable;
+}
+
 int CudaBuffer::device() const noexcept {
-    return storage_->budget->device;
+    return storage_->device;
 }
 
 size_t CudaBuffer::bytes() const {
@@ -167,7 +226,7 @@ DeviceView CudaBuffer::view(bool read_only) const {
             storage_->bytes,
             type_,
             layout_.shape(),
-            read_only};
+            read_only || !writable()};
 }
 
 CudaBuffer CudaBuffer::rows(size_t first, size_t count) const {
@@ -197,6 +256,12 @@ Transfer CudaBuffer::download(const Writable &dest, size_t chunk, std::stop_toke
 Transfer CudaBuffer::copy_to(const CudaBuffer &dest, size_t chunk, std::stop_token stop) const {
     if (device() != dest.device()) {
         throw std::invalid_argument("Cross-device copy requires an explicit route");
+    }
+    // Two external subregions of one slab can have distinct base pointers.
+    const auto a = reinterpret_cast<uintptr_t>(address());
+    const auto b = reinterpret_cast<uintptr_t>(dest.address());
+    if (bytes() && dest.bytes() && (a <= b ? b - a < bytes() : a - b < dest.bytes())) {
+        throw std::invalid_argument("Overlapping CUDA regions");
     }
     Current current(device());
     auto result = transfer(view(true), dest.view(false), move_bytes, chunk, stop);

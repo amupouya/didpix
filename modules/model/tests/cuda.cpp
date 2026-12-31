@@ -35,6 +35,17 @@ TEST(ResidentCuda, ChainRowViewsAndKeepIntermediatesOnDevice) {
 
     std::array inputs{Resident{"bias", bias}, Resident{"x", rows.rows(0, 2)}};
     std::array outputs{Resident{"y", rows.rows(2, 2)}};
+    auto owner = std::make_shared<tensor::CudaBuffer>(rows);
+    auto external = [&](size_t first, bool writable) {
+        auto slice = rows.rows(first, 2);
+        return tensor::CudaBuffer::borrow({0, slice.address(), 16, owner, writable}, DType::f32,
+                                          {2, 2}, nullptr);
+    };
+    inputs[1].value = external(0, false);
+    outputs[0].value = external(2, false);
+    EXPECT_THROW((void)run_device(session, inputs, outputs), std::invalid_argument);
+    EXPECT_EQ(session.history().inferences, 0u);
+    outputs[0].value = external(2, true);
     EXPECT_TRUE(run_device(session, inputs, outputs, {}, Phase::warmup));
     inputs[1].value = outputs[0].value;
     outputs[0] = {"positive", rows.rows(4, 2)};

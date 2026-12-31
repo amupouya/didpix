@@ -45,4 +45,55 @@ TEST(Cuda, UploadWindowDeviceCopyAndDownloadUseWholeElements) {
     stop.request_stop();
     EXPECT_THROW((void)dest.download(output, 8, stop.get_token()), std::runtime_error);
 }
+
+TEST(Cuda, ExternalRowsKeepTheirOwnerAndRespectReadOnlyAccess) {
+    if (cuda_devices().empty()) {
+        GTEST_SKIP();
+    }
+    CudaPool pool(0, 64);
+    {
+        auto owner = std::make_shared<CudaBuffer>(pool.allocate(DType::i32, {4, 2}));
+        std::array<int32_t, 8> values{1, 2, 3, 4, 5, 6, 7, 8};
+        View source(std::as_bytes(std::span(values)), DType::i32, Layout({4, 2}));
+        ASSERT_EQ(owner->upload(source).bytes, 32u);
+        auto input =
+            CudaBuffer::borrow({0, owner->address(), 32, owner}, DType::i32, {4, 2}, nullptr);
+        auto middle = owner->rows(1, 2);
+        auto target =
+            CudaBuffer::borrow({0, middle.address(), 16, owner, true}, DType::i32, {2, 2}, nullptr);
+        EXPECT_EQ(target.address(), middle.address());
+        EXPECT_THROW((void)input.upload(source), std::invalid_argument);
+        EXPECT_THROW((void)input.rows(0, 2).copy_to(target), std::invalid_argument);
+        EXPECT_THROW((void)target.copy_to(input.rows(2, 2)), std::invalid_argument);
+        EXPECT_EQ(pool.used(), 32u);
+        owner.reset();
+        auto last = input.rows(3, 1);
+        EXPECT_FALSE(last.writable());
+        EXPECT_EQ(last.copy_to(target.rows(0, 1)).bytes, 8u);
+        std::array<int32_t, 4> result{};
+        ASSERT_EQ(
+            target.download({std::as_writable_bytes(std::span(result)), DType::i32, Layout({2, 2})})
+                .bytes,
+            16u);
+        EXPECT_EQ(result, (std::array<int32_t, 4>{7, 8, 5, 6}));
+    }
+    EXPECT_EQ(pool.used(), 0u);
+}
+
+TEST(Cuda, RejectUnpinnedMisalignedOrExcessExternalRanges) {
+    if (cuda_devices().empty()) {
+        GTEST_SKIP();
+    }
+    CudaPool pool(0, 64);
+    auto owner = std::make_shared<CudaBuffer>(pool.allocate(DType::f32, {4}));
+    auto address = static_cast<std::byte *>(owner->address());
+    auto borrow = [](ExternalCuda region) {
+        return CudaBuffer::borrow(std::move(region), DType::f32, {4}, nullptr);
+    };
+    EXPECT_THROW((void)borrow({0, address, 16, {}}), std::invalid_argument);
+    EXPECT_THROW((void)borrow({0, address + 1, 16, owner}), std::invalid_argument);
+    EXPECT_THROW((void)borrow({1, address, 16, owner}), std::invalid_argument);
+    EXPECT_THROW((void)borrow({0, address, 15, owner}), std::length_error);
+    EXPECT_THROW((void)borrow({0, address, SIZE_MAX, owner}), std::invalid_argument);
+}
 } // namespace didpix::tensor

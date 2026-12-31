@@ -29,6 +29,23 @@ void ResidentAffine(benchmark::State &state) {
     }
 }
 
+// Measure admission separately from inference. The producer is already idle.
+void BorrowDeviceInput(benchmark::State &state) {
+    if (tensor::cuda_devices().empty()) {
+        state.SkipWithError("CUDA device unavailable");
+        return;
+    }
+    const size_t bytes = state.range(0);
+    tensor::CudaPool pool(0, bytes);
+    auto owner = std::make_shared<tensor::CudaBuffer>(pool.allocate(tensor::DType::u8, {bytes}));
+    tensor::ExternalCuda region{0, owner->address(), bytes, owner};
+    bench::measure(state, 1, [&] {
+        auto buffer = tensor::CudaBuffer::borrow(region, tensor::DType::u8, {bytes}, nullptr);
+        return buffer.address() == region.address && !buffer.writable() && pool.used() == bytes;
+    });
+}
+
+BENCHMARK(BorrowDeviceInput)->Arg(1 << 24)->UseRealTime();
 BENCHMARK(ResidentAffine)->Arg(65536)->Arg(1048576)->UseRealTime();
 } // namespace
 } // namespace didpix::model

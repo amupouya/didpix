@@ -24,6 +24,9 @@ struct Plan {
             if (seen[index] || value.device() != gpu.device) {
                 throw std::invalid_argument("Repeated port or mismatched CUDA device");
             }
+            if (writer && !value.writable()) {
+                throw std::invalid_argument("Read-only CUDA output");
+            }
             seen[index] = true;
             const auto bytes =
                 match_bytes(declared[index], value.dtype(), value.layout().shape(), symbols);

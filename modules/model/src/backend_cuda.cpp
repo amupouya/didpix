@@ -42,6 +42,9 @@ void bind(Ort::IoBinding &binding, const Signature &signature, CudaOptions optio
         if (entry.index >= ports.size() || buffer.device() != options.device) {
             throw std::invalid_argument("Wrong CUDA device or port");
         }
+        if (writer && !buffer.writable()) {
+            throw std::invalid_argument("Read-only CUDA output");
+        }
         if (buffer.bytes() > options.io_bytes) {
             throw std::length_error("CUDA I/O budget exceeded");
         }
