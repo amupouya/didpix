@@ -17,6 +17,8 @@ struct CudaOptions {
     int device = 0;
     std::size_t arena_bytes = 1u << 30;
     std::size_t io_bytes = 1u << 28;
+    /// Explicitly permit ONNX Runtime to partition the graph. Recorded as cuda:N+cpu.
+    bool allow_cpu = false;
 };
 
 /// Borrow an already allocated GPU tensor for one synchronous call.
@@ -77,6 +79,6 @@ private:
 [[nodiscard]] std::optional<Backend> onnx_cpu();
 
 /// Empty in CPU-only builds. A requested GPU must exist. Unsupported graphs
-/// fail compilation instead of being partitioned onto a CPU provider.
+/// fail compilation unless the caller explicitly enables CPU partitioning.
 [[nodiscard]] std::optional<Backend> onnx_cuda(CudaOptions options = {});
 } // namespace didpix::model

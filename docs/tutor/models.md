@@ -68,8 +68,12 @@ dp::model::Session cuda_worker(const dp::model::Graph &graph,
 ```
 
 Reuse the worker across calls to `model::run` or `model::batch`. Selecting an
-unavailable device raises an error. Session creation fails if the graph needs
-CPU fallback. Choose `onnx_cpu()` explicitly to run such a model.
+unavailable device raises an error. By default `onnx_cuda()` rejects graphs that need CPU
+operators. To allow partitioning explicitly, use
+`onnx_cuda({.device = 0, .allow_cpu = true})`. The session reports
+`cuda:0+cpu`. This indicates permission to partition, without guaranteeing
+that every operator runs on the GPU. CUDA must still be available.
+Use `onnx_cpu()` for CPU-only execution.
 
 - `io_bytes` bounds all inputs and requested outputs together per call.
   [Batch execution](../../modules/model/tests/batch_cuda.cpp) counts shared inputs

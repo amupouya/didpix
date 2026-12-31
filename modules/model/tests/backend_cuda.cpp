@@ -56,5 +56,11 @@ TEST(CudaBackend, CpuOnlyScalerCannotFallBackSilently) {
     const Properties roles{{"y", "raw"}};
     ASSERT_NO_THROW((void)onnx_cpu()->compile(graph, artifact, roles));
     EXPECT_THROW((void)gpu->compile(graph, artifact, roles), std::runtime_error);
+    auto mixed = onnx_cuda({.allow_cpu = true});
+    ASSERT_TRUE(mixed);
+    EXPECT_EQ(mixed->profile().device, "cuda:0+cpu");
+    const auto worker = mixed->compile(graph, artifact, roles);
+    ASSERT_TRUE(worker->cuda());
+    EXPECT_TRUE(worker->cuda()->allow_cpu);
 }
 } // namespace didpix::model

@@ -179,7 +179,8 @@ Backend backend(std::optional<CudaOptions> gpu) {
     // Conservative preflight profile. ORT performs operator-specific validation.
     Profile profile{"ONNX Runtime",
                     Ort::GetVersionString(),
-                    gpu ? "cuda:" + std::to_string(gpu->device) : "cpu",
+                    gpu ? "cuda:" + std::to_string(gpu->device) + (gpu->allow_cpu ? "+cpu" : "")
+                        : "cpu",
                     10,
                     {{"", 22}, {"ai.onnx.ml", 5}},
                     {D::boolean, D::u8, D::i8, D::u16, D::i16, D::u32, D::i32, D::u64, D::i64,

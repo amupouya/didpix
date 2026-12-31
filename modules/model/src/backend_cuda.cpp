@@ -27,7 +27,9 @@ void enable(Ort::SessionOptions &config, CudaOptions options) {
     provider.arena_extend_strategy = 1; // Grow by the requested size.
     provider.cudnn_conv_algo_search = OrtCudnnConvAlgoSearchHeuristic;
     provider.do_copy_in_default_stream = 1;
-    config.AddConfigEntry("session.disable_cpu_ep_fallback", "1");
+    if (!options.allow_cpu) {
+        config.AddConfigEntry("session.disable_cpu_ep_fallback", "1");
+    }
     config.AppendExecutionProvider_CUDA(provider);
 }
 
