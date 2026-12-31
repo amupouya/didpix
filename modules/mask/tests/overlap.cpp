@@ -1,5 +1,6 @@
 #include <didpix/mask/overlap.hpp>
 #include <gtest/gtest.h>
+#include <array>
 #include <random>
 
 namespace {

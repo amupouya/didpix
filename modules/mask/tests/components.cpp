@@ -1,5 +1,6 @@
 #include <didpix/mask/components.hpp>
 #include <gtest/gtest.h>
+#include <array>
 #include <algorithm>
 #include <queue>
 #include <random>

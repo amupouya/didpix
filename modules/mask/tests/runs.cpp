@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <didpix/mask/runs.hpp>
 #include <gtest/gtest.h>
+#include <array>
 #include <random>
 
 namespace {

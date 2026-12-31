@@ -1,5 +1,6 @@
 #include <didpix/mask/dense.hpp>
 #include <gtest/gtest.h>
+#include <array>
 #include <vector>
 
 namespace {
