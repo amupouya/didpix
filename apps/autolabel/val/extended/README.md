@@ -99,3 +99,71 @@ collection had 48 regressions. Native replay reproduced all 74,317,824 mask
 decisions and all 5,885,952 point classes. Of 6,188 track observations, 332
 were anchors and 5,856 were propagated. The driver verified 225 gap stops.
 These observations do not establish superiority over an end-to-end annotation tool.
+
+## Direct SlimSAM and native tracking
+
+After collecting the reference evidence above, add
+[SDP and FRCNN detections](https://huggingface.co/datasets/trackbench/mot17/tree/8b0a3a906881b823d9060e62111276b1b7dfc20f/detections)
+to `build/val/inputs/extended`. Keep both Parquet basenames.
+The [detection manifest](detections.sha256) pins these two files.
+Build the three validation drivers. For a restricted component build,
+include `apps.autolabel` and `predict.track`.
+
+```sh
+cmake --build build/release --parallel 1 --target val_autolabel val_autolabel_extended val_autolabel_sam
+python val autolabel --extended --native cpu
+python val autolabel --extended --native replay
+```
+
+With a [CUDA build](../../../../docs/tutor/build.md), pass its directory
+via `--build` and select `--native hybrid` to allow CPU operators in SlimSAM.
+The default CUDA backend remains strict. Use the same build for replay.
+The paired report is in `build/val/autolabel/extended/native/report.html`.
+The original host-only comparison is preserved alongside it.
+
+### Model execution
+
+Prepare `predict::Sam` once with the two original FP32 sessions. Set the
+local refinement profile to the combined model digest, matching device,
+`slimsam-rgb-v1` preprocessing, `NCHW` input and click support.
+Use [Local::refine](sam.cpp) with source-space clicks and an RGB8 reader.
+A feature slot needs at least `predict::Sam::cache_bytes`. It retains the
+image and positional embeddings as one entry. Different image revisions
+and sizes invalidate reuse. Source and prompt generation checks reject
+stale requests. The existing dense guidance API is unchanged.
+
+The paired CUDA and CPU run used the same 379 source images and 1,134
+clicks as the reference. Two prepared sessions handled 379 image reads,
+379 encodes and 1,134 decodes. Mean source-space IoU at three clicks was
+83.664% in C++ and 83.788% in the host reference. Image resizing differs
+between OpenCV and Pillow. No claim of bitwise parity is made.
+
+### Tracking quality
+
+Use one `predict::Tracker` per stream and class. Supply chronological,
+source-space detections and call `cut()` at a discontinuity. A skipped
+frame, empty frame or tied best match cannot propagate an identity.
+The tracker retains only the previous frame. It computes pairwise IoU
+in linear scratch space. Pass verified associations to AutoLabel's
+`extend` for proposal generation. Saved external identities remain supported.
+
+We compared ten detector and threshold combinations on MOT17-04 and 09.
+The chosen SDP threshold of 0.4 maximized worst-scene recall with at least
+95% precision on both calibration sequences. Detection and association
+both change relative to the archived tracker. The native run consumes
+public detector outputs. It does not execute a pedestrian detector.
+
+| MOT17-02 on 600 frames | Precision | Recall | Matched | Identity switches / adjacent matches |
+| --- | ---: | ---: | ---: | ---: |
+| Archived BoT-SORT | 94.56% | 29.28% | 5,441 | 1 / 5,112 |
+| Native, all links | 91.74% | 48.25% | 8,965 | 97 / 7,813 |
+| Native, at least 12 consecutive observations | 98.31% | 40.11% | 7,453 | 12 / 6,962 |
+
+The 12-frame offline review policy was introduced after observing
+fragmentation on MOT17-02. It keeps whole qualifying tracks, including
+their anchors. Short tracks remain available in the unfiltered result.
+On the additional MOT17-11 holdout, the same policy reached 99.06%
+precision and 66.64% recall with 11 switches over 6,144 adjacent matches.
+On the MOT17-13 stress sequence it reached 98.62% precision and 33.63%
+recall with 21 switches over 3,741 adjacent matches. These diagnostic
+switch counts exclude gaps. They do not measure long-range identity recovery.

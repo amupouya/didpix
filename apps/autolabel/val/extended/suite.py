@@ -1,5 +1,6 @@
 """External AutoLabel validation. One collection can serve multiple native builds."""
 
+import subprocess
 from contextlib import chdir
 from pathlib import Path
 
@@ -63,3 +64,38 @@ def evaluate(driver, inputs, out):
     segment = driver.resolve()
     with chdir(out):
         return replay(segment, EVIDENCE, CHECKSUM)
+
+
+def native(driver, inputs, out, mode, data):
+    """Run new experiments only on explicit request. Replay consumes immutable click histories."""
+    import json
+
+    from scoring import check_paired, native_results
+
+    sam = driver.resolve().with_stem(driver.stem + "_sam")
+    app = driver.resolve().with_stem(driver.stem + "_extended")
+    src = (inputs / "extended").resolve()
+    if mode == "replay":
+        previous = json.loads((out / "native/results.json").read_text())
+        check_paired(out, previous)
+    else:
+        import association
+        import direct
+
+        check_inputs(src)
+        association.measure(app, src, out)
+        direct.measure(sam, src, out, mode == "hybrid")
+    measured = json.loads((out / "sam.json").read_text())
+    tracking = json.loads((out / "association.json").read_text())
+    if (
+        measured["driver"] != digest(sam)
+        or measured["history"] != digest(out / "clicks.txt")
+        or tracking["driver"] != digest(app)
+    ):
+        raise ValueError(
+            "Native driver or reference changed. Run --native cpu or --native hybrid again."
+        )
+    replayed = subprocess.check_output([app, "linked"], cwd=out, text=True).strip()
+    if replayed != tracking["checks"]:
+        raise ValueError("Track extensions changed")
+    native_results(out, measured, tracking, data)

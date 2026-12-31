@@ -28,6 +28,11 @@ def main():
         action="store_true",
         help="Request the CUDA provider during collection",
     )
+    parser.add_argument(
+        "--native",
+        choices=("cpu", "hybrid", "replay"),
+        help="Check direct native inference and association on extended evidence",
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
         "--extended",
@@ -50,6 +55,8 @@ def main():
     variant = args.variant or ""
     if variant == "extended":
         sys.path.insert(0, str(suites[args.app] / "extended"))
+    if args.native and (variant != "extended" or args.collect):
+        parser.error("--native requires existing --extended evidence without --collect")
     module = "holdout" if variant == "holdout" else "suite"
     if not (Path(sys.path[0]) / (module + ".py")).is_file():
         parser.error(f"No {variant} suite for this app")
@@ -73,11 +80,16 @@ def main():
     if args.collect:
         suite.collect(args.inputs, out, args.cuda)
     data = suite.evaluate(driver, args.inputs, out)
+    if args.native:
+        suite.native(driver, args.inputs, out, args.native, data)
     data.update(
         app=f"{args.app} {variant}".rstrip(),
         driver=digest(driver),
         evidence=digest(out / "evidence.json"),
     )
+    if args.native:
+        out = out / "native"
+        out.mkdir(exist_ok=True)
     save(out / "results.json", data)
     from report import render
 

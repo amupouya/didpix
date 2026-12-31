@@ -180,3 +180,90 @@ def evaluate(segment, files, checksum):
         ],
     }
     return data
+
+
+def track_metrics(counts):
+    tp = counts["tp"]
+    return {
+        "Precision": tp / (tp + counts["fp"]),
+        "Recall": tp / (tp + counts["fn"]),
+        "Correct": tp,
+        "Missed": counts["fn"],
+        "FP": counts["fp"],
+        "Switches": counts["switches"],
+        "Adjacent pairs": counts["consecutive"],
+    }
+
+
+def check_paired(out, previous):
+    expected = previous["paired_evidence"]
+    for name in ("association.json", "sam.json", "linked.txt"):
+        if expected[name] != digest(out / name):
+            raise ValueError(f"Native evidence changed: {name}")
+
+
+def native_results(out, measured, linked, data):
+    host = np.load(out / "iou.npy")
+    scores = np.asarray(measured["iou"])
+    if scores.shape != host.shape or not np.all((scores >= 0) & (scores <= 1)):
+        raise ValueError("Incomplete native mask history")
+    if measured["images"] != len(host) or measured["clicks"] != len(
+        np.loadtxt(out / "clicks.txt")
+    ):
+        raise ValueError("Unexpected native image or click count")
+    reference_tasks = data["tasks"]
+    data["tasks"] = {}
+    data["drivers"]["val_autolabel_sam"] = measured["driver"]
+    mode = "cuda:0+cpu" if measured["provider"] == "hybrid" else "cpu"
+    data["provider"] += f" · native SlimSAM {mode}"
+    data["native"]["sam"] = {k: v for k, v in measured.items() if k != "iou"}
+    data["native"]["linked"] = linked["checks"]
+    data["paired_evidence"] = {
+        name: digest(out / name)
+        for name in ("association.json", "sam.json", "linked.txt")
+    }
+    data["tasks"]["paired SlimSAM"] = task(
+        "Three clicks",
+        "Same 379 images and identical recorded clicks. The native path uses OpenCV bilinear resizing and the reference uses Pillow. Compare original-resolution masks.",
+        len(host),
+        {
+            name: {
+                "One click": float(iou[:, 0].mean()),
+                "Two clicks": float(iou[:, 1].mean()),
+                "Three clicks": float(iou[:, 2].mean()),
+            }
+            for name, iou in [(f"C++ {mode}", scores), ("Host reference", host)]
+        },
+        settings={
+            "Image reads": measured["images"],
+            "Encoder calls": measured["images"],
+            "Decoder calls": measured["clicks"],
+        },
+    )
+    archived = json.loads((out / "track.json").read_text())
+    data["calibration"] = linked["winner"]
+    for seq, rows in linked["sequences"].items():
+        methods = (
+            {"Archived BoT-SORT": track_metrics(archived)} if seq == "MOT17-02" else {}
+        )
+        for label, key in [
+            ("Native · all links", "raw"),
+            ("Native · ≥12 frames", "confirmed"),
+        ]:
+            methods[label] = track_metrics(rows[key])
+        data["tasks"][seq + " pedestrian tracks"] = task(
+            "Recall",
+            "Native reciprocal IoU association on public detections. Short tracks remain available for review. Switches count adjacent matched observations only. Detector selection used MOT17-04 and 09.",
+            rows["raw"]["frames"],
+            methods,
+            fit=1575,
+            settings={"Detector threshold": linked["winner"]["threshold"]},
+        )
+    data["tasks"].update(reference_tasks)
+    data["limitations"] = [
+        "CLIP features and the original SlimSAM reference are collected on the host. Native SlimSAM runs both original ONNX graphs directly with the recorded clicks.",
+        "The association comparison changes both detector evidence and association. There is no live detector in these MOT17 tests. These are diagnostic counts, not official MOTChallenge results.",
+        "MOT17-02 was previously inspected, MOT17-13 was used for stress testing and MOT17-11 is an additional holdout. The 12-frame review filter is an offline policy.",
+        "The 3D model assumes aligned objects and known categories.",
+        linked["checks"],
+    ]

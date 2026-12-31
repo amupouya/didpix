@@ -28,26 +28,41 @@ def match(iou):
     return i[mask], j[mask]
 
 
-def measure(src):
+def references(src, sequence):
     rows = pq.read_table(
         str(src / "boxes.parquet"),
-        filters=[("sequence", "=", "MOT17-02")],
+        filters=[("sequence", "=", sequence)],
         use_threads=False,
     ).to_pylist()
-    frames = [[] for _ in range(600)]
+    frames = [[] for _ in range(1 + max(r["frame"] for r in rows))]
     for row in rows:
         frames[row["frame"]].append(row)
+    return frames
+
+
+def measure(src):
+    frames = references(src, "MOT17-02")
     data = np.loadtxt(str(src / "MOT17-02-FRCNN.txt"), delimiter=",")
     assert np.isfinite(data).all() and (data[:, 4:6] > 0).all()
     assert data[:, 0].min() == 1 and data[:, 0].max() == 600
     assert len(np.unique(data[:, :2], axis=0)) == len(data)
+    summary = score(frames, data)
+    print(summary)
+    Path("track.json").write_text(json.dumps(summary))
+    write_tracks(Path("tracks.txt"), frames, data)
+
+
+def score(frames, data):
     last = {}
     previous = []
     serial = 0
     switches = 0
     tp = fp = fn = switch = ignored = pairs = 0
+    if np.any(np.diff(data[:, 0]) < 0) or data[0, 0] < 1 or data[-1, 0] > len(frames):
+        raise ValueError("Invalid tracking frame order")
+    offsets = data[:, 0].searchsorted(np.arange(1, len(frames) + 2))
     for f, group in enumerate(frames):
-        pred = data[data[:, 0] == f + 1]
+        pred = data[offsets[f] : offsets[f + 1]]
         # Reassociate the exact same boxes using only the preceding frame.
         ids = np.arange(serial, serial + len(pred))
         serial += len(pred)
@@ -89,11 +104,14 @@ def measure(src):
         "switches": switch,
         "iou_switches": switches,
     }
-    print(summary)
-    Path("track.json").write_text(json.dumps(summary))
-    with open("tracks.txt", "w") as out:
-        for ident in np.unique(data[:, 1]):
-            group = data[data[:, 1] == ident]
+    return summary
+
+
+def write_tracks(path, frames, data):
+    with path.open("w") as out:
+        ordered = data[data[:, 1].argsort(kind="stable")]
+        for group in np.split(ordered, np.flatnonzero(np.diff(ordered[:, 1])) + 1):
+            ident = group[0, 1]
             print(int(ident), len(group), file=out)
             for frame, _, x, y, w, h in group[:, :6]:
                 f = int(frame) - 1

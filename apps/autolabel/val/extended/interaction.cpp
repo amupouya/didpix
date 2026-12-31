@@ -1,6 +1,7 @@
 /// @file Check host-supplied clicks and temporal associations against native state.
 #include <didpix/apps/autolabel/prompt.hpp>
 #include <didpix/apps/autolabel/track.hpp>
+#include <didpix/predict/track.hpp>
 #include "../../tests/fixture.hpp"
 
 #include <fstream>
@@ -87,13 +88,31 @@ void prompts() {
     std::cout << images << " images, " << clicks << " clicks\n";
 }
 
-void tracks() {
+/// Link boxes in frame order without access to the ground truth or archived identities.
+void link_frames() {
+    predict::Tracker tracker;
+    size_t count;
+    uint64_t frame;
+    while (std::cin >> std::ws && std::cin.peek() != EOF) {
+        require(bool(std::cin >> frame >> count) && count <= 4096);
+        std::vector<geo::XYXY> boxes(count);
+        for (auto &b : boxes) {
+            require(bool(std::cin >> b.x1 >> b.y1 >> b.x2 >> b.y2));
+        }
+        for (auto id : tracker.update(frame, boxes)) {
+            std::cout << id << '\n';
+        }
+    }
+    require(std::cin.eof() && bool(std::cout));
+}
+
+void tracks(const char *file) {
     auto t = app::test::ticket();
     t.profile = std::make_shared<const app::Profile>(app::test::spec(app::Task::track),
                                                      *app::test::schema());
     t.pin.context.target = ann::ObjectKey{5, 1};
     t.pin.source.subject.object = data::Focus{4, {5, 1}};
-    std::ifstream in("tracks.txt");
+    std::ifstream in(file);
     size_t anchors = 0, accepted = 0, gaps = 0;
     uint64_t id;
     size_t count;

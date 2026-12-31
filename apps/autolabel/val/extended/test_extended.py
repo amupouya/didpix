@@ -6,15 +6,30 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
+from association import persistent, select
 from clicks import deepest
 from common import digest, save
 from parts import bins
-from scoring import check_equal, evaluate, part_metrics
+from scoring import check_equal, check_paired, evaluate, part_metrics
 from tracks import match, overlap
 from zero import unit
 
 
 class Metrics(unittest.TestCase):
+    def test_detector_choice_requires_both_scenes_to_meet_precision(self):
+        sparse = {"precision": [0.98, 0.96], "recall": [0.55, 0.59]}
+        dense = {"precision": [0.99, 0.98], "recall": [0.7, 0.6]}
+        unsafe = {"precision": [0.99, 0.94], "recall": [0.93, 0.98]}
+        self.assertIs(select([sparse, unsafe, dense]), dense)
+        with self.assertRaises(ValueError):
+            select([unsafe])
+
+    def test_offline_confirmation_retains_the_original_anchor(self):
+        data = np.array([[1, 1], [1, 2], [2, 1], [3, 1], [3, 3]])
+        np.testing.assert_array_equal(persistent(data, 3), [[1, 1], [2, 1], [3, 1]])
+        with self.assertRaises(ValueError):
+            persistent(np.array([[0, 1000000000]]), 2)
+
     def test_assignment_uses_cardinality_before_overlap(self):
         # Greedily taking the largest IoU leaves one object unmatched.
         i, j = match(np.array([[0.99, 0.5], [0.5, 0.49]]))
@@ -52,6 +67,19 @@ class Metrics(unittest.TestCase):
         for wrong in (np.array([[1, 2]]), np.array([1, 3])):
             with self.assertRaises(ValueError):
                 check_equal(wrong, np.array([1, 2]))
+
+    def test_paired_replay_rejects_replaced_native_scores(self):
+        with TemporaryDirectory() as work:
+            folder = Path(work)
+            hashes = {}
+            for name in ("association.json", "sam.json", "linked.txt"):
+                (folder / name).write_bytes(b"observed")
+                hashes[name] = digest(folder / name)
+            previous = {"paired_evidence": hashes}
+            check_paired(folder, previous)
+            (folder / "sam.json").write_bytes(b"modified")
+            with self.assertRaisesRegex(ValueError, "Native evidence changed"):
+                check_paired(folder, previous)
 
     def test_tampering_stops_before_native_execution(self):
         with TemporaryDirectory() as work, chdir(work):

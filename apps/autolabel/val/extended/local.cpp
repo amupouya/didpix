@@ -9,7 +9,8 @@
 #include <iostream>
 
 void prompts();
-void tracks();
+void tracks(const char *file);
+void link_frames();
 
 namespace {
 using namespace didpix;
@@ -132,9 +133,13 @@ int main(int argc, char **argv) {
         } else if (mode == "clicks") {
             prompts();
         } else if (mode == "tracks") {
-            tracks();
+            tracks("tracks.txt");
+        } else if (mode == "link") {
+            link_frames();
+        } else if (mode == "linked") {
+            tracks("linked.txt");
         } else {
-            throw std::invalid_argument("Expected zero, parts, clicks or tracks");
+            throw std::invalid_argument("Expected zero, parts, clicks, tracks, link or linked");
         }
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';
