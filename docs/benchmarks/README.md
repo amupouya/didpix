@@ -2,6 +2,13 @@
 
 [Home](../../README.md) · [Tutorial](../tutor/README.md) · [Run locally](../../benches/README.md) · [Method](#method)
 
+## Benchmark application
+
+[Model and workflow measurements](apps/benchmark.md) · 12 families ·
+30 CUDA-enabled scenarios · 12 CPU kernels and an optional resident CUDA case.
+The report covers paired ONNX Runtime calls, A/A controls, interactive
+segmentation, point clouds, video, memory and interrupted work.
+
 ## AutoLabel
 
 [AutoLabel report](apps/autolabel.md) · 13 source pairs · 22 Release cases ·
