@@ -5,6 +5,7 @@
 
 #include <didpix/fmt/ids.hpp>
 #include <didpix/fmt/loss.hpp>
+#include <didpix/fmt/sidecar.hpp>
 
 namespace didpix::apps::converter {
 
@@ -14,13 +15,7 @@ struct Label {
 };
 
 /// One entry per physical label row, including the original category after a merge.
-struct Link {
-    ann::ObjectKey object;
-    ann::ClassId source;
-    std::optional<ann::ClassId> target;
-    std::optional<std::uint64_t> index;
-    bool operator==(const Link &) const = default;
-};
+using Link = fmt::sidecar::Row;
 
 struct Bindings {
     std::vector<Link> rows;

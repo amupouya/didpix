@@ -23,6 +23,15 @@ for each workflow.
 5. [Converter](../../apps/README.md#converter) maps categories and reports
    representation loss. Verify staged output by reopening it before publication.
 
+For a [local conversion](../../apps/converter/tests/local.cpp), call
+`run_local(plans, manifest, mapping, directory, options)` with a fresh path
+under an existing parent. Keep exclusive access until publication. A request
+for `val/14.txt` produces `labels/val/14.txt` and `identity/val/14.txt.json`.
+Both files count toward `options.bytes`. The returned `Batch::bytes` counts
+label bytes only. Publish only after `passed()` and a final version check.
+On failure, discard the directory created for this run. An existing directory
+is never reused.
+
 ## Explain a missing detection
 
 Start in [Evaluator](../../apps/README.md#evaluator). Keep the prediction

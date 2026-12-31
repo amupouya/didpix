@@ -23,6 +23,17 @@ adapter. Host decoding works with results from either execution provider.
 A device-resident result needs an explicit download before host processing.
 No prediction modifies a human annotation.
 
+## Reuse a detector across batches
+
+Create the session and [worker](../../modules/predict/include/didpix/predict/run.hpp)
+once. Keep the session alive for the lifetime of the worker. Use one
+`didpix::predict::Workspace` per execution lane and call
+`didpix::predict::run_with(workspace, worker, requests, budget)` for each
+batch. The workspace reuses input storage when shape and type match.
+Each call checks its own budget. Setting `budget.capture` transfers the raw
+tensors to the returned trace, so the next call needs fresh input storage.
+Use `run` for a single dispatch.
+
 ## Interactive masks and tracking
 
 Pass prepared encoder and decoder sessions to [Sam](../../modules/predict/include/didpix/predict/sam.hpp).

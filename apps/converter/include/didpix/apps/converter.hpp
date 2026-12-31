@@ -11,3 +11,4 @@
 #include <didpix/apps/converter/stage.hpp>
 #include <didpix/apps/converter/verify.hpp>
 #include <didpix/apps/converter/batch.hpp>
+#include <didpix/apps/converter/local.hpp>

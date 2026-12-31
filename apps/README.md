@@ -113,6 +113,7 @@ cvt::Plan preview(didpix::io::Reader input) {
 | [Staging](converter/include/didpix/apps/converter/stage.hpp) | Save both the temporary label bytes and the supplied sidecar. Copy borrowed values before returning. Throw on storage failure. |
 | [Verification](converter/include/didpix/apps/converter/verify.hpp) | Reopen both artifacts. A pixel tolerance applies only to box edges. Class, image, row count and object identity checks remain exact. |
 | [Batches](converter/include/didpix/apps/converter/batch.hpp) | Call `preflight` for aggregate losses before approval. `run` checks the whole ordered manifest, stages each image and verifies after the final write. |
+| [Local files](converter/include/didpix/apps/converter/local.hpp) | Use `run_local` with a new directory under a trusted parent. `verify_local` checks the JSON row map against the plan before measuring label errors. |
 
 Use immutable versions for the source, selection, class mapping, destination
 resources, prepared values and sidecar. The host supplies the complete
@@ -484,7 +485,7 @@ int main() {
 | [Labels](augmentor/include/didpix/apps/augmentor/labels.hpp) | Measure visibility, size and clipping, preserving source witnesses and disconnected paths. |
 | [Policy](augmentor/include/didpix/apps/augmentor/policy.hpp) | Reapply a versioned annotation policy to the same evidence. |
 | [Report](augmentor/include/didpix/apps/augmentor/report.hpp) | Explain losses by object, class, original area, grid position, operation and seed. |
-| [Batch](augmentor/include/didpix/apps/augmentor/batch.hpp) | Stream the original and derived data in source and variation order, with limits and cancellation. |
+| [Batch](augmentor/include/didpix/apps/augmentor/batch.hpp) | Use `batch` for borrowed pixels during a callback. Use `collect` for owned products in source and variation order. Set the combined pixel limit separately from scratch space and per-variation label limits. |
 | [Spatial](augmentor/include/didpix/apps/augmentor/spatial.hpp) | Apply a resolved physical pose to points and annotations, and adjust camera poses and intrinsics. |
 | [Dropout](augmentor/include/didpix/apps/augmentor/dropout.hpp) | Separate missing observations from removed sensors. Preserve sparse point identities through density changes. |
 | [Synthetic](augmentor/include/didpix/apps/augmentor/synthetic.hpp) | Produce calibration markers or deterministic occlusions and reject real holdout destinations. |

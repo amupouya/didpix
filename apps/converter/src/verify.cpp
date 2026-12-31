@@ -1,4 +1,4 @@
-#include <didpix/apps/converter/verify.hpp>
+#include "readback.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -25,6 +25,15 @@ bool Verification::passed() const noexcept {
 
 Verification verify(const Plan &plan, const Mapping &mapping, const Artifact &actual,
                     double tolerance, const fmt::yolo_txt::Limits &limits) {
+    const auto &expected = detail::verify_inputs(plan, mapping, tolerance, limits);
+    if (!same(expected, actual.identity)) {
+        return {};
+    }
+    return detail::verify_rows(plan, mapping, actual.labels, tolerance, limits);
+}
+
+const Sidecar &detail::verify_inputs(const Plan &plan, const Mapping &mapping, double tolerance,
+                                     const fmt::yolo_txt::Limits &limits) {
     const auto &expected = plan.preview().identity();
     plan.require(expected.request);
     if (mapping.revision() != expected.request.key.mapping || !std::isfinite(tolerance) ||
@@ -34,13 +43,14 @@ Verification verify(const Plan &plan, const Mapping &mapping, const Artifact &ac
     if (limits.stop.stop_requested()) {
         throw data::Cancelled();
     }
+    return expected;
+}
+
+Verification detail::verify_rows(const Plan &plan, const Mapping &mapping, const io::Reader &labels,
+                                 double tolerance, const fmt::yolo_txt::Limits &limits) {
+    const auto &expected = plan.preview().identity();
     Verification result;
-    result.identity = same(expected, actual.identity);
-    // Without a verified join, assigning geometric differences to objects
-    // would misattribute errors to unrelated annotations.
-    if (!result.identity) {
-        return result;
-    }
+    result.identity = true;
     size_t row = 0;
     const auto extent = geo::Size2{double(expected.width), double(expected.height)};
     const auto boxes = plan.preview().boxes();
@@ -66,7 +76,7 @@ Verification verify(const Plan &plan, const Mapping &mapping, const Artifact &ac
             }
         }
     };
-    result.syntax = fmt::yolo_txt::scan(actual.labels, {}, 512, inspect, limits);
+    result.syntax = fmt::yolo_txt::scan(labels, {}, 512, inspect, limits);
     result.missing = boxes.size() - row;
     // A rejected row can shift every subsequent association. Do not retain
     // object-level witnesses from a positional join that cannot be trusted.

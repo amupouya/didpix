@@ -30,3 +30,9 @@ choose which end to drop when the queue or byte budget fills. Receipts retain
 the submitted ID and time. The logical byte budget covers planned storage,
 identity copies and trace data. Account separately for provider allocations
 and outputs retained beyond the callback.
+
+[Plan::retained()](../../modules/pipe/include/didpix/pipe/plan.hpp) counts
+the declared output payload once per shared stage buffer. A small terminal
+output releases an oversized intermediate slot before writing its result.
+For dynamic shapes, budget for the declared maximum even when the actual
+output is smaller. Allocator overhead is outside this count.

@@ -1,4 +1,4 @@
-#include <didpix/apps/converter/batch.hpp>
+#include "readback.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -76,6 +76,16 @@ Batch run(std::span<const Plan> plans, std::span<const Request> manifest, const 
     if (!store || !reopen) {
         throw std::invalid_argument("Missing batch storage or reader");
     }
+    auto check = [&](const Plan &plan, const Mapping &map, double tolerance,
+                     const fmt::yolo_txt::Limits &limits) {
+        return verify(plan, map, reopen(plan.preview().identity().request), tolerance, limits);
+    };
+    return detail::run_batch(plans, manifest, mapping, store, check, options);
+}
+
+Batch detail::run_batch(std::span<const Plan> plans, std::span<const Request> manifest,
+                        const Mapping &mapping, const Store &store, const Readback &readback,
+                        const BatchOptions &options) {
     auto review = preflight(plans, manifest, mapping, options);
     if (!review.ready()) {
         throw std::logic_error("Unapproved or incomplete selection");
@@ -94,8 +104,7 @@ Batch run(std::span<const Plan> plans, std::span<const Request> manifest, const 
     }
     for (size_t i = 0; i < plans.size(); ++i) {
         limits.check();
-        auto artifact = reopen(manifest[i]);
-        auto check = verify(plans[i], mapping, artifact, options.tolerance, codec);
+        auto check = readback(plans[i], mapping, options.tolerance, codec);
         result.max_pixels = std::max(result.max_pixels, check.max_pixels);
         if (!check.passed()) {
             result.failed = i;
