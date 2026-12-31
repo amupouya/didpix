@@ -22,6 +22,7 @@ if(DIDPIX_BUILD_TESTS)
     add_subdirectory(tests/fmt)
     add_subdirectory(tests/media)
     add_subdirectory(tests/inference)
+    add_subdirectory(tests/autolabel)
 endif()
 
 if(DIDPIX_BUILD_BENCHES)
