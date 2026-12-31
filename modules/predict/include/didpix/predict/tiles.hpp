@@ -35,6 +35,7 @@ size_t dispatch(const predict::Worker &worker, size_t total, Prepare prepare, Re
     if (!budget.items) {
         throw std::invalid_argument("Invalid batch capacity");
     }
+    Workspace workspace;
     std::vector<predict::Request> batch;
     batch.reserve(std::min(total, budget.items));
     size_t done = 0;
@@ -44,7 +45,8 @@ size_t dispatch(const predict::Worker &worker, size_t total, Prepare prepare, Re
         if (batch.size() < count || batch.size() > budget.items) {
             throw std::invalid_argument("Invalid prepared batch size");
         }
-        receive(done, predict::run(worker, std::span(batch).first(count), budget, stop));
+        receive(done,
+                predict::run_with(workspace, worker, std::span(batch).first(count), budget, stop));
         done += count;
     }
     return done;

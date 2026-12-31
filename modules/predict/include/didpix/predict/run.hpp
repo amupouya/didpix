@@ -7,6 +7,7 @@
 #include <didpix/predict/map.hpp>
 #include <didpix/pipe/image.hpp>
 #include <didpix/tensor/compare.hpp>
+#include <atomic>
 #include <chrono>
 
 namespace didpix::predict {
@@ -103,6 +104,21 @@ struct Budget {
     size_t items = 64, workspace = 1u << 28, output = 1u << 28;
     bool capture = false;
 };
+
+/// One execution lane. Reuse an exact input allocation across successive
+/// batches. The worker, source images and delivered results are never retained.
+class Workspace {
+    friend Execution run_with(Workspace &, const Worker &, std::span<const Request>, Budget,
+                              std::stop_token);
+    std::atomic_flag active_{};
+    std::optional<tensor::Tensor> pixels_;
+};
+
+/// Capture transfers ownership out of the workspace. A failed pack never
+/// reaches the model and a subsequent call overwrites the entire input.
+[[nodiscard]] Execution run_with(Workspace &workspace, const Worker &worker,
+                                 std::span<const Request> batch, Budget budget = {},
+                                 std::stop_token stop = {});
 
 /// One synchronous dispatch. The workspace covers the final typed input and
 /// at most one reusable resize buffer. Raw capture moves existing storage.

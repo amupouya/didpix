@@ -82,6 +82,36 @@ TEST(QuantizedRun, ChannelFirstInputAndFieldFirstOutputUseIndependentScales) {
     EXPECT_EQ(session.history().inferences, 1u);
 }
 
+TEST_F(Run, WorkspaceRechecksLimitsAndNeverReusesCapturedPixels) {
+    Worker worker(*session, recipe, schema);
+    Workspace workspace;
+    auto first = run_with(workspace, worker, {&item, 1});
+    ASSERT_EQ(first.images.at(0).regions.size(), 1u);
+    EXPECT_THROW((void)run_with(workspace, worker, {&item, 1}, {.workspace = 23}),
+                 std::length_error);
+    std::stop_source stop;
+    stop.request_stop();
+    EXPECT_THROW((void)run_with(workspace, worker, {&item, 1}, {}, stop.get_token()),
+                 std::runtime_error);
+    EXPECT_EQ(session->history().inferences, 1u);
+
+    bytes[4] = 0;
+    auto negative = run_with(workspace, worker, {&item, 1}, {.workspace = 24, .capture = true});
+    ASSERT_TRUE(negative.trace);
+    EXPECT_TRUE(negative.images.at(0).regions.empty());
+    bytes[4] = 1;
+    auto pair = std::array{item, Request{5, {11, 9}, image}};
+    EXPECT_THROW((void)run_with(workspace, worker, pair, {.workspace = 47}), std::length_error);
+    EXPECT_EQ(run_with(workspace, worker, pair, {.workspace = 48}).images.size(), 2u);
+    auto tail = run_with(workspace, worker, {&item, 1}, {.workspace = 24, .capture = true});
+    ASSERT_TRUE(tail.trace);
+    EXPECT_EQ(tail.images.at(0).regions.at(0).score.value, .5);
+    const std::array<float, 6> expected{0, 0, 2, 1, 0, 0};
+    EXPECT_TRUE(std::ranges::equal(negative.trace->input.read().flat(),
+                                   std::as_bytes(std::span(expected))));
+    EXPECT_EQ(session->history().inferences, 4u);
+}
+
 TEST_F(Run, OneDispatchKeepsNegativeImagesAndOptionalBoundaries) {
     Worker w(*session, recipe, schema);
     auto negative = bytes;

@@ -208,8 +208,25 @@ Difference difference(const Trace &a, const Trace &b, bool output, Tolerance tol
                            (output ? b.output : b.input).read(), tolerance, stop);
 }
 
-Execution run(const Worker &w, std::span<const Request> batch, Budget budget,
-              std::stop_token stop) {
+namespace {
+
+tensor::View bind_input(std::optional<tensor::Tensor> &slot, Type type, tensor::Shape dimensions,
+                        size_t limit) {
+    if (slot) {
+        auto view = slot->read();
+        if (view.dtype() == type && view.layout().shape() == dimensions) {
+            if (view.storage().size() > limit) {
+                throw std::length_error("Detector input exceeds workspace limit");
+            }
+            return view;
+        }
+    }
+    // emplace retires the previous shape before allocating the next one.
+    return slot.emplace(type, std::move(dimensions), limit).read();
+}
+
+Execution execute(std::optional<tensor::Tensor> &pixels, const Worker &w,
+                  std::span<const Request> batch, Budget budget, std::stop_token stop) {
     if (batch.empty() || batch.size() > budget.items) {
         throw std::length_error("Invalid detector batch size");
     }
@@ -218,8 +235,8 @@ Execution run(const Worker &w, std::span<const Request> batch, Budget budget,
     auto &session = w.session();
     const auto &r = w.recipe();
     const auto &input = session.signature().inputs().front();
-    tensor::Tensor pixels(*input.dtype, shape(r, batch.size()), budget.workspace);
-    const model::Input binding{input.name, pixels.read()};
+    const model::Input binding{
+        input.name, bind_input(pixels, *input.dtype, shape(r, batch.size()), budget.workspace)};
     model::Invocation call(session, {&binding, 1}, {}, {budget.workspace, budget.output, stop});
     const auto &resolved = call.outputs().front().shape;
     if (resolved.empty() || resolved.front() != batch.size()) {
@@ -229,7 +246,7 @@ Execution run(const Worker &w, std::span<const Request> batch, Budget budget,
         q && q->axis && resolved.at(tensor::axis(*q->axis, resolved.size())) != q->scales.size()) {
         throw std::invalid_argument("Output quantization does not match model axes");
     }
-    auto ready = prepare(r, batch, budget.workspace, pixels.write(), stop);
+    auto ready = prepare(r, batch, budget.workspace, pixels->write(), stop);
     const auto dispatch = Clock::now();
     auto result = call.execute();
     const auto finish = Clock::now();
@@ -241,9 +258,32 @@ Execution run(const Worker &w, std::span<const Request> batch, Budget budget,
     Execution out{std::move(ready.predictions), dispatch - begin, finish - dispatch,
                   Clock::now() - finish, result.cold};
     if (budget.capture) {
-        out.trace.emplace(std::move(pixels),
+        out.trace.emplace(std::move(*pixels),
                           std::move(std::get<tensor::Tensor>(result.outputs.front().data)));
+        pixels.reset();
     }
     return out;
+}
+} // namespace
+
+Execution run(const Worker &worker, std::span<const Request> batch, Budget budget,
+              std::stop_token stop) {
+    std::optional<tensor::Tensor> pixels;
+    return execute(pixels, worker, batch, budget, stop);
+}
+
+Execution run_with(Workspace &workspace, const Worker &worker, std::span<const Request> batch,
+                   Budget budget, std::stop_token stop) {
+    if (workspace.active_.test_and_set(std::memory_order_acquire)) {
+        throw std::logic_error("Detector workspace is busy");
+    }
+
+    struct Release {
+        std::atomic_flag &active;
+
+        ~Release() { active.clear(std::memory_order_release); }
+    } release{workspace.active_};
+
+    return execute(workspace.pixels_, worker, batch, budget, stop);
 }
 } // namespace didpix::predict
