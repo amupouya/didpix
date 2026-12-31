@@ -1,6 +1,6 @@
 # Build and test the library
 
-[Tutorial](README.md) · [Benchmark reports](../benchmarks/README.md)
+[Install](install.md) · [CMake targets](components.md) · [Tutorial](README.md) · [Benchmark reports](../benchmarks/README.md)
 
 For the full build, install the OpenCV 4 C++ development files for `core` and
 `imgproc`. If CMake cannot find them, pass `-DOpenCV_DIR=/path/to/opencv4`

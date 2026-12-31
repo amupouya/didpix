@@ -97,3 +97,35 @@ baseline. Start with one changing axis. Record every real batch size, including
 the tail. Check output parity on a separate pass. When the model itself changes,
 attach quality measurements from the same evaluation protocol. Read the
 reported exclusions, dropped requests and uncertainty before choosing a device.
+
+## Resume a fixed review budget
+
+1. Use [split locks](../../apps/splitter/tests/locks.cpp) to exclude the
+   holdout, then [group](../../apps/splitter/tests/groups.cpp) related captures.
+2. Set a [budget](../../apps/review/tests/budget.cpp) before ranking.
+   Keep the randomly sampled audit separate from the [ranked queue](../../apps/review/tests/queue.cpp).
+3. Store the [resume state](../../apps/review/tests/resume.cpp) with the
+   source revision. Reject stale entries on return. Compare confirmed
+   issues at [equal cost](../../apps/review/tests/stats.cpp), including time
+   spent on deferred decisions.
+
+## Correct a synchronized scene
+
+Pair observations using [sensor time](../../modules/scene/tests/sync.cpp)
+and the [calibration](../../modules/scene/tests/calib.cpp) valid at that
+instant. Keep source point IDs, coordinate frame and units with the proposal.
+Inspect [linked views](../../apps/annotator/tests/spatial.cpp) before applying
+a correction. Preserve [manual keyframes](../../apps/annotator/tests/track.cpp)
+and review visibility separately for each camera. Use the same
+[observations and protocol](../../apps/evaluator/tests/detect.cpp) when
+comparing the corrected and original cuboids.
+
+## Extend a split without leaking identities
+
+Follow [lineage](../../modules/data/tests/lineage.cpp) for each new sweep,
+crop or augmented copy and retain its original group. Submit the existing
+assignments and locks to [Splitter](../../apps/splitter/tests/allocate.cpp).
+If an incoming group spans conflicting locked splits, show the
+[conflict report](../../apps/splitter/tests/report.cpp) and keep the prior
+version. Validate the [resulting split](../../modules/data/tests/split.cpp)
+before publishing a new revision.

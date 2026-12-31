@@ -1,6 +1,6 @@
 # Learn DidPix
 
-[Home](../../README.md) · [Benchmarks](../benchmarks/README.md) · [C++ workflows](../../apps/README.md)
+[Install](install.md) · [CMake targets](components.md) · [Home](../../README.md) · [Benchmarks](../benchmarks/README.md) · [C++ workflows](../../apps/README.md)
 
 Start with one target. The first example requires only CMake and a C++20
 compiler. Each subsequent lesson names the component to link. The library

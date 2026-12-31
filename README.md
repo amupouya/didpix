@@ -8,13 +8,14 @@
 <h1 align="center">DidPix</h1>
 <p align="center">C++ tools for computer vision data, from pixel buffers to 3D annotations.</p>
 <p align="center">
-  <a href="https://github.com/amupouya/didpix/tree/dev"><img alt="Status: dev" src="https://img.shields.io/badge/status-dev-00a880"></a>
+  <a href="https://github.com/amupouya/didpix/tree/main"><img alt="Status: dev" src="https://img.shields.io/badge/status-dev-00a880"></a>
   <img alt="C++20" src="https://img.shields.io/badge/C%2B%2B-20-2867ac">
   <a href="CMakeLists.txt"><img alt="CMake 3.25 or newer" src="https://img.shields.io/badge/CMake-3.25%2B-45556c"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-00a880"></a>
 </p>
 
 <p align="center">
+  <a href="docs/tutor/install.md">Installation</a> ·
   <a href="docs/tutor/README.md">Tutorial</a> ·
   <a href="docs/tutor/modules.md">Modules</a> ·
   <a href="apps/README.md">Workflows</a> ·
@@ -27,7 +28,34 @@ models and evaluating predictions. Link one operation or compose a workflow
 from **16 modules** and **16 application libraries**. Your program controls
 storage, display and publication.
 
+## Install
+
+Start with CMake 3.25+ and a C++20 compiler. The portable preset builds 27
+targets for buffers, I/O, tensors, geometry and masks without external SDKs.
+
+```sh
+git clone https://github.com/amupouya/didpix.git
+cd didpix
+cmake --preset portable
+cmake --build --preset portable --parallel 2
+cmake --install build/portable --config Release --prefix build/sdk
+```
+
+[Run the example](docs/tutor/install.md) or [select more components](docs/tutor/components.md).
+Image processing, codecs, ONNX Runtime, CUDA and the app libraries have
+[separate build options](docs/tutor/build.md).
+
 ## Quickstart
+
+Pass the absolute SDK prefix to CMake using `CMAKE_PREFIX_PATH`.
+In your [CMake project](examples/clip/CMakeLists.txt), request the component
+you use.
+
+```cmake
+find_package(DidPix CONFIG REQUIRED COMPONENTS geo.boxes)
+add_executable(clip main.cpp)
+target_link_libraries(clip PRIVATE didpix::geo.boxes)
+```
 
 Clip a box to an image and measure how much of the original box remains.
 
@@ -42,8 +70,8 @@ int main() {
 }
 ```
 
-[Build the example](docs/tutor/start.md) with CMake 3.25+ and link
-`didpix::geo.boxes`. This target only needs a C++20 compiler and CMake.
+The [standalone example](examples/clip/main.cpp) prints **Visible fraction: 0.75**.
+See [the first lesson](docs/tutor/start.md) for the calculation.
 
 ## Explore
 
@@ -58,4 +86,4 @@ int main() {
 ## Project
 
 Development version · [Contributing](docs/tutor/build.md#contributing) ·
-[MIT license](LICENSE). Optional dependencies retain their own licenses.
+[MIT license](LICENSE). See [third-party notices](THIRD_PARTY.md) for optional dependencies.

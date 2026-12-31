@@ -22,3 +22,18 @@ adapter. Tokenization and model-specific prompt encoding belong to the
 adapter. Host decoding works with results from either execution provider.
 A device-resident result needs an explicit download before host processing.
 No prediction modifies a human annotation.
+
+## Interactive masks and tracking
+
+Pass prepared encoder and decoder sessions to [Sam](../../modules/predict/include/didpix/predict/sam.hpp).
+Encode the source image once, then reuse the embedding while its source,
+crop, preprocessing and model stay unchanged. Supply clicks in **source
+pixels**. The [mapping tests](../../modules/predict/tests/sam.cpp) show how
+to account for the rounded canvas. A changed source invalidates the cache.
+
+Use one [Tracker](../../modules/predict/include/didpix/predict/track.hpp)
+per stream and class. Feed boxes in source coordinates in increasing frame
+order. A gap breaks continuity. A tie yields new IDs, and a scene cut
+requires an explicit reset with `cut()`. Treat these IDs as suggestions
+until reviewed. See the [failure cases](../../modules/predict/tests/track.cpp)
+and [real model validation](../../apps/autolabel/val/extended/README.md).

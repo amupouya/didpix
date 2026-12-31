@@ -1,6 +1,6 @@
 # Clip a box in C++
 
-[Tutorial](README.md) · [Benchmark reports](../benchmarks/README.md)
+[Install](install.md) · [CMake targets](components.md) · [Tutorial](README.md) · [Benchmark reports](../benchmarks/README.md)
 
 With CMake 3.25 or newer and a C++20 compiler, build the box operations and
 their prerequisites from the repository root. This selection needs no OpenCV,

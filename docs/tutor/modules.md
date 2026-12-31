@@ -2,6 +2,7 @@
 
 [Tutorial](README.md) · [Benchmark reports](../benchmarks/README.md)
 
+See [all installed targets](components.md) for exact CMake names.
 Follow a module link to browse its public C++ headers.
 
 | Module | Operations available today |
@@ -23,7 +24,7 @@ Follow a module link to browse its public C++ headers.
 | [predict](../../modules/predict/include/didpix/predict) | Interpret model heads, restore coordinates, merge detections and prepare traceable suggestions. |
 | [eval](../../modules/eval/include/didpix/eval) | Score saved predictions, trace errors to objects and compare model or label versions. |
 
-Fourteen workflows expose standalone C++ APIs. [Explorer](../../apps/README.md#explorer)
+Sixteen workflows expose standalone C++ APIs. [Explorer](../../apps/README.md#explorer)
 browses versioned datasets. [Doctor](../../apps/README.md#doctor) checks data quality,
 compares reports and previews repairs. [Converter](../../apps/README.md#converter)
 previews COCO Instances losses, stages YOLO detection labels and checks
@@ -49,6 +50,10 @@ inputs and checks future captures against a versioned reference.
 checks runtime and adapter requirements and supports explicit trial runs.
 [Inference Playground](../../apps/README.md#inference-playground) runs prepared detectors,
 compares the same frames and delivers versioned suggestions for review.
+[AutoLabel](../../apps/README.md#autolabel) reuses prepared models, records
+proposal provenance and applies approved edits.
+[Benchmark](../../apps/benchmark/README.md) compares workloads and reports
+latency, throughput, memory and output agreement.
 
 The C++ library requires no project database. Applications decide how to save
 drafts, persist revisions and recover work across sessions.
