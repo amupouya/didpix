@@ -6,6 +6,41 @@
 
 namespace didpix::tensor {
 
+namespace {
+
+// A block contains at most 16384 bytes. Its sum of squares fits uint32,
+// and n*sum(x²) and sum(x)² both fit 44 bits. Subtract as integers before
+// converting to avoid losing the variance of nearly constant images.
+void merge_bytes(const View &source, Block block, Stats &out, long double &mean, long double &m2) {
+    std::uint32_t sum = 0, squares = 0;
+    std::uint8_t low = 255, high = 0;
+    const auto collect = [&](std::ptrdiff_t step) {
+        for (std::size_t i = 0; i < block.count; ++i) {
+            const auto value = std::to_integer<std::uint8_t>(source.storage()[block.a + i * step]);
+            sum += value;
+            squares += value * value;
+            low = std::min(low, value);
+            high = std::max(high, value);
+        }
+    };
+    if (block.da == 1) {
+        collect(1);
+    } else {
+        collect(block.da);
+    }
+    out.minimum = std::min<long double>(out.minimum.value_or(low), low);
+    out.maximum = std::max<long double>(out.maximum.value_or(high), high);
+    const auto n = static_cast<std::uint64_t>(block.count);
+    const auto centered = n * squares - std::uint64_t{sum} * sum;
+    const auto delta = static_cast<long double>(sum) / n - mean;
+    const auto weight = static_cast<long double>(n) / (out.finite + n);
+    m2 += static_cast<long double>(centered) / n + delta * delta * out.finite * weight;
+    mean += delta * weight;
+    out.finite += block.count;
+}
+
+} // namespace
+
 Stats stats(const View &source, const std::stop_token &stop) {
     Stats out;
     long double mean = 0, m2 = 0;
@@ -13,6 +48,9 @@ Stats stats(const View &source, const std::stop_token &stop) {
         blocks(
             source, source,
             [&](Block v) {
+                if constexpr (std::is_same_v<T, std::uint8_t>) {
+                    return merge_bytes(source, v, out, mean, m2);
+                }
                 for (std::size_t i = 0; i < v.count; ++i) {
                     const long double x =
                         load<T>(source.storage().data() + (v.a + i * v.da) * sizeof(T));
@@ -93,29 +131,44 @@ long double distance(A a, B b) {
     }
 }
 
-// A matching byte range adds zero distances. Before the first difference
-// the mean stays exactly zero. After it, retain every rounded update in
-// logical order, even when the entire remainder of a block matches.
-void consume_equal(Block &v, const std::byte *a, const std::byte *b, Difference &out) {
-    std::size_t n = 0;
-    while (n < v.count) {
-        const auto step = std::min<std::size_t>(256, v.count - n);
-        if (std::memcmp(a + n, b + n, step) != 0) {
-            break;
-        }
-        n += step;
+// Each distance is an integer in [0, 255]. Accumulating before division
+// makes the mean independent of where the first mismatch occurs.
+Difference compare_bytes(const View &actual, const View &reference, Tolerance t,
+                         const std::stop_token &stop) {
+    Difference out;
+    out.count = out.finite_pairs = actual.layout().size();
+    std::uint64_t sum = 0;
+    int maximum = 0;
+    blocks(
+        actual, reference,
+        [&](Block v) {
+            const auto *a = actual.storage().data() + v.a;
+            const auto *b = reference.storage().data() + v.b;
+            if (v.da == 1 && v.db == 1 && std::memcmp(a, b, v.count) == 0) {
+                return;
+            }
+            for (std::size_t i = 0; i < v.count; ++i) {
+                const auto x = std::to_integer<int>(actual.storage()[v.a + i * v.da]);
+                const auto y = std::to_integer<int>(reference.storage()[v.b + i * v.db]);
+                const int diff = std::abs(x - y);
+                sum += diff;
+                maximum = std::max(maximum, diff);
+                if (diff && (t.relative == 0
+                                 ? diff > t.absolute
+                                 : diff > t.absolute + t.relative * static_cast<long double>(y))) {
+                    if (!out.first) {
+                        out.first = v.first + i;
+                    }
+                    ++out.mismatches;
+                }
+            }
+        },
+        stop);
+    out.max_abs = maximum;
+    if (out.count) {
+        out.mean_abs = static_cast<long double>(sum) / out.count;
     }
-    if (out.max_abs == 0) {
-        out.finite_pairs += n;
-    } else {
-        for (std::size_t i = 0; i < n; ++i) {
-            out.mean_abs += (0.L - out.mean_abs) / ++out.finite_pairs;
-        }
-    }
-    v.first += n;
-    v.a += n;
-    v.b += n;
-    v.count -= n;
+    return out;
 }
 
 } // namespace
@@ -126,20 +179,16 @@ Difference compare(const View &actual, const View &reference, Tolerance toleranc
     if (atol < 0 || rtol < 0 || !std::isfinite(atol) || !std::isfinite(rtol)) {
         throw std::invalid_argument("Invalid tensor tolerance");
     }
+    // Very large virtual broadcasts can exceed the integer accumulator.
+    if (actual.dtype() == DType::u8 && reference.dtype() == DType::u8 &&
+        actual.layout().size() <= UINT64_MAX / 255) {
+        return compare_bytes(actual, reference, tolerance, stop);
+    }
     Difference out;
     out.count = actual.layout().size();
-    // Floats and booleans still require NaN and representation checks.
-    const bool bytes = actual.dtype() == DType::u8 && reference.dtype() == DType::u8;
     blocks(
         actual, reference,
         [&](Block v) {
-            if (bytes && v.da == 1 && v.db == 1) {
-                consume_equal(v, actual.storage().data() + v.a, reference.storage().data() + v.b,
-                              out);
-                if (!v.count) {
-                    return;
-                }
-            }
             visit(actual.dtype(), [&]<class A> {
                 visit(reference.dtype(), [&]<class B> {
                     for (std::size_t i = 0; i < v.count; ++i) {

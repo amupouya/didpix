@@ -20,6 +20,17 @@ void copy(const View &source, const Writable &dest, const std::stop_token &stop)
     if (source.dtype() != dest.dtype()) {
         throw std::invalid_argument("Copy requires equal dtypes");
     }
+    // Let libc choose a bulk transfer strategy when no cancellation can
+    // arrive. A live stop token keeps the bounded checks in blocks().
+    if (!stop.stop_possible() && source.layout().compact() && dest.layout().compact()) {
+        check_output(source, dest);
+        const auto bytes = source.footprint().size();
+        if (bytes) {
+            std::memcpy(dest.storage().data() + dest.layout().origin() * width(dest.dtype()),
+                        source.footprint().data(), bytes);
+        }
+        return;
+    }
     const auto item = width(source.dtype());
     const auto *src = source.storage().data();
     auto *dst = dest.storage().data();

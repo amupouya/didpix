@@ -3,6 +3,7 @@
 #include <gtest/gtest.h>
 #include <algorithm>
 #include <array>
+#include <algorithm>
 #include <cmath>
 
 namespace {
@@ -102,6 +103,43 @@ TEST(Quant, SharedScaleRespectsReverseRowsAndPadding) {
              {scale, zero});
     const std::int8_t expected[]{1, 3, 3, 9, 1, -1, -1, 9};
     EXPECT_TRUE(std::ranges::equal(y, expected));
+}
+
+template <class Q>
+void check_shared_bytes(DType type, std::int64_t zero) {
+    constexpr std::size_t n = 32771;
+    const double scale[]{.03125};
+    const float values[]{-INFINITY, INFINITY, -.078125f, -.046875f, -.015625f, .015625f,
+                         .046875f,  .078125f, 2.25f,     -2.25f,    0.f,       12.f};
+    std::vector<float> x(n), restored(n);
+    std::vector<Q> codes(n + 2, 17), expected(n + 2, 17);
+    for (std::size_t i = 0; i < n; ++i) {
+        x[i] = values[i % std::size(values)];
+        const auto rounded = std::nearbyint(x[i] / scale[0]) + zero;
+        expected[i + 1] =
+            static_cast<Q>(std::clamp(rounded, double(std::numeric_limits<Q>::lowest()),
+                                      double(std::numeric_limits<Q>::max())));
+    }
+    const View input(std::as_bytes(std::span{x}), DType::f32, Layout({n}));
+    const Writable output(std::as_writable_bytes(std::span{codes}), type, Layout({n}, {1}, 1));
+    const Writable decoded(std::as_writable_bytes(std::span{restored}), DType::f32, Layout({n}));
+    const Quant params{scale, {&zero, 1}};
+    quantize(input, output, params);
+    ASSERT_EQ(codes, expected);
+    dequantize(output.read(), decoded, params);
+    for (std::size_t i = 0; i < n; ++i) {
+        ASSERT_EQ(restored[i], float((expected[i + 1] - zero) * scale[0]));
+    }
+    x[16386] = NAN;
+    EXPECT_THROW(quantize(input, output, params), std::range_error);
+    std::stop_source stop;
+    stop.request_stop();
+    EXPECT_THROW(dequantize(output.read(), decoded, params, stop.get_token()), std::runtime_error);
+}
+
+TEST(Quant, SharedBytesRoundBeforeOffsetAndRespectBlockTails) {
+    check_shared_bytes<std::int8_t>(DType::i8, -11);
+    check_shared_bytes<std::uint8_t>(DType::u8, 137);
 }
 
 } // namespace

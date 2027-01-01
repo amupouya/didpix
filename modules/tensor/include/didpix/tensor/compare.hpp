@@ -25,6 +25,8 @@ struct Tolerance {
 
 /// The first mismatch is a logical row-major index, independent of strides.
 /// Error summaries include all finite pairs, even pairs within tolerance.
+/// For two uint8 views with at most UINT64_MAX / 255 elements, the mean
+/// uses the exact integer distance sum followed by a single division.
 /// With no finite pairs both error magnitudes are zero.
 struct Difference {
     std::size_t count = 0, mismatches = 0, finite_pairs = 0;

@@ -90,20 +90,67 @@ TEST(Compare, BytePrefixPreservesLogicalIndexAndAllDistances) {
     EXPECT_EQ(compare_bytes().first, 16640u);
 }
 
-TEST(Compare, MatchingBlocksAfterFirstDifferenceRetainEveryMeanUpdate) {
+TEST(Compare, ByteMeanIncludesBothToleratedAndRejectedDifferences) {
     std::vector<std::uint8_t> a(81923, 3), b = a;
     b.front() = 4;
     b[49152 + 777] = 12;
-    long double mean = 0;
-    for (std::size_t i = 0; i < a.size(); ++i) {
-        mean += (static_cast<long double>(b[i] - a[i]) - mean) / (i + 1);
-    }
+    // Both differences contribute, including the first within tolerance.
     const auto d = compare(input(a, DType::u8), input(b, DType::u8), {1, 0});
     EXPECT_EQ(d.first, 49152u + 777);
     EXPECT_EQ(d.mismatches, 1u);
     EXPECT_EQ(d.finite_pairs, a.size());
     EXPECT_EQ(d.max_abs, 9);
-    EXPECT_EQ(d.mean_abs, mean);
+    EXPECT_EQ(d.mean_abs, 10.L / a.size());
+}
+
+TEST(Compare, ByteMeansAreIndependentOfMismatchPosition) {
+    std::vector<std::uint8_t> a(65539, 255), b = a;
+    for (std::size_t i : {0u, 16384u, 32769u, 65538u}) {
+        b[i] = 0;
+        const auto d = compare(input(a, DType::u8), input(b, DType::u8));
+        EXPECT_EQ(d.first, i);
+        EXPECT_EQ(d.mismatches, 1u);
+        EXPECT_EQ(d.mean_abs, 255.L / a.size());
+        b[i] = 255;
+    }
+    std::fill(b.begin(), b.end(), 0);
+    const auto dense = compare(input(a, DType::u8), input(b, DType::u8));
+    EXPECT_EQ(dense.mismatches, a.size());
+    EXPECT_EQ(dense.mean_abs, 255);
+    EXPECT_EQ(dense.max_abs, 255);
+}
+
+TEST(Compare, SignedStepsRelativeToleranceAndBroadcast) {
+    std::uint8_t a[]{6, 10, 12, 11}, b[]{10};
+    View src(std::as_bytes(std::span{a}), DType::u8, Layout({4}, {-1}, 3));
+    View ref(std::as_bytes(std::span{b}), DType::u8, Layout({4}, {0}));
+    const auto d = compare(src, ref, {0, .125});
+    EXPECT_EQ(d.mismatches, 2u);
+    EXPECT_EQ(d.first, 1u);
+    EXPECT_EQ(d.mean_abs, 1.75L);
+    const auto s = stats(src);
+    EXPECT_EQ(s.minimum, 6);
+    EXPECT_EQ(s.maximum, 12);
+    EXPECT_EQ(s.mean, 9.75L);
+    EXPECT_NEAR(*s.stddev, std::sqrt(5.1875L), 1.e-14);
+    EXPECT_EQ(stats(ref).stddev, 0);
+}
+
+TEST(Compare, NearlyConstantByteVarianceAndEmptyInputs) {
+    std::vector<std::uint8_t> x(65539, 255);
+    x.back() = 254;
+    const auto n = static_cast<long double>(x.size());
+    const auto s = stats(input(x, DType::u8));
+    EXPECT_EQ(s.finite, x.size());
+    EXPECT_NEAR(*s.mean, 255.L - 1 / n, 1.e-13);
+    EXPECT_NEAR(*s.stddev, std::sqrt(n - 1) / n, 1.e-14);
+    View empty({}, DType::u8, Layout({0}));
+    EXPECT_FALSE(stats(empty).mean);
+    EXPECT_EQ(compare(empty, empty).mean_abs, 0);
+    EXPECT_THROW((void)compare(empty, input(x, DType::u8)), std::invalid_argument);
+    std::stop_source stop;
+    stop.request_stop();
+    EXPECT_THROW((void)compare(empty, empty, {}, stop.get_token()), std::runtime_error);
 }
 
 } // namespace

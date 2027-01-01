@@ -1,5 +1,88 @@
 # tensor · modules
 
+## Large tensor operations
+
+This focused follow-up compares [ac7a4bd](https://github.com/amupouya/didpix/commit/ac7a4bdacb95e676095877055a7e658800d5908c) with the revised CPU kernels on a Ryzen 7 3750H, Linux x86-64,
+GCC 15.2, Release, one logical CPU. Both executables used the same
+[driver](../../../modules/tensor/benches/bulk/main.cpp). Each run started
+a new process. After one warm-up pair, eight pairs alternated which build
+ran first. The table includes every case. Values are median wall time ±
+median absolute deviation in milliseconds. The factor is baseline median
+divided by revised median. Wins count pairs with a shorter revised time.
+Allocation, input generation and verification were outside the timers.
+
+| Case | Baseline ms | Revised ms | Factor | Wins |
+| --- | ---: | ---: | ---: | ---: |
+| copy | 17.374 ± 0.548 | 10.521 ± 0.509 | 1.65× | 8/8 |
+| cancellable | 16.785 ± 0.818 | 16.093 ± 0.279 | 1.04× | 5/8 |
+| equal | 1.983 ± 0.147 | 1.892 ± 0.108 | 1.05× | 4/8 |
+| first | 115.856 ± 0.079 | 1.862 ± 0.072 | 62.22× | 8/8 |
+| middle | 59.257 ± 0.221 | 1.787 ± 0.035 | 33.17× | 8/8 |
+| late | 2.011 ± 0.119 | 1.684 ± 0.062 | 1.19× | 7/8 |
+| dense | 183.003 ± 8.605 | 43.637 ± 4.201 | 4.19× | 8/8 |
+| stats | 204.532 ± 1.821 | 2.266 ± 0.330 | 90.27× | 8/8 |
+| encode | 267.818 ± 4.138 | 15.324 ± 1.021 | 17.48× | 8/8 |
+| decode | 55.574 ± 1.893 | 29.215 ± 0.614 | 1.90× | 8/8 |
+
+- **Copy** covers 100,010,000 contiguous bytes. Without a possible stop
+  request, one checked bulk copy lets the runtime choose its transfer
+  strategy. A live stop token retains the 16,384-element checkpoint limit.
+  The cancellable and equal-input controls do not show a reliable gain.
+- **Diagnostics** cover 16,780,000 unsigned bytes. One difference of
+  magnitude one was placed at index zero, halfway through, or seven
+  elements from the end. The dense case toggles the low bit of every
+  element. Identical contiguous blocks contribute zero distance.
+  For `n <= UINT64_MAX / 255` the worst-case sum fits in uint64.
+  One final division replaces the previous rounded update per element.
+  This can change the last digits of the reported mean. Counts, tolerance
+  rules and first mismatch keep their original meanings.
+- **Statistics** use exact integer sums and squared sums per byte block.
+  For a block of length `k <= 16384`, both terms of
+  `k * sum(x²) - sum(x)²` are below 2^44. Subtraction precedes conversion
+  to floating point. Combining centered moments across blocks avoids
+  accumulating large floating-point raw moments.
+- **Affine conversion** covers 16,777,219 float32 samples and signed int8
+  codes with scale 0.01 and zero point zero. Contiguous SSE2 encoding
+  divides in binary64, rounds ties to even and adds the zero point.
+  Other rounding modes use the scalar rule. Shared-scale byte decoding
+  omits channel lookup. Both directions check every result.
+
+These measurements isolate individual CPU operations. They do not measure
+a complete application or establish a speed advantage over another library.
+
+### Reproduce the paired measurements
+
+Install each Release SDK with the tensor components enabled, position
+independent code and the same compiler flags. Define `BASE` and `UPDATED`
+as the two installation prefixes. From the revised source checkout use
+the same client for both SDKs. The following Linux example uses NumPy
+2.5.5 for the shared input only. Select an available CPU on the host.
+
+```bash
+mkdir -p build/bulk
+for version in BASE UPDATED; do
+  sdk="${!version}"
+  c++ -std=c++20 -O3 -DNDEBUG -I"$sdk/include" modules/tensor/benches/bulk/main.cpp \
+    -L"$sdk/lib" -ldidpix_tensor.compare -ldidpix_tensor.quant -ldidpix_tensor.cast \
+    -ldidpix_tensor.copy -ldidpix_tensor.view -ldidpix_tensor.layout -ldidpix_buf \
+    -o "build/bulk/$version"
+done
+cd build/bulk
+python -c 'import numpy as np; np.random.default_rng(42).standard_normal(16777219,dtype=np.float32).tofile("fixture.f32")'
+set -e
+echo 'trial,version,operation,ns' > paired.csv
+for i in -1 {0..7}; do
+  if (( i % 2 == 0 )); then order="BASE UPDATED"; else order="UPDATED BASE"; fi
+  for version in $order; do
+    taskset -c 3 "./$version" fixture.f32 > trial.csv
+    sed "s/^/$i,$version,/" trial.csv >> paired.csv
+  done
+done
+```
+
+Trial −1 is the warm-up. For a single build with benchmarks enabled,
+`cmake --build build/release --target bench.tensor.bulk` builds the same client.
+
 <!-- current:start -->
 [Current suite](../README.md#current-suite) · [Measurement method](../README.md#current-method)
 

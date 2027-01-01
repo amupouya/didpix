@@ -63,4 +63,27 @@ TEST(Copy, PitchedRowsRespectOriginsAndSignedStepsAcrossBlockBoundaries) {
     EXPECT_EQ(dst, expected);
 }
 
+TEST(Copy, CompactOffsetsAndCancellableCopyShareTheSameBounds) {
+    constexpr std::size_t n = (1U << 21) + 7;
+    std::vector<std::uint32_t> x(n + 4), y(n + 2, 42);
+    for (std::size_t i = 0; i < x.size(); ++i) {
+        x[i] = static_cast<std::uint32_t>(i);
+    }
+    const View a(std::as_bytes(std::span{x}), DType::u32, Layout({n}, {1}, 3));
+    const Writable b(std::as_writable_bytes(std::span{y}), DType::u32, Layout({n}, {1}, 1));
+    std::stop_source cancel;
+    for (auto token : {std::stop_token{}, cancel.get_token()}) {
+        std::ranges::fill(y, 42);
+        copy(a, b, token);
+        EXPECT_EQ(y.front(), 42u);
+        EXPECT_EQ(y.back(), 42u);
+        EXPECT_TRUE(std::equal(x.begin() + 3, x.end() - 1, y.begin() + 1));
+    }
+    cancel.request_stop();
+    y[1] = 42;
+    EXPECT_THROW(copy(a, b, cancel.get_token()), std::runtime_error);
+    EXPECT_EQ(y[1], 42u);
+    EXPECT_THROW(copy(b.read(), b), std::invalid_argument);
+}
+
 } // namespace

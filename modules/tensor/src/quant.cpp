@@ -5,6 +5,10 @@
 #include <limits>
 #include <utility>
 
+#if defined(__SSE2__) || defined(_M_X64)
+#include <emmintrin.h>
+#endif
+
 namespace didpix::tensor {
 
 namespace {
@@ -50,6 +54,42 @@ R real(double value) {
     }
 }
 
+#if defined(__SSE2__) || defined(_M_X64)
+// Float inputs are exactly representable in binary64. Clamp the quotient
+// before integer conversion so infinities saturate and the rounded value
+// always fits int32. Add the zero point only after ties-to-even rounding.
+template <class Q>
+std::size_t encode_bytes(const std::byte *src, std::byte *dst, std::size_t n, double scale,
+                         std::int64_t zero) {
+    if (_MM_GET_ROUNDING_MODE() != _MM_ROUND_NEAREST) {
+        return 0;
+    }
+    const auto divisor = _mm_set1_pd(scale);
+    const auto low = _mm_set1_pd(std::numeric_limits<Q>::lowest() - zero);
+    const auto high = _mm_set1_pd(std::numeric_limits<Q>::max() - zero);
+    const auto offset = _mm_set1_epi32(static_cast<int>(zero));
+    const auto round_pair = [&](const __m128 values) {
+        const auto x = _mm_div_pd(_mm_cvtps_pd(values), divisor);
+        return _mm_cvtpd_epi32(_mm_min_pd(high, _mm_max_pd(low, x)));
+    };
+    std::size_t i = 0;
+    for (; i + 4 <= n; i += 4) {
+        __m128 x;
+        std::memcpy(&x, src + i * sizeof(float), sizeof(x));
+        if (_mm_movemask_ps(_mm_cmpunord_ps(x, x))) {
+            throw std::range_error("Cannot quantize NaN");
+        }
+        const auto codes = _mm_unpacklo_epi64(round_pair(x), round_pair(_mm_movehl_ps(x, x)));
+        const auto values = _mm_add_epi32(codes, offset);
+        const auto words = _mm_packs_epi32(values, values);
+        const auto packed =
+            std::is_signed_v<Q> ? _mm_packs_epi16(words, words) : _mm_packus_epi16(words, words);
+        std::memcpy(dst + i, &packed, 4);
+    }
+    return i;
+}
+#endif
+
 // A single scale has no channel state. Hoist both coefficients out of
 // the traversal and preserve the specified double division before rounding.
 template <class R, class Q>
@@ -58,11 +98,44 @@ void encode_shared(const View &src, const Writable &dst, double scale, std::int6
     blocks(
         src, dst,
         [&](Block v) {
-            for (std::size_t i = 0; i < v.count; ++i) {
+            std::size_t i = 0;
+#if defined(__SSE2__) || defined(_M_X64)
+            if constexpr (std::is_same_v<R, float> && sizeof(Q) == 1) {
+                if (v.da == 1 && v.db == 1) {
+                    i = encode_bytes<Q>(src.storage().data() + v.a * sizeof(float),
+                                        dst.storage().data() + v.b, v.count, scale, zero);
+                }
+            }
+#endif
+            for (; i < v.count; ++i) {
                 const auto x = load<R>(src.storage().data() + (v.a + i * v.da) * sizeof(R));
                 const auto code = detail::encode<Q>(x / scale, zero);
                 std::memcpy(dst.storage().data() + (v.b + i * v.db) * sizeof(Q), &code, sizeof(Q));
             }
+        },
+        stop);
+}
+
+// A byte minus its validated zero point is in [-255, 255]. An int
+// suffices for the subtraction. Keep the product in binary64.
+template <class Q>
+void decode_bytes(const View &src, const Writable &dst, double scale, int zero,
+                  const std::stop_token &stop) {
+    blocks(
+        src, dst,
+        [&](Block v) {
+            const auto decode = [&](std::ptrdiff_t da, std::ptrdiff_t db) {
+                for (std::size_t i = 0; i < v.count; ++i) {
+                    const int code = load<Q>(src.storage().data() + (v.a + i * da));
+                    const float value = static_cast<float>((code - zero) * scale);
+                    std::memcpy(dst.storage().data() + (v.b + i * db) * sizeof(float), &value,
+                                sizeof(value));
+                }
+            };
+            if (v.da == 1 && v.db == 1) {
+                return decode(1, 1);
+            }
+            decode(v.da, v.db);
         },
         stop);
 }
@@ -74,6 +147,11 @@ void run(const View &src, const Writable &dst, Quant p, const std::stop_token &s
         if (!p.axis) {
             return encode_shared<R, Q>(src, dst, p.scales.front(),
                                        p.zeros.empty() ? 0 : p.zeros.front(), stop);
+        }
+    } else if constexpr (std::is_same_v<R, float> && sizeof(Q) == 1) {
+        if (!p.axis) {
+            return decode_bytes<Q>(src, dst, p.scales.front(),
+                                   p.zeros.empty() ? 0 : static_cast<int>(p.zeros.front()), stop);
         }
     }
     using S = std::conditional_t<encode_values, R, Q>;
