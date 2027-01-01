@@ -1,6 +1,7 @@
 #include <didpix/apps/cleaner/duplicates.hpp>
 #include <gtest/gtest.h>
 #include <algorithm>
+#include <bit>
 
 namespace didpix::apps::cleaner {
 
@@ -49,6 +50,67 @@ TEST(Duplicates, IndexedBandsPreserveOrderingAndChargeEveryCollision) {
     EXPECT_THROW((void)candidates(input, 7, 256), std::length_error);
     input.back().ref.key = input.front().ref.key;
     EXPECT_THROW((void)candidates(input, 7), std::invalid_argument);
+}
+
+TEST(Duplicates, ExactChainsMatchEveryPairAcrossRevisionsAndDatasets) {
+    std::vector<Print> input;
+    for (unsigned i = 0; i < 700; ++i) {
+        input.push_back({{{i / 100, i % 100}, 42 + i}, (i % 193) * 0x100000001ULL});
+    }
+    std::vector<Pair> expected;
+    for (const auto &a : input) {
+        for (const auto &b : input) {
+            if (a.ref < b.ref && a.hash == b.hash) {
+                expected.push_back({a.ref, b.ref, 0});
+            }
+        }
+    }
+    for (int pass = 0; pass < 2; ++pass) {
+        const auto hits = candidates(input, 0, expected.size());
+        ASSERT_EQ(hits.size(), expected.size());
+        for (size_t i = 0; i < hits.size(); ++i) {
+            EXPECT_EQ(hits[i].first, expected[i].first);
+            EXPECT_EQ(hits[i].second, expected[i].second);
+            EXPECT_EQ(hits[i].distance, 0);
+        }
+        std::ranges::reverse(input);
+    }
+    input.back().ref.key = input.front().ref.key;
+    EXPECT_THROW((void)candidates(input, 0), std::invalid_argument);
+}
+
+TEST(Duplicates, ExactLimitsCountOnlyEqualFingerprints) {
+    EXPECT_TRUE(candidates({}, 0, 0).empty());
+    const Print rows[]{
+        {{{1, 1}, 0}, 0}, {{{1, 2}, 0}, 0}, {{{1, 3}, 0}, ~img::Hash{0}}, {{{1, 4}, 0}, 0}};
+    data::Limits limits;
+    limits.bytes = sizeof(rows) + 3 * sizeof(Pair);
+    EXPECT_EQ(candidates(rows, 0, 3, limits).size(), 3u);
+    EXPECT_THROW((void)candidates(rows, 0, 2, limits), std::length_error);
+    --limits.bytes;
+    EXPECT_THROW((void)candidates(rows, 0, 3, limits), std::length_error);
+    limits.bytes = data::Limits::unlimited;
+    limits.output = 2;
+    EXPECT_THROW((void)candidates(rows, 0, 3, limits), std::length_error);
+    std::stop_source stop;
+    stop.request_stop();
+    limits.stop = stop.get_token();
+    EXPECT_THROW((void)candidates(rows, 0, 3, limits), data::Cancelled);
+}
+
+TEST(Duplicates, ClusteredHashSlotsCannotHideMatchesOrExhaustComparisonBudget) {
+    std::vector<Print> rows;
+    // The high eight bits of the multiplicative index are zero for this
+    // sequence. More than 64 distinct hashes force bounded probing to stop.
+    for (img::Hash i = 0; i < 80; ++i) {
+        const auto mixed = i * 0xf1de83e19937733dULL;
+        rows.push_back({{{0, i}, 0}, mixed ^ (mixed >> 32)});
+    }
+    rows.push_back({{{0, 80}, 0}, rows[40].hash});
+    const auto hits = candidates(rows, 0, 1);
+    ASSERT_EQ(hits.size(), 1u);
+    EXPECT_EQ(hits.front().first, rows[40].ref);
+    EXPECT_EQ(hits.front().second, rows.back().ref);
 }
 
 TEST(Duplicates, HashCollisionNeedsPixelVerification) {

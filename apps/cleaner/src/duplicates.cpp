@@ -1,8 +1,11 @@
 #include <didpix/apps/cleaner/duplicates.hpp>
 #include <didpix/img/quality.hpp>
 #include <algorithm>
+#include <bit>
 #include <cmath>
+#include <functional>
 #include <numeric>
+#include <optional>
 
 namespace didpix::apps::cleaner {
 
@@ -16,6 +19,72 @@ void require_unique(Rows &rows, Key key) {
         throw std::invalid_argument("Repeated sample key");
     }
 }
+
+// Exact matches need no band search. Build chains backwards, so ordered
+// samples produce lexicographic pairs without sorting either rows or hits.
+// A probe limit bounds work on clustered keys. Fall back before emitting or
+// consuming the comparison budget if the table cannot separate the hashes.
+bool exact_chains(std::span<const Print> prints, std::vector<std::uint32_t> &next,
+                  const data::Limits &limits) {
+    const auto n = static_cast<std::uint32_t>(prints.size());
+    const auto capacity = std::bit_ceil(2u * n);
+    std::vector<std::uint32_t> heads(capacity, n);
+    for (auto i = n; i-- > 0;) {
+        if (i % 4096 == 0) {
+            limits.check();
+        }
+        const auto h = prints[i].hash;
+        const auto mixed = (h ^ (h >> 32)) * 0x9e3779b97f4a7c15ULL;
+        auto slot = static_cast<std::uint32_t>(mixed >> (64 - std::countr_zero(capacity)));
+        for (unsigned probes = 0; heads[slot] != n && prints[heads[slot]].hash != h; ++probes) {
+            if (probes == 63) {
+                return false;
+            }
+            slot = (slot + 1) & (capacity - 1);
+        }
+        next[i] = heads[slot];
+        heads[slot] = i;
+    }
+    return true;
+}
+
+void order_pairs(std::vector<Pair> &out) {
+    std::ranges::sort(out, {}, [](const Pair &p) { return std::pair{p.first, p.second}; });
+}
+
+bool exact_pairs(std::span<const Print> prints, const data::Limits &limits, std::vector<Pair> &out,
+                 const auto &emit) {
+    const auto n = prints.size();
+    if (!n) {
+        return true;
+    }
+    // At most 4n heads and n links (32-bit positions) fit the charged
+    // Print budget. Reuse the link storage for unordered identity checks.
+    std::vector<std::uint32_t> next(n);
+    const bool ordered =
+        std::ranges::adjacent_find(prints, std::greater_equal{},
+                                   [](const Print &p) { return p.ref.key; }) == prints.end();
+    if (!ordered) {
+        std::iota(next.begin(), next.end(), 0u);
+        require_unique(next, [&](auto i) { return prints[i].ref.key; });
+    }
+    if (!exact_chains(prints, next, limits)) {
+        return false;
+    }
+    for (size_t i = 0; i < n; ++i) {
+        if (i % 4096 == 0) {
+            limits.check();
+        }
+        for (size_t j = next[i]; j != n; j = next[j]) {
+            emit(prints[i], prints[j]);
+        }
+    }
+    if (!ordered) {
+        order_pairs(out);
+    }
+    return true;
+}
+
 } // namespace
 
 Print fingerprint(data::Ref ref, img::View gray) {
@@ -30,24 +99,6 @@ std::vector<Pair> candidates(std::span<const Print> prints, unsigned radius,
     limits.check(prints.size());
     std::size_t bytes = 0;
     limits.charge(bytes, prints.size(), sizeof(Print));
-    // A direct band index needs one link per print and one head per
-    // possible band value. Keep both inside the previous row-copy budget.
-    const unsigned bits = (64 + radius) / (radius + 1);
-    const size_t bins = bits <= 16 ? size_t{1} << bits : 0;
-    const bool indexed = bins && bins <= bytes / sizeof(size_t) - prints.size();
-    std::vector<size_t> links, heads;
-    std::vector<Print> rows;
-    if (indexed) {
-        links.resize(prints.size());
-        std::iota(links.begin(), links.end(), 0);
-        auto key = [&](size_t i) { return prints[i].ref.key; };
-        require_unique(links, key);
-        heads.resize(bins);
-    } else {
-        rows.assign(prints.begin(), prints.end());
-        require_unique(rows, [](const Print &p) { return p.ref.key; });
-    }
-
     std::vector<Pair> out;
     // At most r bit errors leave one of r+1 disjoint bands unchanged.
     // Count each collision, but emit only on the first shared band.
@@ -68,6 +119,28 @@ std::vector<Pair> candidates(std::span<const Print> prints, unsigned radius,
         const auto [left, right] = std::minmax(a.ref, b.ref);
         out.push_back({left, right, distance});
     };
+    if (!radius && prints.size() <= (1u << 30) && exact_pairs(prints, limits, out, consider)) {
+        return out;
+    }
+
+    // A direct band index needs one link per print and one head per
+    // possible band value. Keep both inside the previous row-copy budget.
+    const unsigned bits = (64 + radius) / (radius + 1);
+    const size_t bins = bits <= 16 ? size_t{1} << bits : 0;
+    const bool indexed = bins && bins <= bytes / sizeof(size_t) - prints.size();
+    std::vector<size_t> links, heads;
+    std::vector<Print> rows;
+    if (indexed) {
+        links.resize(prints.size());
+        std::iota(links.begin(), links.end(), 0);
+        auto key = [&](size_t i) { return prints[i].ref.key; };
+        require_unique(links, key);
+        heads.resize(bins);
+    } else {
+        rows.assign(prints.begin(), prints.end());
+        require_unique(rows, [](const Print &p) { return p.ref.key; });
+    }
+
     for (unsigned b = 0; b <= radius; ++b) {
         limits.check();
         unsigned start = 64 * b / (radius + 1), end = 64 * (b + 1) / (radius + 1);
@@ -95,7 +168,7 @@ std::vector<Pair> candidates(std::span<const Print> prints, unsigned radius,
         }
         bands.push_back(mask);
     }
-    std::ranges::sort(out, {}, [](const Pair &p) { return std::pair{p.first, p.second}; });
+    order_pairs(out);
     return out;
 }
 
@@ -128,8 +201,8 @@ data::Components groups(std::span<const data::Ref> samples, std::span<const Comp
         }
         limits.charge(bytes, 2, sizeof(data::Membership));
         data::Group group{data::Relation::duplicate, 0, links.size() / 2};
-        links.push_back({group, r.pair.first, group.id});
-        links.push_back({group, r.pair.second, group.id});
+        links.push_back({group, r.pair.first, group.id, true, std::nullopt});
+        links.push_back({group, r.pair.second, group.id, true, std::nullopt});
     }
     constexpr data::Relation relation = data::Relation::duplicate;
     limits.bytes -= bytes;
