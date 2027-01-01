@@ -27,6 +27,38 @@ TEST_F(Warp, AllOrientationsAndLabels) {
     EXPECT_THROW(orient(a, b, 9), std::invalid_argument);
 }
 
+TEST_F(Warp, PackedReflectionPreservesChannelsPaddingAndPixelCenters) {
+    for (int width : {1, 2, 4, 5, 6, 9, 10, 11, 15, 16, 17, 31, 32, 33, 415, 416, 417}) {
+        const size_t n = width, pitch = n * 3 + 7;
+        const tensor::Layout layout({3, n, 3}, {std::ptrdiff_t(pitch), 3, 1}, 1);
+        std::vector<std::byte> input(3 * pitch);
+        for (size_t i = 0; i < input.size(); ++i) {
+            input[i] = std::byte(i * 41);
+        }
+        const View source({input, DType::u8, layout}, Format::bgr);
+        for (bool vertical : {false, true}) {
+            std::vector<std::byte> output(input.size(), std::byte{0xa5});
+            auto expected = output;
+            const Writable dst({output, DType::u8, layout}, Format::bgr);
+            const auto map = flip(source, dst, true, vertical);
+            for (int y = 0; y < 3; ++y) {
+                const int dy = vertical ? 2 - y : y;
+                for (int x = 0; x < width; ++x) {
+                    const auto q = geo::map_point(map, {x + .5, y + .5}).point;
+                    ASSERT_EQ(q.x, width - x - .5);
+                    ASSERT_EQ(q.y, dy + .5);
+                    for (int c = 0; c < 3; ++c) {
+                        expected[1 + dy * pitch + 3 * (width - x - 1) + c] =
+                            input[1 + y * pitch + 3 * x + c];
+                    }
+                }
+            }
+            EXPECT_EQ(output, expected) << width;
+            EXPECT_THROW(flip(dst.read(), dst, true, vertical), std::invalid_argument);
+        }
+    }
+}
+
 TEST_F(Warp, LetterboxOddAndPad) {
     auto fit = letterbox(a, b, {87}, Sample::nearest);
     EXPECT_EQ(fit.bottom, 1u);

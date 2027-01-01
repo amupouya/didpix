@@ -1,5 +1,11 @@
 #include <didpix/img/warp.hpp>
 #include "cv.hpp"
+#include <cstring>
+
+#if (defined(__x86_64__) || defined(__i386__)) && (defined(__GNUC__) || defined(__clang__))
+#define DIDPIX_IMG_SSSE3
+#include <tmmintrin.h>
+#endif
 
 namespace didpix::img {
 
@@ -55,6 +61,42 @@ void sampling_range(View a, Writable b) {
         throw std::length_error("Sampling exceeds coordinate range");
     }
 }
+
+#if defined(DIDPIX_IMG_SSSE3)
+// Reverse five packed triples per shuffle. The extra input byte belongs
+// to the next triple. Its output byte is replaced by the next iteration
+// or the scalar tail. Both accesses stay within the logical row.
+__attribute__((target("ssse3"))) void reflect_triples(const cv::Mat &src, cv::Mat &dst,
+                                                      bool vertical) {
+    const auto order = _mm_setr_epi8(13, 14, 15, 10, 11, 12, 7, 8, 9, 4, 5, 6, 1, 2, 3, 0);
+    for (int y = 0; y < src.rows; ++y) {
+        const auto *row = src.ptr(y);
+        auto *out = dst.ptr(vertical ? src.rows - 1 - y : y);
+        int bytes = src.cols * 3;
+        // Backward reads can defeat hardware prefetch. Only look ahead
+        // when the next row fits comfortably in a small data cache.
+        if (bytes <= 16384 && y + 1 < src.rows) {
+            const auto *next = src.ptr(y + 1);
+            for (int x = 0; x < bytes; x += 64) {
+                __builtin_prefetch(next + x);
+            }
+        }
+        while (bytes >= 16) {
+            __m128i v;
+            std::memcpy(&v, row + bytes - 16, sizeof(v));
+            v = _mm_shuffle_epi8(v, order);
+            std::memcpy(out, &v, sizeof(v));
+            out += 15;
+            bytes -= 15;
+        }
+        while (bytes) {
+            bytes -= 3;
+            std::memcpy(out, row + bytes, 3);
+            out += 3;
+        }
+    }
+}
+#endif
 
 void scale_to(View a, Writable b, int interpolation) {
     auto dst = detail::mat(b);
@@ -112,10 +154,17 @@ geo::Map2 pad(View a, Writable b, int x, int y, Border border, Fill fill) {
 
 geo::Map2 flip(View a, Writable b, bool h, bool v) {
     check(a, b);
+    auto src = detail::mat(a), dst = detail::mat(b);
+#if defined(DIDPIX_IMG_SSSE3)
+    if (h && src.type() == CV_8UC3 && __builtin_cpu_supports("ssse3")) {
+        reflect_triples(src, dst, v);
+        return geo::flip(size(a), h, v);
+    }
+#endif
     if (h || v) {
-        cv::flip(detail::mat(a), detail::mat(b), h ? (v ? -1 : 1) : 0);
+        cv::flip(src, dst, h ? (v ? -1 : 1) : 0);
     } else {
-        detail::mat(a).copyTo(detail::mat(b));
+        src.copyTo(dst);
     }
     return geo::flip(size(a), h, v);
 }
