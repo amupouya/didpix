@@ -25,8 +25,9 @@ struct Audit {
 
 /// Optional inspection of an actual mask against a continuous reference.
 /// Reads only the requested slice window. No rerasterization or repair.
-/// The contour limits apply to extracting the observed boundary. Polygon
-/// validation and overlay use geo's own temporary storage and error model.
+/// The contour limits apply to extracting the observed boundary. The area
+/// sweep uses scratch space linear in boundary size. Ambiguous or expensive
+/// sweeps defer to geo's polygon overlay with its own temporary storage.
 [[nodiscard]] Audit audit(geo::PolyView source, const mask::Dense &actual, mask::Window window,
                           ContourBudget budget, const std::stop_token &stop = {});
 

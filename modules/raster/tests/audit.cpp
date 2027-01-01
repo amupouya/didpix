@@ -1,5 +1,9 @@
 #include <didpix/raster/audit.hpp>
 #include <gtest/gtest.h>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <random>
 
 namespace {
 
@@ -89,4 +93,73 @@ TEST(Audit, ErrorsPropagateWithoutRepair) {
     EXPECT_THROW((void)audit({}, r, w, {1, 4}, stop.get_token()), std::runtime_error);
 }
 
+TEST(Audit, DiagonalCrossesSeveralRunsInsideOneBand) {
+    // At x the triangle has height x/4. Its intersection with the two
+    // occupied strips is the integral over [0,1] and [2,3], or 3/4.
+    const geo::Polys source{{{{0, 0}, {4, 0}, {4, 1}, {0, 0}}, {}}};
+    const mask::Runs actual({4, 1}, {{0, 0, 0, 1}, {0, 0, 2, 3}});
+    const auto r = audit(source, actual, mask::full(actual.shape()), {2, 8});
+    EXPECT_DOUBLE_EQ(r.missing_area, 1.25);
+    EXPECT_DOUBLE_EQ(r.added_area, 1.25);
+    EXPECT_EQ(r.sampled, (Topology{2, 0}));
+}
+
+TEST(Audit, SliversAtLargeOffsetsSurviveInBothDirections) {
+    constexpr unsigned x = 4'000'000'000u;
+    const double lo = std::nextafter(double(x), 0.);
+    const double hi = std::nextafter(double(x), double(x + 1));
+    const geo::Polys source{{{{lo, 2}, {x + 1., 2}, {x + 1., 3}, {hi, 3}}, {}}};
+    const mask::Runs actual({x + 1, 3}, {{0, 2, x, x + 1}});
+    const auto r = audit(source, actual, mask::rect(x - 1, 2, x + 1, 3), {1, 4});
+    EXPECT_DOUBLE_EQ(r.missing_area, (x - lo) / 4);
+    EXPECT_DOUBLE_EQ(r.added_area, (hi - x) / 4);
+}
+
+TEST(Audit, SparseGapAndSmallIslandBesideLargeSharedArea) {
+    constexpr unsigned n = 4'000'000'000u;
+    const geo::Polys source{{box(0, 0, n, 1), {}}, {box(0, n - 1, 1.e-9, n), {}}};
+    const mask::Runs actual({n, n}, {{0, 0, 0, n}});
+    const auto r = audit(source, actual, mask::full(actual.shape()), {1, 4});
+    EXPECT_DOUBLE_EQ(r.missing_area, 1.e-9);
+    EXPECT_EQ(r.added_area, 0);
+}
+
+TEST(Audit, ManySimultaneousWallsPreserveDirectionalLoss) {
+    // A single diagonal crossing every strip exceeds the sweep work cap.
+    constexpr unsigned n = 256;
+    std::vector<mask::Run> strips;
+    for (unsigned i = 0; i < n; i += 2) {
+        strips.push_back({0, 0, i, i + 1});
+    }
+    const mask::Runs actual({n, 1}, std::move(strips));
+    const geo::Polys source{{{{0, 0}, {n, 0}, {n, 1}}, {}}};
+    const auto r = audit(source, actual, mask::full(actual.shape()), {n / 2, n * 2});
+    // Sum the height at each occupied strip midpoint.
+    const double intersection = (n - 1.) / 4;
+    EXPECT_DOUBLE_EQ(r.missing_area, n / 2 - intersection);
+    EXPECT_DOUBLE_EQ(r.added_area, n / 2 - intersection);
+}
+
+TEST(Audit, ObliqueHolesAndIrregularMasksAgreeWithPolygonOverlay) {
+    std::mt19937 rng(391);
+    for (unsigned trial = 0; trial < 64; ++trial) {
+        SCOPED_TRACE(trial);
+        std::array<std::uint8_t, 81> bytes{};
+        for (auto &v : bytes) {
+            v = rng() % 2;
+        }
+        const double dx = (rng() % 100) / 200.;
+        geo::Polys source{{{{.2, .3}, {8.7, .1}, {8.1, 8.9}, {.1, 8.3}},
+                           {{{2 + dx, 4}, {4, 2}, {6 + dx, 4}, {4, 6}}}}};
+        if (trial % 2) {
+            std::reverse(source.front().shell.begin(), source.front().shell.end());
+        }
+        const auto actual = mask::dense(bytes, {9, 9});
+        const auto w = mask::rect(0, 0, 9, 9);
+        const auto observed = raster::contours(actual, w, {81, 324});
+        const auto r = audit(source, actual, w, {81, 324});
+        EXPECT_NEAR(r.missing_area, geo::area(geo::difference(source, observed)), 1.e-11);
+        EXPECT_NEAR(r.added_area, geo::area(geo::difference(observed, source)), 1.e-11);
+    }
+}
 } // namespace

@@ -1,3 +1,4 @@
+#include "audit_sweep.hpp"
 #include <didpix/raster/audit.hpp>
 #include <algorithm>
 
@@ -25,6 +26,24 @@ double outside(geo::PolyView a, geo::PolyView b) {
     return geo::area(geo::difference(a, b));
 }
 
+detail::Loss losses(geo::PolyView visible, geo::PolyView observed, bool validated,
+                    const std::stop_token &stop) {
+    if (!visible.empty() && !observed.empty()) {
+        if (!validated) {
+            if (auto check = geo::validate(visible); check.issue != geo::PolyIssue::none) {
+                throw std::invalid_argument(check.reason);
+            }
+        }
+        if (auto loss = detail::sweep(visible, observed, stop)) {
+            return *loss;
+        }
+        mask::checkpoint(stop);
+    }
+    const double missing = outside(visible, observed);
+    mask::checkpoint(stop);
+    return {missing, outside(observed, visible)};
+}
+
 Audit compare(geo::PolyView source, geo::PolyView observed, mask::Window window,
               const std::stop_token &stop) {
     mask::checkpoint(stop);
@@ -42,7 +61,7 @@ Audit compare(geo::PolyView source, geo::PolyView observed, mask::Window window,
     geo::Polys crop;
     geo::PolyView visible = source;
     // A convex window containing every shell vertex contains all of the
-    // valid region. The difference operations still validate the source.
+    // valid region. Clipping validates the input when a crop is needed.
     for (const auto &part : source) {
         if (std::all_of(part.shell.begin(), part.shell.end(), inside)) {
             continue;
@@ -56,9 +75,9 @@ Audit compare(geo::PolyView source, geo::PolyView observed, mask::Window window,
     }
     report.visible = topology(visible);
     mask::checkpoint(stop);
-    report.missing_area = outside(visible, observed);
-    mask::checkpoint(stop);
-    report.added_area = outside(observed, visible);
+    const auto loss = losses(visible, observed, !crop.empty(), stop);
+    report.missing_area = loss.missing;
+    report.added_area = loss.added;
     mask::checkpoint(stop);
     return report;
 }

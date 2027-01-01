@@ -24,6 +24,6 @@ didpix_declare(raster.audit geo.polys mask.dense mask.runs mask.tiles raster.con
 didpix_library(raster.audit
     PUBLIC geo.polys mask.dense mask.runs mask.tiles raster.contours
     HEADERS include/didpix/raster/audit.hpp
-    SOURCES src/audit.cpp
+    SOURCES src/audit.cpp src/audit_sweep.cpp src/audit_sweep.hpp
     TESTS tests/audit.cpp
 )
