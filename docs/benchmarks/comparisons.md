@@ -2,11 +2,94 @@
 
 [Benchmark index](README.md) · [Reproduction instructions](../../benches/compare/README.md) · [Input manifests](../../apps/autolabel/val/README.md)
 
-Native revision [b60af78](https://github.com/amupouya/didpix/commit/b60af785846747ab9455a5fe453169d51ebcbb0b).
+Original native revision [b60af78](https://github.com/amupouya/didpix/commit/b60af785846747ab9455a5fe453169d51ebcbb0b).
 Measurements on a shared Linux workstation with a Ryzen 7 3750H and GTX 1650.
 These results describe the specified calls, data and builds. They do not rank entire libraries.
 
-## Preparing 5,000 images
+## Follow-up on the four slower comparisons
+
+The original measurements below remain tied to their revision. These new paired
+runs compare [fb15c32](https://github.com/amupouya/didpix/commit/fb15c32713ef1e5bfd81450f4b39f2348d397aeb) with [ac536ee](https://github.com/amupouya/didpix/commit/ac536ee)
+on the same workstation. Both Release clients used the same benchmark sources,
+inputs, compiler settings, CPU affinity and linked providers. Every output was
+checked. Timings are medians ± median absolute deviations in milliseconds.
+The factor divides the other client's median by the new DidPix median.
+
+### Against the previous native implementation
+
+Each pair ran in alternating order after warmup. The image cases used 64 prepared
+416 × 416 frames. The exact search covered 1,100,000 synthetic fingerprints with
+100,000 injected duplicates. These results exclude loading input data and
+transferring results. The pipeline timer includes PNG decoding.
+
+| Operation | Previous ms | Updated ms | Factor | Faster pairs |
+|---|---:|---:|---:|---:|
+| Byte to float | 19.061 ± 1.144 | 6.750 ± 0.308 | 2.82× | 9/9 |
+| Horizontal flip | 18.095 ± 0.614 | 7.106 ± 0.915 | 2.55× | 9/9 |
+| Exact pairs | 129.647 ± 2.800 | 39.286 ± 3.753 | 3.30× | 9/9 |
+| PNG → RGB NCHW | 218.675 ± 4.166 | 206.729 ± 1.644 | 1.06× | 8/9 |
+
+### Against external clients
+
+This is a separate run with eleven pairs per comparison. Times for the same
+operation can vary between runs. The small gap to Albumentations should be
+treated as inconclusive. Maximum absolute error was zero in all seven rows.
+
+| Operation | Reference | Updated ms | Reference ms | Factor | Faster pairs |
+|---|---|---:|---:|---:|---:|
+| Byte to float | numpy | 7.376 ± 0.437 | 17.761 ± 0.780 | 2.41× | 11/11 |
+| Exact pairs | numpy | 52.472 ± 6.144 | 114.711 ± 21.320 | 2.19× | 11/11 |
+| Horizontal flip | opencv | 7.153 ± 0.729 | 8.797 ± 0.757 | 1.23× | 10/11 |
+| Horizontal flip | albumentations | 7.065 ± 0.627 | 7.401 ± 0.527 | 1.05× | 8/11 |
+| Horizontal flip | opencv_cpp | 7.419 ± 0.712 | 19.973 ± 0.689 | 2.69× | 11/11 |
+| PNG → RGB NCHW | opencv | 231.585 ± 18.435 | 436.834 ± 39.009 | 1.89× | 11/11 |
+| PNG → RGB NCHW | opencv_numpy | 246.512 ± 17.550 | 285.797 ± 16.454 | 1.16× | 8/11 |
+
+Use the [comparison runner](../../benches/compare/README.md) with
+`--repeat 11 --only cast duplicates flip pipeline` to repeat these rows.
+
+### All 5,000 prepared COCO frames
+
+This check isolated the two changed image operations on raw BGR input. Each
+batch of up to 64 frames had a warmup and one timed call for each client.
+Client order rotated across the 79 batches. The final cast sweep ran while a low-priority build was active on a separate core. The table sums only the operation
+timers. Every result matched its reference, covering 2,595,840,000 values per
+operation. This single sweep does not measure PNG decode or model inference.
+
+| Operation | Previous s | Updated s | Reference s | Reference |
+|---|---:|---:|---:|---|
+| Byte to float | 1.564 | 0.622 | 1.492 | NumPy copyto |
+| Horizontal flip | 1.456 | 0.563 | 0.611 | OpenCV Python flip |
+
+### Small image control
+
+On compact 320 × 512 × 3 input the separate benchmark processes measured
+70.4 µs before and 75.4 µs after (14 pairs). Padded input measured 77.7 and
+77.5 µs. A control sharing the same input and output addresses in one process
+measured 94.9 and 95.1 µs compact, 84.6 and 89.6 µs padded (40 pairs of
+256 calls). Small inputs retain cached writes. These noisy results leave
+a possible small-image slowdown unresolved.
+
+### Where the gains apply
+
+- **Exact search.** For ordered unique sample keys, reverse insertion makes
+  each equal-hash chain point to later rows in order. Enumerating those chains
+  yields each pair once, in output order. With bounded probing this path costs
+  O(n + k) for n records and k pairs. Disordered input retains key validation
+  and result sorting. Clustering beyond the probe limit falls back to sorting
+  before any output. Nonzero Hamming radii still use band search.
+- **Conversion.** SSE2 builds can stream aligned, complete output cache lines
+  for long unit-stride runs in large tensors. Every byte is exactly representable
+  in float32. The original traversal still owns validation and cancellation.
+  Other layouts and platforms retain the portable conversion.
+- **Reflection.** Supported x86 builds select SSSE3 at runtime for interleaved
+  three-channel byte images. The shuffle reverses pixels and preserves their
+  channel order. Other configurations use OpenCV. No global CPU flags, worker
+  threads or new runtime dependencies were added.
+
+## Original measurements
+
+### Preparing 5,000 images
 
 The input was the full set of COCO val2017 frames prepared at 416 × 416 and
 losslessly encoded as PNG. Each client decoded, flipped horizontally and
@@ -26,7 +109,7 @@ This excludes PNG encoding, file reads, process startup, result transfer,
 validation and inference. It measures the combined preprocessing work.
 Two orders on the same machine are insufficient for a universal speed claim.
 
-## Operation results
+### Operation results
 
 Each row uses one warmup followed by seven paired measurements in alternating
 order. Workers ran separately with single-thread settings on the same CPU core.
@@ -72,7 +155,7 @@ and outputs. Error is the maximum absolute difference across the complete output
   pairing uses synthetic keys with at most two occurrences. The general Cleaner API
   handles larger groups. This test excludes image hashing and pixel confirmation.
 
-## Prepared ONNX sessions
+### Prepared ONNX sessions
 
 One prepared session per client, four warmups, alternating order, host input
 and output. The direct client uses ONNX Runtime. MobileNetV2 processed 3,925
@@ -88,7 +171,7 @@ time differences cannot establish a repeatable speedup or regression.
 | YOLOX-Tiny | cpu | 775.223 | 776.803 | -0.20% |
 | YOLOX-Tiny | hybrid | 36.516 | 36.425 | +0.25% |
 
-## AutoLabel
+### AutoLabel
 
 The clients used the same 671,716 frozen YOLOX-Tiny candidates on 3,983
 images outside calibration. Class-aware NMS used IoU 0.65 with a cap of
@@ -102,7 +185,7 @@ images outside calibration. Class-aware NMS used IoU 0.65 with a cap of
 | OpenCV | 32.789 | 49.814 | 34.726 |
 | Ultralytics | 32.789 | 49.814 | 34.726 |
 
-## Reference environment
+### Reference environment
 
 Python 3.12, NumPy 2.5.5 with OpenBLAS, OpenCV 4.12 (C++), OpenCV 5.1
 (Python default), Albumentations 2.0.8 with OpenCV 4.12, PyTorch 2.6 CPU,
