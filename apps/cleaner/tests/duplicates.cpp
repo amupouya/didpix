@@ -25,6 +25,32 @@ TEST(Duplicates, BandSearchMatchesExhaustiveReference) {
     EXPECT_GT(index, 0u);
 }
 
+TEST(Duplicates, IndexedBandsPreserveOrderingAndChargeEveryCollision) {
+    std::vector<Print> input;
+    for (unsigned i = 0; i < 512; ++i) {
+        input.push_back({{{1, 511 - i}, 1}, img::Hash(i / 2) * 0x9e3779b97f4a7c15ULL});
+    }
+    auto hits = candidates(input, 7);
+    std::reverse(input.begin(), input.end());
+    size_t expected = 0;
+    for (auto &a : input) {
+        for (auto &b : input) {
+            int distance = std::popcount(a.hash ^ b.hash);
+            if (a.ref >= b.ref || distance > 7) {
+                continue;
+            }
+            ASSERT_LT(expected, hits.size());
+            EXPECT_EQ(hits[expected].first, a.ref);
+            EXPECT_EQ(hits[expected].second, b.ref);
+            EXPECT_EQ(hits[expected++].distance, distance);
+        }
+    }
+    EXPECT_EQ(expected, hits.size());
+    EXPECT_THROW((void)candidates(input, 7, 256), std::length_error);
+    input.back().ref.key = input.front().ref.key;
+    EXPECT_THROW((void)candidates(input, 7), std::invalid_argument);
+}
+
 TEST(Duplicates, HashCollisionNeedsPixelVerification) {
     unsigned char p[]{0, 0, 1, 255};
     auto view = [&](int i) {
