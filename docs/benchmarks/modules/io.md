@@ -14,18 +14,18 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `ReplacePayload/4096/iterations:5/real_time` | wall | 40.587 µs | 2.593 µs | 40.587 µs | 100,920,007.7 |
-| `ReplacePayload/65536/iterations:5/real_time` | wall | 101.900 µs | 6.496 µs | 101.900 µs | 643,137,810.7 |
+| `ReplacePayload/4096/iterations:5/real_time` | wall | 29.488 µs | 3.709 µs | 29.488 µs | 138,905,841.2 |
+| `ReplacePayload/65536/iterations:5/real_time` | wall | 81.009 µs | 581.201 ns | 81.009 µs | 808,998,535.4 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `AtomicTest.ExistingTargetAndOpenReader` | 225.596 µs | 1.033 µs |
-| `AtomicTest.NoPrefixOnFailureOrSwallowedError` | 203.154 µs | 4.288 µs |
-| `AtomicTest.CancelBeforePublication` | 177.585 µs | 18.685 µs |
-| `AtomicTest.ConcurrentCreatorsHaveExactlyOneWinner` | 350.491 µs | 28.433 µs |
-| `AtomicTest.TransferAcrossWriteBoundaries` | 314.859 ms | 4.814 ms |
-| `AtomicTest.InvalidTargetsAndDirectoryCollision` | 267.886 µs | 14.908 µs |
-| `AtomicTest.ReplaceLinkEntryNeverItsReferent` | 236.827 µs | 7.134 µs |
+| `AtomicTest.ExistingTargetAndOpenReader` | 210.417 µs | 6.152 µs |
+| `AtomicTest.NoPrefixOnFailureOrSwallowedError` | 218.252 µs | 25.298 µs |
+| `AtomicTest.CancelBeforePublication` | 152.037 µs | 10.661 µs |
+| `AtomicTest.ConcurrentCreatorsHaveExactlyOneWinner` | 378.865 µs | 6.242 µs |
+| `AtomicTest.TransferAcrossWriteBoundaries` | 309.308 ms | 1.556 ms |
+| `AtomicTest.InvalidTargetsAndDirectoryCollision` | 225.726 µs | 3.236 µs |
+| `AtomicTest.ReplaceLinkEntryNeverItsReferent` | 223.282 µs | 3.035 µs |
 
 </details>
 
@@ -36,15 +36,15 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `ReadAt/512` | cpu | 913.842 ns | 17.963 ns | 914.567 ns | 560,271,791.4 |
-| `ReadAt/1048576` | cpu | 279.268 µs | 31.978 µs | 279.258 µs | 3,754,729,083.9 |
+| `ReadAt/512` | cpu | 641.459 ns | 34.170 ns | 641.408 ns | 798,179,794.4 |
+| `ReadAt/1048576` | cpu | 171.956 µs | 14.125 µs | 171.957 µs | 6,097,948,764.1 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `FileTest.ExtentAndShortSuffix` | 126.579 µs | 6.222 µs |
-| `FileTest.ConcurrentOffsetsAndSharedLifetime` | 541.652 µs | 25.649 µs |
-| `FileTest.LargeSparseOffset` | 146.116 µs | 6.652 µs |
-| `FileTest.BadSourcesTruncationAndCancellation` | 187.353 µs | 1.944 µs |
+| `FileTest.ExtentAndShortSuffix` | 75.402 µs | 480.000 ns |
+| `FileTest.ConcurrentOffsetsAndSharedLifetime` | 325.995 µs | 13.636 µs |
+| `FileTest.LargeSparseOffset` | 79.791 µs | 210.000 ns |
+| `FileTest.BadSourcesTruncationAndCancellation` | 103.515 µs | 491.000 ns |
 
 </details>
 
@@ -55,14 +55,14 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `Subwindows/64` | cpu | 216.244 ns | 15.418 ns | 216.215 ns | 295,961,911.1 |
-| `Subwindows/4096` | cpu | 12.707 µs | 527.713 ns | 12.741 µs | 322,350,438.4 |
+| `Subwindows/64` | cpu | 162.708 ns | 2.708 ns | 162.688 ns | 393,343,614.1 |
+| `Subwindows/4096` | cpu | 10.095 µs | 447.651 ns | 10.093 µs | 405,760,389.5 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `Range.LastByteAndEmptySuffix` | 17.183 µs | 71.000 ns |
-| `Range.SignedExtremes` | 11.031 µs | 60.000 ns |
-| `Range.ExhaustSmallWindows` | 12.126 ms | 87.214 µs |
+| `Range.LastByteAndEmptySuffix` | 14.577 µs | 581.000 ns |
+| `Range.SignedExtremes` | 8.957 µs | 171.000 ns |
+| `Range.ExhaustSmallWindows` | 9.704 ms | 78.999 µs |
 
 </details>
 
@@ -73,15 +73,15 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `ReadWindow/512` | cpu | 32.542 ns | 1.886 ns | 32.573 ns | 15,733,508,078.9 |
-| `ReadWindow/1048576` | cpu | 89.068 µs | 7.974 µs | 89.078 µs | 11,772,710,535.4 |
+| `ReadWindow/512` | cpu | 16.888 ns | 0.821 ns | 16.886 ns | 30,317,996,931.9 |
+| `ReadWindow/1048576` | cpu | 32.185 µs | 3.216 µs | 32.186 µs | 32,579,294,294.6 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `Reader.NestedWindowsAndIndependentCopies` | 14.978 µs | 1.553 µs |
-| `Reader.FailedOperationsLeavePositionAndKnownShortOutputIntact` | 30.798 µs | 1.372 µs |
-| `Reader.RetainedFileAndByteParity` | 30.788 µs | 5.891 µs |
-| `Reader.EmptyMemory` | 7.725 µs | 922.000 ns |
+| `Reader.NestedWindowsAndIndependentCopies` | 9.197 µs | 30.000 ns |
+| `Reader.FailedOperationsLeavePositionAndKnownShortOutputIntact` | 19.016 µs | 150.000 ns |
+| `Reader.RetainedFileAndByteParity` | 20.249 µs | 71.000 ns |
+| `Reader.EmptyMemory` | 5.500 µs | 10.000 ns |
 
 </details>
 
@@ -92,16 +92,16 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `StreamChunks/4097` | cpu | 38.427 ns | 0.490 ns | 39.691 ns | 106,618,806,153.2 |
-| `StreamChunks/1048576` | cpu | 2.643 µs | 178.667 ns | 2.726 µs | 396,790,742,901.8 |
+| `StreamChunks/4097` | cpu | 29.538 ns | 1.972 ns | 29.536 ns | 138,700,527,137.5 |
+| `StreamChunks/1048576` | cpu | 1.943 µs | 95.393 ns | 1.944 µs | 539,800,339,975.5 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `Stream.BorrowedChunksAndExactTail` | 53.211 µs | 5.100 µs |
-| `Stream.FileScratchAndFailedSinkResume` | 102.513 µs | 3.837 µs |
-| `Stream.CancellationBetweenChunks` | 20.789 µs | 2.505 µs |
-| `Stream.SequentialBinaryAndPrematureEnd` | 21.320 µs | 812.000 ns |
-| `Stream.BoundedMultiMegabyteBatch` | 37.179 ms | 1.581 ms |
+| `Stream.BorrowedChunksAndExactTail` | 33.673 µs | 581.000 ns |
+| `Stream.FileScratchAndFailedSinkResume` | 74.441 µs | 240.000 ns |
+| `Stream.CancellationBetweenChunks` | 12.894 µs | 281.000 ns |
+| `Stream.SequentialBinaryAndPrematureEnd` | 12.163 µs | 591.000 ns |
+| `Stream.BoundedMultiMegabyteBatch` | 22.120 ms | 556.820 µs |
 
 </details>
 

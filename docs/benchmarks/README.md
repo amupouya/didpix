@@ -5,11 +5,29 @@
 
 ## Current suite
 
-**32 domains · 396 file pairs · 896 kernel cases · 1,403 scenarios**
+**32 domains · 398 file pairs · 914 kernel cases · 1,418 scenarios**
 
-Native and measurement sources at [`7ef7590`](https://github.com/amupouya/didpix/commit/7ef75908fb8fd91ca313efb29916fb87a101f02b). Each row links to current measurements followed by the earlier report. The dated comparisons below retain their own revisions.
+Native and measurement sources at [`efb19cd`](https://github.com/amupouya/didpix/commit/efb19cd01dc6b6e0fbc18ad483bbe53f3cf96dbe). Each row links to current measurements followed by the earlier report. The dated comparisons below retain their own revisions.
 
-All named cases passed their output checks. This run measures coverage and observed costs on a shared workstation. It has no paired baseline. Concurrent builds, power management and scheduler delays affect wall time. Use the paired experiments below for specific comparisons.
+All named cases passed their output checks. The tables give costs on a shared
+workstation. They cover every registered test and benchmark file. A file can
+exercise several implementation units. These counts do not establish branch
+coverage, performance on every dataset or parity with an external library.
+
+### Checks against the previous SDK
+
+The CPU suite compared with [the previous SDK](https://github.com/amupouya/didpix/commit/4b91e66b5bd49f374045c41e7ac1b39673d5f642)
+uses identical workload sources for each pair. Of 32 CPU executables, 24 were
+byte-identical across builds. The eight changed executables covered 256 paired
+cases in tensor, pipe, predict, AutoLabel, Benchmark, Debugger, Inference and
+Playground. The [tensor comparison](modules/tensor.md#image-conversion)
+includes an independent NumPy reference, consumer results, slower observations
+and the limits of the comparison.
+
+The correctness run passed 1,474 CPU tests and 88 tests selected in the
+CUDA-enabled build. The two sets overlap. The scenario count below excludes
+the separate architecture and integration checks and merges identical names
+from both builds.
 
 ### Core modules
 
@@ -19,36 +37,36 @@ All named cases passed their output checks. This run measures coverage and obser
 | [buf](modules/buf.md#current-run) | 4 | 8 | 27 |
 | [data](modules/data.md#current-run) | 9 | 20 | 54 |
 | [eval](modules/eval.md#current-run) | 12 | 26 | 30 |
-| [fmt](modules/fmt.md#current-run) | 25 | 50 | 125 |
+| [fmt](modules/fmt.md#current-run) | 26 | 52 | 127 |
 | [geo](modules/geo.md#current-run) | 49 | 100 | 197 |
 | [img](modules/img.md#current-run) | 12 | 30 | 37 |
 | [io](modules/io.md#current-run) | 5 | 10 | 23 |
 | [mask](modules/mask.md#current-run) | 10 | 30 | 44 |
 | [media](modules/media.md#current-run) | 13 | 28 | 44 |
-| [model](modules/model.md#current-run) | 15 | 33 | 52 |
-| [pipe](modules/pipe.md#current-run) | 15 | 34 | 76 |
-| [predict](modules/predict.md#current-run) | 17 | 48 | 67 |
+| [model](modules/model.md#current-run) | 15 | 34 | 52 |
+| [pipe](modules/pipe.md#current-run) | 15 | 37 | 77 |
+| [predict](modules/predict.md#current-run) | 17 | 52 | 68 |
 | [raster](modules/raster.md#current-run) | 3 | 7 | 20 |
 | [scene](modules/scene.md#current-run) | 9 | 23 | 27 |
-| [tensor](modules/tensor.md#current-run) | 9 | 66 | 42 |
+| [tensor](modules/tensor.md#current-run) | 9 | 69 | 47 |
 
 ### Application libraries
 
 | Component | File pairs | Kernel cases | Scenarios |
 | --- | ---: | ---: | ---: |
 | [annotator](apps/annotator.md#current-run) | 13 | 26 | 36 |
-| [augmentor](apps/augmentor.md#current-run) | 12 | 24 | 29 |
+| [augmentor](apps/augmentor.md#current-run) | 12 | 26 | 31 |
 | [autolabel](apps/autolabel.md#current-run) | 13 | 21 | 31 |
 | [benchmark](apps/benchmark.md#current-run) | 13 | 13 | 30 |
 | [cleaner](apps/cleaner.md#current-run) | 9 | 20 | 25 |
-| [converter](apps/converter.md#current-run) | 8 | 16 | 26 |
+| [converter](apps/converter.md#current-run) | 9 | 19 | 29 |
 | [debugger](apps/debugger.md#current-run) | 12 | 27 | 33 |
 | [doctor](apps/doctor.md#current-run) | 8 | 18 | 28 |
 | [evaluator](apps/evaluator.md#current-run) | 13 | 26 | 33 |
 | [explorer](apps/explorer.md#current-run) | 6 | 14 | 22 |
 | [inference](apps/inference.md#current-run) | 12 | 24 | 30 |
 | [inspector](apps/inspector.md#current-run) | 13 | 28 | 31 |
-| [playground](apps/playground.md#current-run) | 12 | 24 | 32 |
+| [playground](apps/playground.md#current-run) | 12 | 24 | 33 |
 | [probe](apps/probe.md#current-run) | 12 | 24 | 31 |
 | [review](apps/review.md#current-run) | 12 | 32 | 39 |
 | [splitter](apps/splitter.md#current-run) | 8 | 17 | 26 |

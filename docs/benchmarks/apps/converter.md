@@ -5,7 +5,7 @@
 
 ## Current run
 
-**8 file pairs · 16 kernel cases · 26 scenarios**. Open a file to see its results. CUDA marks cases taken from the GPU-enabled build.
+**9 file pairs · 19 kernel cases · 29 scenarios**. Open a file to see its results. CUDA marks cases taken from the GPU-enabled build.
 
 <details>
 <summary>batch.cpp · 2 kernels · 6 scenarios</summary>
@@ -14,17 +14,17 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `ConvertCocoBatch/128` | cpu | 524.299 µs | 15.794 µs | 524.337 µs | 244,135.6 |
-| `ConvertCocoBatch/2048` | cpu | 10.115 ms | 1.179 ms | 10.115 ms | 202,475.1 |
+| `ConvertCocoBatch/128` | cpu | 459.006 µs | 17.872 µs | 476.917 µs | 278,863.8 |
+| `ConvertCocoBatch/2048` | cpu | 12.085 ms | 1.354 ms | 12.086 ms | 169,460.4 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `ConverterBatch.VerifyTheWholeSelectionWithApprovedMaskAndNegative` | 593.771 µs | 2.325 µs |
-| `ConverterBatch.LateBlockerAndPartialManifestPreventAllStaging` | 866.876 µs | 84.249 µs |
-| `ConverterBatch.AliasedOutputNamesFailBeforeWriting` | 352.465 µs | 45.976 µs |
-| `ConverterBatch.CorruptionAndStorageFailureCannotReturnSuccess` | 806.091 µs | 59.542 µs |
-| `ConverterBatch.CountAllPendingChangesBeforeAskingForApproval` | 615.071 µs | 153.500 µs |
-| `ConverterBatch.PreserveRowIdentityAcrossMultipleDecodeAndVerificationBlocks` | 70.865 ms | 5.870 ms |
+| `ConverterBatch.VerifyTheWholeSelectionWithApprovedMaskAndNegative` | 563.183 µs | 26.290 µs |
+| `ConverterBatch.LateBlockerAndPartialManifestPreventAllStaging` | 828.474 µs | 25.728 µs |
+| `ConverterBatch.AliasedOutputNamesFailBeforeWriting` | 312.610 µs | 8.586 µs |
+| `ConverterBatch.CorruptionAndStorageFailureCannotReturnSuccess` | 563.624 µs | 6.873 µs |
+| `ConverterBatch.CountAllPendingChangesBeforeAskingForApproval` | 425.753 µs | 5.359 µs |
+| `ConverterBatch.PreserveRowIdentityAcrossMultipleDecodeAndVerificationBlocks` | 60.832 ms | 34.465 µs |
 
 </details>
 
@@ -35,16 +35,35 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `PrepareCocoBoxes/1024` | cpu | 1.294 ms | 38.856 µs | 1.294 ms | 791,404.8 |
-| `PrepareCocoBoxes/16384` | cpu | 28.944 ms | 4.170 ms | 28.947 ms | 566,058.9 |
+| `PrepareCocoBoxes/1024` | cpu | 1.374 ms | 243.765 µs | 1.374 ms | 745,118.2 |
+| `PrepareCocoBoxes/16384` | cpu | 26.556 ms | 1.614 ms | 26.557 ms | 616,953.3 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `ConverterDetect.MeasureOccupiedCellsInsteadOfTrustingTheBox` | 416.756 µs | 76.235 µs |
-| `ConverterDetect.RejectStaleSelectionsAndInvalidDestinationNames` | 570.968 µs | 146.708 µs |
-| `ConverterDetect.PreserveFieldLossesAndRejectEmptyRegions` | 403.832 µs | 85.281 µs |
-| `ConverterDetect.CombineSchemaAndMaskEvidenceForTheSameObject` | 529.459 µs | 97.914 µs |
-| `ConverterDetect.SplitChoicesBindToPhysicalAnnotationOrder` | 368.806 µs | 97.995 µs |
+| `ConverterDetect.MeasureOccupiedCellsInsteadOfTrustingTheBox` | 264.469 µs | 2.575 µs |
+| `ConverterDetect.RejectStaleSelectionsAndInvalidDestinationNames` | 375.690 µs | 10.150 µs |
+| `ConverterDetect.PreserveFieldLossesAndRejectEmptyRegions` | 300.577 µs | 4.178 µs |
+| `ConverterDetect.CombineSchemaAndMaskEvidenceForTheSameObject` | 391.839 µs | 16.821 µs |
+| `ConverterDetect.SplitChoicesBindToPhysicalAnnotationOrder` | 255.212 µs | 611.000 ns |
+
+</details>
+
+<details>
+<summary>local.cpp · 3 kernels · 3 scenarios</summary>
+
+[Benchmark](../../../apps/converter/benches/local.cpp) · [Tests](../../../apps/converter/tests/local.cpp)
+
+| Release kernel | Clock | Median | MAD | Wall | Units/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `LocalReadback/128/1/real_time` | wall | 1.880 ms | 133.470 µs | 1.880 ms | 68,081.8 |
+| `LocalReadback/2048/1/real_time` | wall | 32.096 ms | 2.161 ms | 32.096 ms | 63,808.6 |
+| `LocalReadback/8/16384/real_time` | wall | 32.557 ms | 2.184 ms | 32.557 ms | 245.7 |
+
+| Debug scenario | Median wall | MAD |
+| --- | ---: | ---: |
+| `Local.NestedLabelsAndNegativesSurviveIndependentReadback` | 1.128 ms | 35.857 µs |
+| `Local.DetectModifiedLabelsAndSidecars` | 731.431 µs | 46.458 µs |
+| `Local.NoStageBeforeApprovalAndNoWritesOutsideTheBudget` | 873.889 µs | 71.726 µs |
 
 </details>
 
@@ -55,13 +74,13 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `MapObjects/64` | cpu | 2.261 µs | 131.514 ns | 2.260 µs | 28,310,750.8 |
-| `MapObjects/4096` | cpu | 131.203 µs | 2.015 µs | 131.190 µs | 31,218,883.1 |
+| `MapObjects/64` | cpu | 2.040 µs | 20.988 ns | 2.040 µs | 31,367,936.7 |
+| `MapObjects/4096` | cpu | 124.638 µs | 208.670 ns | 124.627 µs | 32,863,133.0 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `ConverterMapping.SparseClassesAndZeroIdsAreReversible` | 64.131 µs | 5.190 µs |
-| `ConverterMapping.MergeNeedsApprovalAndSplitNeedsAnExplicitChoice` | 142.890 µs | 14.838 µs |
+| `ConverterMapping.SparseClassesAndZeroIdsAreReversible` | 36.910 µs | 2.885 µs |
+| `ConverterMapping.MergeNeedsApprovalAndSplitNeedsAnExplicitChoice` | 89.699 µs | 982.000 ns |
 
 </details>
 
@@ -72,14 +91,14 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `AuditLosslessRoute/1024` | cpu | 314.496 µs | 20.780 µs | 314.453 µs | 3,256,002.6 |
-| `AuditLosslessRoute/16384` | cpu | 8.764 ms | 310.098 µs | 8.764 ms | 1,869,403.8 |
+| `AuditLosslessRoute/1024` | cpu | 301.946 µs | 6.707 µs | 301.963 µs | 3,391,329.9 |
+| `AuditLosslessRoute/16384` | cpu | 8.778 ms | 420.671 µs | 8.778 ms | 1,866,449.7 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `ConverterPlan.CountEveryAffectedObjectEvenWhenExamplesAreHidden` | 355.691 µs | 73.188 µs |
-| `ConverterPlan.DecisionsPinTheDestinationAndExactSubstitute` | 539.088 µs | 111.180 µs |
-| `ConverterPlan.ChangedRevisionsAndUnresolvableClassesBlockDelivery` | 610.983 µs | 123.122 µs |
+| `ConverterPlan.CountEveryAffectedObjectEvenWhenExamplesAreHidden` | 277.574 µs | 18.194 µs |
+| `ConverterPlan.DecisionsPinTheDestinationAndExactSubstitute` | 393.393 µs | 1.964 µs |
+| `ConverterPlan.ChangedRevisionsAndUnresolvableClassesBlockDelivery` | 488.652 µs | 31.159 µs |
 
 </details>
 
@@ -90,13 +109,13 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `ResolveConversionRoutes/4096` | cpu | 987.482 µs | 35.638 µs | 988.347 µs | 4,147,924.7 |
-| `ResolveConversionRoutes/65536` | cpu | 15.919 ms | 952.541 µs | 15.919 ms | 4,116,875.6 |
+| `ResolveConversionRoutes/4096` | cpu | 1.009 ms | 71.596 µs | 1.009 ms | 4,058,140.7 |
+| `ResolveConversionRoutes/65536` | cpu | 15.301 ms | 59.802 µs | 15.303 ms | 4,283,072.3 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `ConverterProfile.OnlyExactTaskAndDialectEnableTheRoute` | 1.668 ms | 228.390 µs |
-| `ConverterProfile.OperationAndAvailabilityAreIndependent` | 2.298 ms | 448.466 µs |
+| `ConverterProfile.OnlyExactTaskAndDialectEnableTheRoute` | 1.336 ms | 25.788 µs |
+| `ConverterProfile.OperationAndAvailabilityAreIndependent` | 1.362 ms | 1.022 µs |
 
 </details>
 
@@ -107,13 +126,13 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `IndexCocoImages/1024` | cpu | 2.412 ms | 174.595 µs | 2.415 ms | 424,499.6 |
-| `IndexCocoImages/16384` | cpu | 43.485 ms | 290.637 µs | 43.485 ms | 376,774.0 |
+| `IndexCocoImages/1024` | cpu | 2.274 ms | 165.189 µs | 2.274 ms | 450,274.2 |
+| `IndexCocoImages/16384` | cpu | 39.988 ms | 1.632 ms | 39.988 ms | 409,718.5 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `ConverterSource.ImageOrderIsIndependentOfPhysicalRows` | 296.099 µs | 25.177 µs |
-| `ConverterSource.NoUnboundedOrCancelledDelivery` | 291.901 µs | 25.358 µs |
+| `ConverterSource.ImageOrderIsIndependentOfPhysicalRows` | 168.999 µs | 5.620 µs |
+| `ConverterSource.NoUnboundedOrCancelledDelivery` | 141.847 µs | 1.011 µs |
 
 </details>
 
@@ -124,14 +143,14 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `StageYoloLabels/1024` | cpu | 773.155 µs | 20.516 µs | 774.110 µs | 1,324,442.5 |
-| `StageYoloLabels/16384` | cpu | 15.416 ms | 229.791 µs | 15.417 ms | 1,062,764.8 |
+| `StageYoloLabels/1024` | cpu | 773.598 µs | 26.030 µs | 773.580 µs | 1,323,684.1 |
+| `StageYoloLabels/16384` | cpu | 14.898 ms | 694.226 µs | 14.898 ms | 1,099,758.4 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `ConverterStage.OnlyTheApprovedProxyReachesTemporaryStorage` | 526.905 µs | 117.252 µs |
-| `ConverterStage.EmptyLabelsStillCarryImageIdentity` | 238.511 µs | 34.045 µs |
-| `ConverterStage.CancellationAndFailedStorageAreNotSuccess` | 318.721 µs | 59.191 µs |
+| `ConverterStage.OnlyTheApprovedProxyReachesTemporaryStorage` | 412.870 µs | 19.858 µs |
+| `ConverterStage.EmptyLabelsStillCarryImageIdentity` | 197.453 µs | 3.165 µs |
+| `ConverterStage.CancellationAndFailedStorageAreNotSuccess` | 246.916 µs | 2.114 µs |
 
 </details>
 
@@ -142,14 +161,14 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `VerifyYoloLabels/1024` | cpu | 179.611 µs | 14.274 µs | 179.607 µs | 5,701,221.7 |
-| `VerifyYoloLabels/16384` | cpu | 3.266 ms | 166.999 µs | 3.268 ms | 5,017,183.5 |
+| `VerifyYoloLabels/1024` | cpu | 176.009 µs | 6.954 µs | 176.038 µs | 5,817,900.5 |
+| `VerifyYoloLabels/16384` | cpu | 2.914 ms | 161.323 µs | 2.914 ms | 5,622,495.9 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `ConverterVerify.PixelToleranceNeverAppliesToClassesOrObjectIds` | 334.341 µs | 67.287 µs |
-| `ConverterVerify.IndependentEvidenceRejectsWrongImagesAndChangedRowCounts` | 272.975 µs | 861.000 ns |
-| `ConverterVerify.AnEmptyNegativeNeedsAnIndependentSidecar` | 216.879 µs | 33.573 µs |
+| `ConverterVerify.PixelToleranceNeverAppliesToClassesOrObjectIds` | 252.377 µs | 1.093 µs |
+| `ConverterVerify.IndependentEvidenceRejectsWrongImagesAndChangedRowCounts` | 268.607 µs | 18.094 µs |
+| `ConverterVerify.AnEmptyNegativeNeedsAnIndependentSidecar` | 187.815 µs | 2.945 µs |
 
 </details>
 

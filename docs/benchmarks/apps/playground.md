@@ -5,7 +5,7 @@
 
 ## Current run
 
-**12 file pairs · 24 kernel cases · 32 scenarios**. Open a file to see its results. CUDA marks cases taken from the GPU-enabled build.
+**12 file pairs · 24 kernel cases · 33 scenarios**. Open a file to see its results. CUDA marks cases taken from the GPU-enabled build.
 
 <details>
 <summary>align.cpp · 2 kernels · 2 scenarios</summary>
@@ -14,13 +14,13 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `ProjectLidarSweep/65536` | cpu | 2.840 ms | 47.844 µs | 2.840 ms | 23,080,116.5 |
-| `ProjectLidarSweep/1048576` | cpu | 64.475 ms | 146.695 µs | 64.490 ms | 16,263,421.5 |
+| `ProjectLidarSweep/65536` | cpu | 3.150 ms | 240.040 µs | 3.149 ms | 20,808,061.9 |
+| `ProjectLidarSweep/1048576` | cpu | 65.839 ms | 637.629 µs | 65.840 ms | 15,926,308.3 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `Align.CameraHistoryAndMissingProjectionEvidence` | 121.810 µs | 160.000 ns |
-| `Align.DepthHolesAndOriginalPixels` | 52.639 µs | 11.161 µs |
+| `Align.CameraHistoryAndMissingProjectionEvidence` | 54.583 µs | 742.000 ns |
+| `Align.DepthHolesAndOriginalPixels` | 20.589 µs | 280.000 ns |
 
 </details>
 
@@ -31,13 +31,13 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `CropBatch/256` | cpu | 1.258 ms | 51.428 µs | 1.257 ms | 203,571.5 |
-| `CropBatch/4096` | cpu | 20.970 ms | 1.970 ms | 20.971 ms | 195,322.4 |
+| `CropBatch/256` | cpu | 1.435 ms | 209.724 µs | 1.435 ms | 178,383.7 |
+| `CropBatch/4096` | cpu | 22.959 ms | 4.650 ms | 22.960 ms | 178,407.9 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `Batch.MixedInputsRetainOrderAndFailureEvidence` | 114.235 µs | 7.864 µs |
-| `Batch.RespectLimitsStopAndCallbackFailures` | 55.925 µs | 792.000 ns |
+| `Batch.MixedInputsRetainOrderAndFailureEvidence` | 48.972 µs | 372.000 ns |
+| `Batch.RespectLimitsStopAndCallbackFailures` | 26.440 µs | 601.000 ns |
 
 </details>
 
@@ -48,15 +48,15 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `CompareROI/32` | cpu | 5.063 µs | 192.961 ns | 5.166 µs | 202,235,434.8 |
-| `CompareROI/256` | cpu | 119.683 µs | 6.164 µs | 119.679 µs | 547,578,659.2 |
+| `CompareROI/32` | cpu | 5.737 µs | 307.386 ns | 5.740 µs | 178,487,726.0 |
+| `CompareROI/256` | cpu | 148.513 µs | 7.614 µs | 148.653 µs | 441,282,260.1 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `Diff.LocalEqualizationDiffersFromFullReplay` | 138.171 µs | 6.341 µs |
-| `Diff.PlanarChannelsAndBoundedOutput` | 77.036 µs | 200.000 ns |
-| `Diff.MultiStageHaloAndStridedFloatPixels` | 123.193 µs | 9.748 µs |
-| `Diff.SixteenBitPreviewPreservesLowBitsAndTheFullUnsignedRange` | 87.545 µs | 1.914 µs |
+| `Diff.LocalEqualizationDiffersFromFullReplay` | 67.938 µs | 1.052 µs |
+| `Diff.PlanarChannelsAndBoundedOutput` | 39.114 µs | 1.814 µs |
+| `Diff.MultiStageHaloAndStridedFloatPixels` | 58.020 µs | 720.000 ns |
+| `Diff.SixteenBitPreviewPreservesLowBitsAndTheFullUnsignedRange` | 43.091 µs | 561.000 ns |
 
 </details>
 
@@ -67,14 +67,14 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `ExportOpenCvChain/128` | cpu | 72.568 µs | 4.579 µs | 72.562 µs | 1,763,863.9 |
-| `ExportOpenCvChain/2048` | cpu | 1.184 ms | 18.949 µs | 1.184 ms | 1,729,475.5 |
+| `ExportOpenCvChain/128` | cpu | 68.702 µs | 963.269 ns | 68.696 µs | 1,863,116.1 |
+| `ExportOpenCvChain/2048` | cpu | 1.257 ms | 90.762 µs | 1.257 ms | 1,628,886.4 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `Export.PreserveChannelsOrderAndParameters` | 86.012 µs | 17.423 µs |
-| `Export.ReportAllBlockersAndNeverEmitPartialCode` | 29.616 µs | 5.731 µs |
-| `Export.PhotometricAndBinaryEffectsKeepTheirOrderAndExactParameters` | 127.261 µs | 8.998 µs |
+| `Export.PreserveChannelsOrderAndParameters` | 40.716 µs | 1.103 µs |
+| `Export.ReportAllBlockersAndNeverEmitPartialCode` | 14.027 µs | 290.000 ns |
+| `Export.PhotometricAndBinaryEffectsKeepTheirOrderAndExactParameters` | 59.032 µs | 390.000 ns |
 
 </details>
 
@@ -85,14 +85,14 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `ClipBoxLabels/4096` | cpu | 982.990 µs | 44.013 µs | 982.973 µs | 4,166,879.1 |
-| `ClipBoxLabels/65536` | cpu | 17.137 ms | 739.730 µs | 17.137 ms | 3,824,323.4 |
+| `ClipBoxLabels/4096` | cpu | 1.145 ms | 251.710 µs | 1.145 ms | 3,578,083.9 |
+| `ClipBoxLabels/65536` | cpu | 16.932 ms | 1.206 ms | 16.933 ms | 3,870,451.4 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `Labels.CroppedObjectsStayLostAfterPadding` | 102.112 µs | 16.451 µs |
-| `Labels.RefuseStaleAttachmentsEvenOnIdentity` | 34.636 µs | 3.106 µs |
-| `Labels.CancelBeforeCopyingUnchangedShapes` | 22.683 µs | 4.228 µs |
+| `Labels.CroppedObjectsStayLostAfterPadding` | 55.855 µs | 341.000 ns |
+| `Labels.RefuseStaleAttachmentsEvenOnIdentity` | 17.934 µs | 50.000 ns |
+| `Labels.CancelBeforeCopyingUnchangedShapes` | 10.620 µs | 231.000 ns |
 
 </details>
 
@@ -103,13 +103,13 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `RenderFromOriginal/512` | cpu | 236.796 µs | 28.485 µs | 240.980 µs | 1,107,044,004.7 |
-| `RenderFromOriginal/2048` | cpu | 7.534 ms | 1.496 ms | 7.534 ms | 556,701,104.1 |
+| `RenderFromOriginal/512` | cpu | 277.762 µs | 79.036 µs | 277.752 µs | 943,772,784.9 |
+| `RenderFromOriginal/2048` | cpu | 6.901 ms | 1.723 ms | 6.909 ms | 607,787,433.0 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `Output.ReplayFullOriginalAfterApproximatePreview` | 90.741 µs | 8.737 µs |
-| `Output.RejectRewrappedFullPreviewAndChangedInputBehindResize` | 78.238 µs | 4.678 µs |
+| `Output.ReplayFullOriginalAfterApproximatePreview` | 44.184 µs | 973.000 ns |
+| `Output.RejectRewrappedFullPreviewAndChangedInputBehindResize` | 39.184 µs | 211.000 ns |
 
 </details>
 
@@ -120,13 +120,13 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `PlanFilterChain/128` | cpu | 3.385 µs | 58.388 ns | 3.384 µs | 37,815,725.3 |
-| `PlanFilterChain/2048` | cpu | 55.005 µs | 1.662 µs | 55.000 µs | 37,233,002.5 |
+| `PlanFilterChain/128` | cpu | 4.267 µs | 23.793 ns | 4.266 µs | 29,999,087.6 |
+| `PlanFilterChain/2048` | cpu | 64.459 µs | 918.811 ns | 64.453 µs | 31,772,222.1 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `Plan.ResolveDisabledStepsAndWorkspace` | 64.812 µs | 15.409 µs |
-| `Plan.ValidateDependenciesBeforeProcessing` | 84.219 µs | 22.533 µs |
+| `Plan.ResolveDisabledStepsAndWorkspace` | 38.052 µs | 281.000 ns |
+| `Plan.ValidateDependenciesBeforeProcessing` | 49.884 µs | 551.000 ns |
 
 </details>
 
@@ -137,15 +137,15 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `ReadBlurPreset/128` | cpu | 11.259 µs | 224.742 ns | 11.257 µs | 11,368,960.7 |
-| `ReadBlurPreset/2048` | cpu | 193.130 µs | 1.161 µs | 193.114 µs | 10,604,262.2 |
+| `ReadBlurPreset/128` | cpu | 11.072 µs | 46.129 ns | 11.072 µs | 11,560,331.4 |
+| `ReadBlurPreset/2048` | cpu | 181.190 µs | 2.027 µs | 181.176 µs | 11,303,066.1 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `Preset.ParseIndependentExampleAndPreserveSettings` | 74.040 µs | 27.061 µs |
-| `Preset.RejectUnknownAndTruncatedInputs` | 77.496 µs | 2.535 µs |
-| `Preset.PreservePerspectiveAndLookupTables` | 331.135 µs | 73.228 µs |
-| `Preset.GeometryAndEffectsRetainExplicitWireSettings` | 244.000 µs | 62.337 µs |
+| `Preset.ParseIndependentExampleAndPreserveSettings` | 29.235 µs | 2.745 µs |
+| `Preset.RejectUnknownAndTruncatedInputs` | 34.114 µs | 1.703 µs |
+| `Preset.PreservePerspectiveAndLookupTables` | 157.577 µs | 250.000 ns |
+| `Preset.GeometryAndEffectsRetainExplicitWireSettings` | 114.286 µs | 671.000 ns |
 
 </details>
 
@@ -156,13 +156,13 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `RenderLocalBlur/512` | cpu | 40.954 µs | 357.124 ns | 40.952 µs | 1,600,241,321.7 |
-| `RenderLocalBlur/2048` | cpu | 716.698 µs | 25.959 µs | 716.678 µs | 1,463,064,910.5 |
+| `RenderLocalBlur/512` | cpu | 43.493 µs | 2.419 µs | 43.490 µs | 1,506,803,616.8 |
+| `RenderLocalBlur/2048` | cpu | 804.545 µs | 40.021 µs | 804.502 µs | 1,303,315,256.9 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `Preview.LocalHaloIncludesNeighborAndFitsTileBudget` | 59.342 µs | 13.436 µs |
-| `Preview.GlobalEffectsAndWarpKeepDistinctSupportRules` | 105.930 µs | 4.318 µs |
+| `Preview.LocalHaloIncludesNeighborAndFitsTileBudget` | 37.971 µs | 1.252 µs |
+| `Preview.GlobalEffectsAndWarpKeepDistinctSupportRules` | 49.613 µs | 1.924 µs |
 
 </details>
 
@@ -173,32 +173,33 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `MoveLastStage/128` | cpu | 2.026 µs | 159.028 ns | 2.028 µs | 63,174,211.7 |
-| `MoveLastStage/2048` | cpu | 38.567 µs | 2.242 µs | 38.605 µs | 53,102,428.0 |
+| `MoveLastStage/128` | cpu | 2.153 µs | 59.725 ns | 2.153 µs | 59,443,532.1 |
+| `MoveLastStage/2048` | cpu | 41.924 µs | 2.047 µs | 41.921 µs | 48,850,280.1 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `Recipe.EditsKeepStableIdsAndOriginalRevision` | 38.513 µs | 6.453 µs |
-| `Recipe.RejectAmbiguousOrUnboundedEdits` | 37.470 µs | 8.074 µs |
+| `Recipe.EditsKeepStableIdsAndOriginalRevision` | 22.973 µs | 280.000 ns |
+| `Recipe.RejectAmbiguousOrUnboundedEdits` | 23.324 µs | 360.000 ns |
 
 </details>
 
 <details>
-<summary>run.cpp · 2 kernels · 4 scenarios</summary>
+<summary>run.cpp · 2 kernels · 5 scenarios</summary>
 
 [Benchmark](../../../apps/playground/benches/run.cpp) · [Tests](../../../apps/playground/tests/run.cpp)
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `ThresholdImage/512` | cpu | 18.835 µs | 1.025 µs | 18.831 µs | 13,918,281,954.6 |
-| `ThresholdImage/2048` | cpu | 847.093 µs | 55.803 µs | 847.007 µs | 4,951,408,805.6 |
+| `ThresholdImage/512` | cpu | 19.225 µs | 581.538 ns | 19.224 µs | 13,635,387,093.8 |
+| `ThresholdImage/2048` | cpu | 888.605 µs | 98.825 µs | 888.543 µs | 4,720,101,872.1 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `Run.InspectCropThresholdAndTerminalNormalization` | 91.152 µs | 18.184 µs |
-| `Run.IdentitySkipsRowPaddingAndHonorsCancellation` | 30.087 µs | 9.217 µs |
-| `Run.PreservePaddingAndMapPerspectivePixelCenters` | 80.692 µs | 7.414 µs |
-| `Run.ConstantColorAndZeroEdgesThroughPhotometricChain` | 221.768 µs | 1.594 µs |
+| `Run.InspectCropThresholdAndTerminalNormalization` | 47.469 µs | 310.000 ns |
+| `Run.TerminalCropReleasesTheLargeSlotBeforeWriting` | 595.334 µs | 3.536 µs |
+| `Run.IdentitySkipsRowPaddingAndHonorsCancellation` | 17.904 µs | 591.000 ns |
+| `Run.PreservePaddingAndMapPerspectivePixelCenters` | 48.402 µs | 5.270 µs |
+| `Run.ConstantColorAndZeroEdgesThroughPhotometricChain` | 136.748 µs | 25.117 µs |
 
 </details>
 
@@ -209,13 +210,13 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `TransformPointSweep/65536` | cpu | 1.389 ms | 80.895 µs | 1.389 ms | 47,190,714.9 |
-| `TransformPointSweep/1048576` | cpu | 22.053 ms | 1.397 ms | 22.053 ms | 47,548,364.5 |
+| `TransformPointSweep/65536` | cpu | 1.438 ms | 26.984 µs | 1.438 ms | 45,564,661.1 |
+| `TransformPointSweep/1048576` | cpu | 22.602 ms | 385.856 µs | 22.602 ms | 46,393,635.2 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `Spatial.ClipDisplayInTargetFrameAndRetainPhysicalLabel` | 47.760 µs | 1.172 µs |
-| `Spatial.RecoverAllOriginalIdsFromOneVoxel` | 41.058 µs | 1.011 µs |
+| `Spatial.ClipDisplayInTargetFrameAndRetainPhysicalLabel` | 26.640 µs | 702.000 ns |
+| `Spatial.RecoverAllOriginalIdsFromOneVoxel` | 21.741 µs | 130.000 ns |
 
 </details>
 

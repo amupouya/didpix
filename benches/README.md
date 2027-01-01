@@ -321,3 +321,23 @@ CPU affinity fixed and alternate the order of the two builds.
 * `MeasureSensorResiduals` uses visible points with pixel and depth evidence.
   `MeasureSensorGaps` removes the sample, point or depth on three of every
   four records, respectively. Neither case includes sensor I/O.
+
+## Compare image conversion
+
+The [frame comparison](../modules/tensor/benches/cast.py) measures prepared
+uint8 to float32 conversion for 1080p, 4K and padded 4K images. Use a local
+Python environment with NumPy installed. Run on an otherwise idle machine
+with a consistent CPU affinity and worker count.
+
+```sh
+cmake --build build/release --target bench.modules.tensor --parallel 1
+python modules/tensor/benches/cast.py build/release/benches/bench.modules.tensor \
+  --repeat 12 > build/release/cast.json
+```
+
+To compare two native versions, add `--baseline /path/to/bench.modules.tensor`.
+Build both binaries with the same benchmark sources and compiler options,
+changing only the provider under test. The older executable must include
+the same `CastFrame` cases. Keep both runs on the same machine. The JSON
+retains individual wall times, medians and paired ratios. The NumPy
+comparison is specific to an exact conversion with separate output storage.

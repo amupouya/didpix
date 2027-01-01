@@ -14,14 +14,14 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `ResolveStablePointIds/4096` | cpu | 10.645 µs | 619.746 ns | 10.644 µs | 384,784,797.2 |
-| `ResolveStablePointIds/65536` | cpu | 161.210 µs | 3.210 µs | 161.212 µs | 406,526,654.2 |
+| `ResolveStablePointIds/4096` | cpu | 8.530 µs | 379.815 ns | 8.529 µs | 480,199,203.0 |
+| `ResolveStablePointIds/65536` | cpu | 131.599 µs | 6.379 µs | 131.598 µs | 497,998,864.8 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `Attr.UnknownStridedFieldsAndStableIDs` | 34.946 µs | 71.000 ns |
-| `Attr.ExactLargeClassAndIntensity` | 20.228 µs | 190.000 ns |
-| `Attr.RejectMalformedColumnsAndAliasing` | 37.010 µs | 90.000 ns |
+| `Attr.UnknownStridedFieldsAndStableIDs` | 49.293 µs | 5.511 µs |
+| `Attr.ExactLargeClassAndIntensity` | 24.156 µs | 2.265 µs |
+| `Attr.RejectMalformedColumnsAndAliasing` | 60.003 µs | 6.382 µs |
 
 </details>
 
@@ -32,20 +32,20 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `FindCalibrationIntervals/4096` | cpu | 28.419 µs | 1.617 µs | 28.629 µs | 144,127,330.4 |
-| `FindCalibrationIntervals/65536` | cpu | 445.375 µs | 6.583 µs | 447.603 µs | 147,148,043.0 |
-| `ProjectBatch/65536` | cpu | 4.114 ms | 53.698 µs | 4.114 ms | 15,928,736.8 |
-| `ProjectBatch/262144` | cpu | 15.767 ms | 484.972 µs | 15.767 ms | 16,626,464.8 |
-| `ProjectRotated/262144` | cpu | 15.634 ms | 548.311 µs | 15.781 ms | 16,767,932.2 |
-| `ProjectWithDepth/65536` | cpu | 4.641 ms | 194.633 µs | 4.698 ms | 14,122,382.5 |
-| `ProjectWithDepth/262144` | cpu | 18.256 ms | 614.176 µs | 18.256 ms | 14,359,395.3 |
+| `FindCalibrationIntervals/4096` | cpu | 23.019 µs | 1.891 µs | 23.017 µs | 177,938,237.6 |
+| `FindCalibrationIntervals/65536` | cpu | 365.715 µs | 32.458 µs | 365.682 µs | 179,199,824.2 |
+| `ProjectBatch/65536` | cpu | 3.463 ms | 227.304 µs | 3.463 ms | 18,924,640.6 |
+| `ProjectBatch/262144` | cpu | 14.760 ms | 948.042 µs | 14.760 ms | 17,760,543.1 |
+| `ProjectRotated/262144` | cpu | 14.296 ms | 930.819 µs | 14.295 ms | 18,337,230.2 |
+| `ProjectWithDepth/65536` | cpu | 4.059 ms | 368.192 µs | 4.059 ms | 16,145,177.5 |
+| `ProjectWithDepth/262144` | cpu | 16.344 ms | 1.528 ms | 16.343 ms | 16,039,180.7 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `Calib.VersionsGapsAndMetricChain` | 27.482 µs | 150.000 ns |
-| `Calib.MovingRigAtLargeEpoch` | 18.865 µs | 80.000 ns |
-| `Calib.PixelTransformAndVisibility` | 20.770 µs | 181.000 ns |
-| `Calib.SignedCameraDepthAndInvalidEvidence` | 11.692 µs | 131.000 ns |
+| `Calib.VersionsGapsAndMetricChain` | 21.270 µs | 80.000 ns |
+| `Calib.MovingRigAtLargeEpoch` | 14.528 µs | 41.000 ns |
+| `Calib.PixelTransformAndVisibility` | 16.080 µs | 150.000 ns |
+| `Calib.SignedCameraDepthAndInvalidEvidence` | 9.347 µs | 20.000 ns |
 
 </details>
 
@@ -56,13 +56,13 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `StampVideoTicks/4096` | cpu | 106.450 µs | 4.559 µs | 107.218 µs | 38,478,067.8 |
-| `StampVideoTicks/65536` | cpu | 1.795 ms | 62.946 µs | 1.821 ms | 36,513,335.3 |
+| `StampVideoTicks/4096` | cpu | 95.900 µs | 3.133 µs | 96.011 µs | 42,711,183.3 |
+| `StampVideoTicks/65536` | cpu | 1.545 ms | 6.056 µs | 1.545 ms | 42,425,599.6 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `Clock.RationalTimeWithoutFrameDrift` | 7.925 µs | 321.000 ns |
-| `Clock.ExtremesBeforeAndAfterOffset` | 15.129 µs | 211.000 ns |
+| `Clock.RationalTimeWithoutFrameDrift` | 6.041 µs | 19.000 ns |
+| `Clock.ExtremesBeforeAndAfterOffset` | 11.512 µs | 240.000 ns |
 
 </details>
 
@@ -73,14 +73,14 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `ScanPoints/64` | cpu | 2.048 µs | 132.022 ns | 2.077 µs | 31,254,915.4 |
-| `ScanPoints/4096` | cpu | 130.153 µs | 7.715 µs | 130.356 µs | 31,470,701.4 |
+| `ScanPoints/64` | cpu | 1.893 µs | 323.265 ns | 1.893 µs | 33,811,038.9 |
+| `ScanPoints/4096` | cpu | 118.926 µs | 15.883 µs | 119.011 µs | 34,441,677.8 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `Cloud.OverlappingSweepsPreserveEverySource` | 65.072 µs | 190.000 ns |
-| `Cloud.SeparateMissingNonfiniteFilteredAndOutside` | 8.356 µs | 81.000 ns |
-| `Cloud.BoundedBlocksAndCancellation` | 20.826 ms | 181.653 µs |
+| `Cloud.OverlappingSweepsPreserveEverySource` | 56.707 µs | 2.745 µs |
+| `Cloud.SeparateMissingNonfiniteFilteredAndOutside` | 6.592 µs | 320.000 ns |
+| `Cloud.BoundedBlocksAndCancellation` | 15.823 ms | 651.489 µs |
 
 </details>
 
@@ -91,14 +91,14 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `DecodeDepthMeters/256` | cpu | 1.495 ms | 55.236 µs | 1.498 ms | 43,823,851.3 |
-| `DecodeDepthMeters/1024` | cpu | 24.580 ms | 1.085 ms | 24.817 ms | 42,660,419.3 |
+| `DecodeDepthMeters/256` | cpu | 1.348 ms | 19.873 µs | 1.348 ms | 48,628,707.4 |
+| `DecodeDepthMeters/1024` | cpu | 21.522 ms | 189.957 µs | 21.523 ms | 48,720,484.2 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `Depth.UnitsValidityAndAbsolutePixelCoordinates` | 25.418 µs | 81.000 ns |
-| `Depth.RelativeAndStereo` | 23.304 µs | 10.000 ns |
-| `Depth.ZBufferOcclusionAndMissingTarget` | 28.924 µs | 30.000 ns |
+| `Depth.UnitsValidityAndAbsolutePixelCoordinates` | 19.627 µs | 992.000 ns |
+| `Depth.RelativeAndStereo` | 17.273 µs | 121.000 ns |
+| `Depth.ZBufferOcclusionAndMissingTarget` | 21.831 µs | 371.000 ns |
 
 </details>
 
@@ -109,14 +109,14 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `SampleTriangle/4096` | cpu | 341.352 µs | 42.565 µs | 341.334 µs | 11,999,353.0 |
-| `SampleTriangle/65536` | cpu | 5.872 ms | 158.775 µs | 5.872 ms | 11,161,145.0 |
+| `SampleTriangle/4096` | cpu | 337.237 µs | 49.884 µs | 337.207 µs | 12,145,768.2 |
+| `SampleTriangle/65536` | cpu | 5.267 ms | 674.949 µs | 5.267 ms | 12,442,010.3 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `Mesh.OriginalFacesAndPerCornerUV` | 30.247 µs | 70.000 ns |
-| `Mesh.LossAndSharedTargets` | 52.830 µs | 50.000 ns |
-| `Mesh.InvalidAttachments` | 24.877 µs | 391.000 ns |
+| `Mesh.OriginalFacesAndPerCornerUV` | 22.984 µs | 1.894 µs |
+| `Mesh.LossAndSharedTargets` | 38.242 µs | 311.000 ns |
+| `Mesh.InvalidAttachments` | 17.994 µs | 1.833 µs |
 
 </details>
 
@@ -127,13 +127,13 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `OrderSensorRecords/4096` | cpu | 248.160 µs | 16.792 µs | 248.166 µs | 16,505,485.5 |
-| `OrderSensorRecords/65536` | cpu | 9.650 ms | 1.693 ms | 9.669 ms | 6,791,544.1 |
+| `OrderSensorRecords/4096` | cpu | 220.393 µs | 8.811 µs | 220.382 µs | 18,585,013.3 |
+| `OrderSensorRecords/65536` | cpu | 6.555 ms | 540.948 µs | 6.555 ms | 9,997,685.8 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `Sensor.PreserveSourceAndResolveDuplicates` | 11.141 µs | 371.000 ns |
-| `Sensor.EmptyAndMalformedStreams` | 15.719 µs | 420.000 ns |
+| `Sensor.PreserveSourceAndResolveDuplicates` | 11.552 µs | 1.954 µs |
+| `Sensor.EmptyAndMalformedStreams` | 14.808 µs | 992.000 ns |
 
 </details>
 
@@ -144,14 +144,14 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `MatchCameraTicks/4096` | cpu | 430.281 µs | 18.295 µs | 430.268 µs | 9,519,360.0 |
-| `MatchCameraTicks/65536` | cpu | 11.379 ms | 772.703 µs | 11.379 ms | 5,759,603.3 |
+| `MatchCameraTicks/4096` | cpu | 370.920 µs | 56.118 µs | 370.881 µs | 11,042,799.2 |
+| `MatchCameraTicks/65536` | cpu | 10.219 ms | 603.695 µs | 10.227 ms | 6,413,053.4 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `Sync.OffsetToleranceCutsAndMissingViews` | 44.343 µs | 40.000 ns |
-| `Sync.IrregularStreamAgainstEnumeration` | 12.104 ms | 384.046 µs |
-| `Sync.RigIdentity` | 41.238 µs | 1.583 µs |
+| `Sync.OffsetToleranceCutsAndMissingViews` | 34.806 µs | 2.665 µs |
+| `Sync.IrregularStreamAgainstEnumeration` | 9.697 ms | 404.694 µs |
+| `Sync.RigIdentity` | 51.247 µs | 60.000 ns |
 
 </details>
 
@@ -162,15 +162,15 @@
 
 | Release kernel | Clock | Median | MAD | Wall | Units/s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `BorrowVolumeSections/4096` | cpu | 990.949 µs | 74.594 µs | 990.955 µs | 4,133,410.5 |
-| `BorrowVolumeSections/65536` | cpu | 17.635 ms | 1.549 ms | 17.635 ms | 3,716,169.2 |
+| `BorrowVolumeSections/4096` | cpu | 931.568 µs | 103.671 µs | 931.505 µs | 4,396,887.1 |
+| `BorrowVolumeSections/65536` | cpu | 12.963 ms | 802.890 µs | 12.977 ms | 5,055,631.2 |
 
 | Debug scenario | Median wall | MAD |
 | --- | ---: | ---: |
-| `Volume.PhysicalSectionsPreserveStridesAndChannels` | 23.735 µs | 532.000 ns |
-| `Volume.SparseThreeStateSectionsAcrossAllAxes` | 25.959 µs | 301.000 ns |
-| `Volume.LinearFieldAndUnknownSupport` | 24.496 µs | 100.000 ns |
-| `Volume.SparseHugeGridDoesNotRequireDenseStorage` | 6.763 µs | 80.000 ns |
+| `Volume.PhysicalSectionsPreserveStridesAndChannels` | 18.956 µs | 140.000 ns |
+| `Volume.SparseThreeStateSectionsAcrossAllAxes` | 21.931 µs | 60.000 ns |
+| `Volume.LinearFieldAndUnknownSupport` | 19.797 µs | 50.000 ns |
+| `Volume.SparseHugeGridDoesNotRequireDenseStorage` | 5.771 µs | 30.000 ns |
 
 </details>
 
