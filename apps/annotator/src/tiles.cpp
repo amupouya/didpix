@@ -9,31 +9,14 @@ namespace didpix::apps::annotator {
 size_t stream(media::Tiff &image, size_t page, media::Rect w, size_t max_blocks, size_t scratch,
               const Draw &draw, std::stop_token stop) {
     mask::checkpoint(stop);
-    auto p = image.page(page);
-    if (!draw || !w.width || !w.height || w.x >= p.width || w.y >= p.height ||
-        w.width > p.width - w.x || w.height > p.height - w.y) {
-        throw std::invalid_argument("Invalid viewport");
+    if (!draw) {
+        throw std::invalid_argument("Missing viewport callback");
     }
-    auto right = w.x + w.width, bottom = w.y + w.height;
-    size_t cols = (right - 1) / p.block_width - w.x / p.block_width + 1;
-    size_t rows = (bottom - 1) / p.block_height - w.y / p.block_height + 1;
-    if (rows > max_blocks / cols) {
-        throw std::length_error("Visible block limit exceeded");
-    }
-    for (auto y = w.y; y < bottom;) {
-        auto h = std::min(bottom - y, p.block_height - y % p.block_height);
-        for (auto x = w.x; x < right;) {
-            mask::checkpoint(stop);
-            auto width = std::min(right - x, p.block_width - x % p.block_width);
-            media::Rect tile{x, y, width, h};
-            auto result = image.read(page, tile, scratch);
-            draw(tile, {result.pixels.read(), p.color});
-            x += width;
-        }
-        y += h;
-    }
-    mask::checkpoint(stop);
-    return rows * cols;
+    return image.visit(page, w, max_blocks, scratch, [&](media::Rect r, img::View pixels) {
+        mask::checkpoint(stop);
+        draw(r, pixels);
+        mask::checkpoint(stop);
+    });
 }
 
 geo::Polys overlay(const mask::Tiles &layer, mask::Window window, mask::TileBudget budget,
