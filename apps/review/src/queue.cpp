@@ -147,13 +147,28 @@ void allocate(Queue &out, const Scope &scope, std::span<const Score> scores,
     }
     // Stable sorting preserves the seeded order among rows with no measurement.
     if (has_signals) {
-        std::stable_sort(work.begin(), work.end(), [&](size_t i, size_t j) {
+        const auto higher = [&](size_t i, size_t j) {
             auto a = scores[i].priority, b = scores[j].priority;
             if (a != b) {
                 return a > b;
             }
             return a && i < j;
-        });
+        };
+        // With one measured item per group and no secondary constraints,
+        // the first k rows of this total order are the complete work queue.
+        const auto k = capacity.work();
+        if (!out.config.shortlist && out.config.quotas.empty() && k < work.size() / 2 &&
+            std::ranges::all_of(
+                pool,
+                [&](size_t i) { return rows[i].group == i && scores[i].priority.has_value(); })) {
+            std::partial_sort(work.begin(), work.begin() + k, work.end(), higher);
+            for (auto i : work.first(k)) {
+                limits.check();
+                take(i, Reason::priority);
+            }
+            return;
+        }
+        std::stable_sort(work.begin(), work.end(), higher);
     }
     if (out.config.shortlist) {
         diversify(work, rows, out.config, limits);

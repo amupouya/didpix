@@ -41,6 +41,37 @@ TEST(Queue, SameAuditAcrossModesAndReorderedInputs) {
     }
 }
 
+TEST(Queue, ShortRankedQueuePreservesCanonicalTiesAndSeededAudit) {
+    auto rows = samples(1024);
+    std::vector<Evidence> risk;
+    for (auto &row : rows) {
+        row.category = 1;
+        risk.push_back({row.ref, {.5, .5, .5}});
+    }
+    Scope scope({3, 2}, rows);
+    Config config{4, 5, {64, 0}, Mode::ranked};
+    auto q = choose(scope, config, risk);
+    ASSERT_EQ(q.items.size(), 64u);
+    for (size_t i = 0; i < 64; ++i) {
+        EXPECT_EQ(q.items[i].sample.ref, rows[i].ref);
+    }
+    config.budget.audit_bp = 2500;
+    auto audited = choose(scope, config, risk);
+    ASSERT_EQ(audited.items.size(), 64u);
+    std::vector<bool> seen(1024);
+    for (size_t i = 0; i < 16; ++i) {
+        EXPECT_EQ(audited.items[i].reason, Reason::audit);
+        seen[audited.items[i].sample.ref.key.id] = true;
+    }
+    size_t j = 0;
+    for (size_t i = 16; i < 64; ++i) {
+        while (seen[j]) {
+            ++j;
+        }
+        EXPECT_EQ(audited.items[i].sample.ref, rows[j++].ref);
+    }
+}
+
 TEST(Queue, CorrelatedRowsWaitUntilDistinctGroupsAreUsed) {
     auto rows = samples(3);
     for (auto &row : rows) {
