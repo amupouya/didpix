@@ -9,5 +9,16 @@ void SavedEvidenceReader(::benchmark::State &state) {
     });
 }
 
+void RenderEvidence(::benchmark::State &state) {
+    const size_t n = state.range(0);
+    const bm::Report input{evidence(n), {}, {"raw"}};
+    didpix::bench::measure(state, n, [&] {
+        const auto page = bm::html(input);
+        return page.find("Evidence raw") != page.npos && page.ends_with("</body></html>");
+    });
+}
+
+BENCHMARK(RenderEvidence)->Arg(8192)->Arg(65536);
+
 BENCHMARK(SavedEvidenceReader);
 } // namespace

@@ -1,6 +1,7 @@
 #include "fixture.hpp"
 #include <didpix/apps/benchmark/report.hpp>
 #include <gtest/gtest.h>
+#include <limits>
 
 namespace didpix::apps::benchmark {
 namespace {
@@ -41,6 +42,18 @@ TEST(Report, RejectsInvalidVersionLimitsAndPaths) {
     EXPECT_THROW((void)read(text), std::invalid_argument);
     r.references = {"/home/person/file"};
     EXPECT_THROW((void)json(r), std::invalid_argument);
+}
+
+TEST(Report, HtmlChecksUnrenderedMetadataAndFloatingPointLimits) {
+    auto r = example();
+    r.references = {"/home/secret"};
+    EXPECT_THROW((void)html(r), std::invalid_argument);
+    r.references.clear();
+    r.experiment.runs.front().spec.sidecars["secret"] = "../private";
+    EXPECT_THROW((void)html(r), std::invalid_argument);
+    r.experiment.runs.front().spec.sidecars.clear();
+    r.pairs.front().rules.min_quality = std::numeric_limits<double>::infinity();
+    EXPECT_THROW((void)html(r), std::invalid_argument);
 }
 
 TEST(Report, RejectsDuplicateKeysNegativeCountersAndUnplannedBatches) {

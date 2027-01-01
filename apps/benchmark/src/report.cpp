@@ -142,6 +142,30 @@ void audit(const Report &r) {
     }
 }
 
+// HTML does not serialize numeric samples, trace events or receipts. Check
+// every free-text field and floating-point setting without cloning those arrays.
+void check_metadata(const Report &r) {
+    alias(r.experiment.workload.source);
+    for (const auto &id : r.references) {
+        alias(id);
+    }
+    for (const auto &pair : r.pairs) {
+        strings(Json(pair.rules));
+    }
+    for (const auto &run : r.experiment.runs) {
+        strings(Json(run.spec));
+        strings(Json(run.evidence));
+        alias(run.excluded);
+        alias(run.issue);
+        for (const auto &block : run.blocks) {
+            alias(block.issue);
+            for (const auto &memory : block.memory) {
+                alias(memory.source);
+            }
+        }
+    }
+}
+
 Json document(const Report &r) {
     return Json{{"schema", "didpix.benchmark/1"}, {"unit", "ns"}, {"data", r}};
 }
@@ -319,7 +343,7 @@ Report read(std::string_view input, size_t limit) {
 
 std::string html(const Report &r) {
     audit(r);
-    strings(document(r));
+    check_metadata(r);
     const auto &x = r.experiment;
     std::ostringstream o;
     o << R"(<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
