@@ -2,6 +2,7 @@
 #include <gtest/gtest.h>
 #include <array>
 #include <cmath>
+#include <cstring>
 #include <limits>
 
 namespace {
@@ -98,6 +99,81 @@ TEST(Cast, StridedAndUnaligned) {
     EXPECT_EQ(load<float>(b.data() + 5), 4);
     EXPECT_EQ(load<float>(b.data() + 9), 1);
     EXPECT_EQ(load<float>(b.data() + 13), 3);
+}
+
+TEST(Cast, IntegerPlanesToSingleAndDoubleAtAllWidths) {
+    // The endpoints exercise signed widening and unsigned values with the
+    // high bit set. Use scalar language conversions as the independent oracle.
+    auto check = []<class T>(DType type) {
+        std::array<T, 257> values{};
+        for (std::size_t i = 0; i < values.size(); ++i) {
+            values[i] = static_cast<T>(i);
+        }
+        values[1] = std::numeric_limits<T>::lowest();
+        values[2] = std::numeric_limits<T>::max();
+        values.back() = std::numeric_limits<T>::max() - 1;
+        std::array<float, 257> singles{};
+        std::array<double, 257> doubles{};
+        run(values, singles, type, DType::f32);
+        run(values, doubles, type, DType::f64);
+        for (std::size_t i = 0; i < values.size(); ++i) {
+            EXPECT_EQ(singles[i], static_cast<float>(values[i]));
+            EXPECT_EQ(doubles[i], static_cast<double>(values[i]));
+        }
+    };
+    check.operator()<std::uint8_t>(DType::u8);
+    check.operator()<std::uint16_t>(DType::u16);
+    check.operator()<std::uint32_t>(DType::u32);
+    check.operator()<std::uint64_t>(DType::u64);
+    check.operator()<std::int8_t>(DType::i8);
+    check.operator()<std::int16_t>(DType::i16);
+    check.operator()<std::int32_t>(DType::i32);
+    check.operator()<std::int64_t>(DType::i64);
+}
+
+TEST(Cast, ByteImagesKeepPitchesUnalignedOriginsAndBlockTails) {
+    // Cross a traversal block, then an incomplete vector, on each padded row.
+    constexpr std::size_t width = 16384 + 17;
+    constexpr std::size_t rows = 3, pitch = width + 7;
+    std::vector<std::uint8_t> input(rows * pitch);
+    for (std::size_t i = 0; i < input.size(); ++i) {
+        input[i] = static_cast<std::uint8_t>(i);
+    }
+    std::vector<std::byte> output(2 + rows * pitch * sizeof(float), std::byte{0xab});
+    const Layout layout({rows, width}, {pitch, 1});
+    cast(View(std::as_bytes(std::span(input)), DType::u8, layout),
+         Writable(std::span(output).subspan(1), DType::f32, layout));
+    EXPECT_EQ(output.front(), std::byte{0xab});
+    EXPECT_EQ(output.back(), std::byte{0xab});
+    for (std::size_t i = 0; i < input.size(); ++i) {
+        const auto *p = output.data() + 1 + i * sizeof(float);
+        if (i % pitch < width) {
+            float actual;
+            std::memcpy(&actual, p, sizeof(actual));
+            ASSERT_EQ(actual, static_cast<float>(i % 256)) << i;
+        } else {
+            for (std::size_t j = 0; j < sizeof(float); ++j) {
+                ASSERT_EQ(p[j], std::byte{0xab});
+            }
+        }
+    }
+}
+
+TEST(Cast, ByteImageChecksAliasingAndCancellationBeforeWriting) {
+    std::array<float, 65> output{};
+    auto storage = std::as_writable_bytes(std::span(output));
+    const Writable dst(storage, DType::f32, Layout({65}));
+    const View alias(storage.first(65), DType::u8, Layout({65}));
+    EXPECT_THROW(cast(alias, dst), std::invalid_argument);
+    std::array<std::byte, 65> input;
+    input.fill(std::byte{0xff});
+    const View src(input, DType::u8, Layout({65}));
+    std::stop_source stopped;
+    stopped.request_stop();
+    EXPECT_THROW(cast(src, dst, Overflow::reject, stopped.get_token()), std::runtime_error);
+    for (const auto value : output) {
+        EXPECT_EQ(value, 0);
+    }
 }
 
 TEST(Cast, FloatToHalfRoundsEachNormalMidpointAndItsNeighbors) {

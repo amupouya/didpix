@@ -2,6 +2,7 @@
 #include <didpix/predict/contract.hpp>
 #include <array>
 #include <algorithm>
+#include <numeric>
 
 namespace didpix::predict {
 namespace {
@@ -18,6 +19,26 @@ void UnpackChannels(benchmark::State &state) {
 }
 
 BENCHMARK(UnpackChannels)->Arg(262144)->Arg(4194304);
+
+// Unscaled integer predictions take the cast route. The per-axis
+// dequantization workload above does not exercise it.
+void UnpackRaw(benchmark::State &state) {
+    const auto rows = static_cast<std::size_t>(state.range(0));
+    std::vector<std::uint8_t> codes(rows * 8);
+    std::iota(codes.begin(), codes.end(), 0);
+    const tensor::View src(std::as_bytes(std::span(codes)), tensor::DType::u8,
+                           tensor::Layout({rows, 8}));
+    std::vector<float> output(codes.size());
+    bench::measure(state, codes.size(), [&] {
+        unpack(src, output);
+        return output.back() == codes.back();
+    });
+    if (!std::equal(codes.begin(), codes.end(), output.begin())) {
+        state.SkipWithError("Incorrect unscaled predictions");
+    }
+}
+
+BENCHMARK(UnpackRaw)->Arg(131072)->Arg(1048576);
 
 void MapPorts(benchmark::State &state) {
     const auto n = static_cast<size_t>(state.range(0));

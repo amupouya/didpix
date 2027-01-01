@@ -1,5 +1,7 @@
 #include "check.hpp"
 #include <didpix/pipe/image.hpp>
+#include <algorithm>
+#include <numeric>
 
 namespace didpix::pipe {
 namespace {
@@ -19,5 +21,26 @@ void PackChannelPlanes(benchmark::State &state) {
 }
 
 BENCHMARK(PackChannelPlanes)->Arg(512)->Arg(2048);
+
+void ConvertImageBatch(benchmark::State &state) {
+    const auto batch = static_cast<std::size_t>(state.range(0));
+    const tensor::Layout layout({batch, 1080, 1920, 3});
+    std::vector<std::uint8_t> input(layout.size());
+    std::iota(input.begin(), input.end(), 0);
+    std::vector<float> pixels(input.size());
+    const tensor::View source(std::as_bytes(std::span(input)), tensor::DType::u8, layout);
+    const tensor::Writable dest(std::as_writable_bytes(std::span(pixels)), tensor::DType::f32,
+                                layout);
+    const Conversion operation = Cast{};
+    bench::measure(state, input.size(), [&] {
+        return convert(source, dest, operation) == tensor::DType::f32 &&
+               pixels.back() == input.back();
+    });
+    if (!std::equal(input.begin(), input.end(), pixels.begin())) {
+        state.SkipWithError("Incorrect batched pixel conversion");
+    }
+}
+
+BENCHMARK(ConvertImageBatch)->Arg(1)->Arg(4);
 } // namespace
 } // namespace didpix::pipe

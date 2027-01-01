@@ -104,6 +104,26 @@ T convert(U value, Overflow policy) {
     }
 }
 
+// Unit steps let the compiler widen multiple pixels at once. Keep byte
+// loads and stores because tensor storage can be unaligned. Wide and
+// negative steps use the same conversion with the validated offsets.
+template <class S, class D>
+void convert_block(const std::byte *src, std::byte *dst, Block v, Overflow policy) {
+    auto apply = [&](std::size_t da, std::size_t db) {
+        for (std::size_t j = 0; j < v.count; ++j) {
+            const auto value = load<S>(src + (v.a + j * da) * sizeof(S));
+            const auto out = convert<D>(value, policy);
+            std::memcpy(dst + (v.b + j * db) * sizeof(D), &out, sizeof(D));
+        }
+    };
+    if constexpr (std::is_integral_v<S> && std::is_floating_point_v<D>) {
+        if (v.da == 1 && v.db == 1) {
+            return apply(1, 1);
+        }
+    }
+    apply(v.da, v.db);
+}
+
 } // namespace
 
 void cast(const View &source, const Writable &dest, Overflow policy, const std::stop_token &stop) {
@@ -115,18 +135,10 @@ void cast(const View &source, const Writable &dest, Overflow policy, const std::
     }
     visit(source.dtype(), [&]<class S> {
         visit(dest.dtype(), [&]<class D> {
-            blocks(
-                source, dest,
-                [&](Block v) {
-                    for (std::size_t j = 0; j < v.count; ++j) {
-                        const auto value =
-                            load<S>(source.storage().data() + (v.a + j * v.da) * sizeof(S));
-                        const auto out = convert<D>(value, policy);
-                        std::memcpy(dest.storage().data() + (v.b + j * v.db) * sizeof(D), &out,
-                                    sizeof(D));
-                    }
-                },
-                stop);
+            auto block = [&](Block v) {
+                convert_block<S, D>(source.storage().data(), dest.storage().data(), v, policy);
+            };
+            blocks(source, dest, block, stop);
         });
     });
 }
