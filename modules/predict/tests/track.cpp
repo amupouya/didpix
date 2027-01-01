@@ -24,6 +24,24 @@ TEST(Tracker, NeverCopiesAnIdentityAcrossATie) {
     EXPECT_EQ(t.update(2, std::array{a})[0], 4u);
 }
 
+TEST(Tracker, PreservesReversedVerticalIdentitiesAndIsolatesTies) {
+    Tracker t;
+    std::vector<geo::XYXY> boxes;
+    for (int i = 0; i < 2048; ++i) {
+        boxes.push_back({0, double(i), 1, double(i + 1)});
+    }
+    (void)t.update(0, boxes);
+    std::vector<geo::XYXY> next(boxes.rbegin(), boxes.rend());
+    next.push_back(boxes.front());
+    const auto ids = t.update(1, next);
+    ASSERT_EQ(ids.size(), 2049u);
+    for (size_t j = 0; j < 2047; ++j) {
+        EXPECT_EQ(ids[j], 2048 - j);
+    }
+    EXPECT_EQ(ids[2047], 2049u);
+    EXPECT_EQ(ids[2048], 2050u);
+}
+
 TEST(Tracker, FailurePreservesPriorFrame) {
     Tracker t(.5, 1);
     const geo::XYXY bad{0, 0, 0, 1};

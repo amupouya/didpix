@@ -1,3 +1,4 @@
+#include <didpix/geo/box_join.hpp>
 #include <didpix/predict/track.hpp>
 #include <algorithm>
 #include <stdexcept>
@@ -26,22 +27,22 @@ void checkpoint(std::stop_token stop) {
     }
 }
 
-// Stream one IoU row at a time. Memory is linear in the two frame sizes.
+// Only mutual unique maxima survive. Ties are independent of visitation order.
 void associate(std::span<const geo::XYXY> previous, std::span<const uint64_t> ids,
                std::span<const geo::XYXY> boxes, double threshold, std::span<uint64_t> result,
                std::stop_token stop) {
     std::vector<Best> rows(previous.size()), columns(boxes.size());
-    std::vector<geo::BoxOverlap> scores(boxes.size());
-    for (size_t i = 0; i < previous.size(); ++i) {
-        checkpoint(stop);
-        geo::overlap(previous[i], boxes, scores);
-        for (size_t j = 0; j < boxes.size(); ++j) {
-            if (scores[j].iou >= threshold) {
-                rows[i].consider(j, scores[j].iou);
-                columns[j].consider(i, scores[j].iou);
+    geo::visit_overlaps(
+        previous, boxes,
+        [&](std::span<const geo::ScoredPair> batch) {
+            for (const auto &[pair, iou] : batch) {
+                if (iou >= threshold) {
+                    rows[pair.first].consider(pair.second, iou);
+                    columns[pair.second].consider(pair.first, iou);
+                }
             }
-        }
-    }
+        },
+        stop);
     for (size_t j = 0; j < columns.size(); ++j) {
         auto best = columns[j];
         if (best.unique && rows[best.index].unique && rows[best.index].index == j) {

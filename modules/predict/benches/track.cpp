@@ -33,6 +33,34 @@ void TrackAdjacentFrames(benchmark::State &state) {
     });
 }
 
+void TrackCrowd(benchmark::State &state) {
+    const size_t n = state.range(0), columns = state.range(1);
+    std::vector<geo::XYXY> boxes;
+    for (size_t i = 0; i < n; ++i) {
+        // Zero columns gives a fully overlapping projection on both axes.
+        const double x = columns ? double(i % columns) : double(i) / n;
+        const double y = columns ? double(i / columns) : 0;
+        boxes.push_back({x, y, x + 8, y + 8});
+    }
+    bench::measure(state, n * 8, [&] {
+        Tracker tracker;
+        for (size_t i = 0; i < 8; ++i) {
+            auto ids = tracker.update(i, boxes);
+            if (ids.size() != n || ids.front() != 1 || ids.back() != n) {
+                return false;
+            }
+        }
+        return true;
+    });
+}
+
+BENCHMARK(TrackCrowd)
+    ->Args({1024, 0})
+    ->Args({1024, 32})
+    ->Args({2048, 1})
+    ->Args({4096, 256})
+    ->UseRealTime();
+
 BENCHMARK(TrackAdjacentFrames)->Arg(32)->Arg(512)->UseRealTime();
 } // namespace
 } // namespace didpix::predict
