@@ -1,3 +1,4 @@
+#include <didpix/geo/box_join.hpp>
 #include <didpix/geo/boxes.hpp>
 #include <gtest/gtest.h>
 #include <array>
@@ -48,15 +49,63 @@ TEST(Overlap, MatchesCellCountsForEveryRectangleOnThreeByThreeGrid) {
     }
 
     ASSERT_EQ(samples.size(), 36u);
+    std::vector<XYXY> boxes;
+    for (const auto &sample : samples) {
+        boxes.push_back(sample.box);
+    }
+    std::vector<double> observed(boxes.size() * boxes.size());
+    visit_overlaps(boxes, boxes, [&](std::span<const ScoredPair> batch) {
+        for (auto [pair, iou] : batch) {
+            ASSERT_LT(pair.first, boxes.size());
+            ASSERT_LT(pair.second, boxes.size());
+            auto &slot = observed[pair.first * boxes.size() + pair.second];
+            EXPECT_EQ(slot, 0);
+            EXPECT_GT(iou, 0);
+            slot = iou;
+        }
+    });
+    size_t index = 0;
     for (const auto &first : samples) {
         for (const auto &second : samples) {
             const double shared = std::popcount(first.cells & second.cells);
             const double total = std::popcount(first.cells | second.cells);
             const auto result = overlap(first.box, second.box);
+            EXPECT_DOUBLE_EQ(observed[index++], shared / total);
             EXPECT_EQ(result.intersection_area, shared);
             EXPECT_EQ(result.union_area, total);
             EXPECT_DOUBLE_EQ(result.iou, shared / total);
         }
+    }
+}
+
+TEST(Overlap, JoinRejectsInvalidInputsAndStopsDuringDelivery) {
+    constexpr double top = std::numeric_limits<double>::max();
+    auto ignore = [](auto) {};
+    EXPECT_THROW(visit_overlaps(std::array{a}, std::array{XYXY{}}, ignore), std::invalid_argument);
+    EXPECT_THROW(visit_overlaps(std::array{a}, std::array{a}, {}), std::invalid_argument);
+    EXPECT_NO_THROW(visit_overlaps({}, std::array{XYXY{}}, ignore));
+    std::vector<XYXY> left(16, {0, 0, top, 1}), right(16, {-top, 0, 0, 1});
+    EXPECT_THROW(visit_overlaps(left, right, ignore), std::range_error);
+    std::stop_source stop;
+    size_t count = 0;
+    auto cancel = [&](auto) {
+        ++count;
+        stop.request_stop();
+    };
+    EXPECT_THROW(visit_overlaps(left, left, cancel, stop.get_token()), std::runtime_error);
+    EXPECT_EQ(count, 1u);
+}
+
+TEST(Overlap, RectangularBlockKeepsColumnAreasThroughTheLastRow) {
+    std::vector<XYXY> columns;
+    for (int j = 1; j <= 257; ++j) {
+        columns.push_back({0, 0, double(j), 1});
+    }
+    std::vector<BoxOverlap> out(2 * columns.size());
+    overlap_block(std::array{XYXY{0, 0, 1, 1}, XYXY{0, 0, 257, 1}}, columns, out);
+    for (size_t j = 0; j < columns.size(); ++j) {
+        EXPECT_DOUBLE_EQ(out[j].iou, 1. / (j + 1));
+        EXPECT_DOUBLE_EQ(out[j + columns.size()].iou, (j + 1) / 257.);
     }
 }
 

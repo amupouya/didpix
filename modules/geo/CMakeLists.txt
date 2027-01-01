@@ -49,6 +49,7 @@ didpix_library(geo.boxes
     PRIVATE buf
     HEADERS
         include/didpix/geo/boxes.hpp
+        include/didpix/geo/box_join.hpp
     SOURCES
         src/boxes_clip.cpp
         src/boxes_convert.cpp

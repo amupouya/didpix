@@ -17,6 +17,22 @@ void GatherOverlaps(benchmark::State &state) {
     });
 }
 
+void CartesianBoxes(benchmark::State &state) {
+    const size_t n = state.range(0);
+    std::vector<XYXY> boxes;
+    for (size_t i = 0; i < n; ++i) {
+        const double x = i % 96;
+        boxes.push_back({x, 0, x + 8, 4});
+    }
+    std::vector<BoxOverlap> out(n * n);
+    bench::measure(state, n * n, [&] {
+        overlap_block(boxes, boxes, out);
+        return out.front().iou == 1 && out.back().iou == 1 && out[1].intersection_area == 28;
+    });
+}
+
+BENCHMARK(CartesianBoxes)->Arg(32)->Arg(512)->Arg(1024);
+
 BENCHMARK(GatherOverlaps)->Arg(4096)->Arg(65536);
 } // namespace
 } // namespace didpix::geo

@@ -1,5 +1,4 @@
 #include "boxes_ops.hpp"
-#include <didpix/buf/size.hpp>
 
 namespace didpix::geo {
 
@@ -15,21 +14,6 @@ void overlap_pairs(std::span<const XYXY> a, std::span<const XYXY> b, std::span<c
             throw std::out_of_range("Box pair index outside input");
         }
         output[k] = overlap(a[i], b[j]);
-    }
-}
-
-void overlap_block(std::span<const XYXY> a, std::span<const XYXY> b, std::span<BoxOverlap> output) {
-    // Check the product before multiplication so every row offset fits in size_t.
-    if (output.size() != buf::mul(a.size(), b.size())) {
-        throw std::invalid_argument("Output size does not match overlap block");
-    }
-    if (output.empty()) {
-        return;
-    }
-    box_detail::disjoint(a, output);
-    box_detail::disjoint(b, output);
-    for (std::size_t i = 0; i < a.size(); ++i) {
-        overlap(a[i], b, output.subspan(i * b.size(), b.size()));
     }
 }
 
