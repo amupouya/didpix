@@ -45,3 +45,6 @@ if(scenarios)
 endif()
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/kernels-$<CONFIG>.txt"
     CONTENT "$<JOIN:${kernels},\n>\n")
+
+# External comparisons use their own paired runner and are never production dependencies.
+add_subdirectory(compare)

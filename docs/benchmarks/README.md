@@ -1,5 +1,7 @@
 # DidPix benchmarks
 
+[External comparisons on COCO and prepared ONNX sessions](comparisons.md)
+
 <!-- current:start -->
 [Run locally](../../benches/README.md) · [Installation](../tutor/install.md) · [Validation](../../val/README.md)
 

@@ -165,6 +165,9 @@ Google Benchmark cases above use independent buffers and timing loops.
 
 ## Paired comparisons
 
+See [external comparisons](compare/README.md) for the optional COCO, image, tensor,
+annotation and prepared-runtime clients.
+
 Use the same benchmark sources for both builds. Keep the two sets of
 executables in separate build trees, with their corresponding libraries.
 For a regression budget of 5 percent, run
