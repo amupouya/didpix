@@ -288,11 +288,21 @@ public:
 
     const Index &index() const && = delete;
 
+    /// True for both borrowed input and a retained file. Indexed reads then
+    /// require no file access, even when a selection jumps between rows.
+    [[nodiscard]] bool resident() const noexcept { return reader_.borrowed().has_value(); }
+
     [[nodiscard]] std::size_t retained_bytes() const noexcept {
         return storage_ ? storage_->size() : 0;
     }
 
     [[nodiscard]] Record read(std::size_t row) const;
+
+    /// Decode only the requested table in physical order. Rows keep their original
+    /// index. File inputs share bounded read-ahead across batches and image IDs.
+    void scan_table(Table table, std::size_t capacity, const Receive &receive,
+                    std::stop_token stop = {}) const;
+
     void scan(std::span<const std::size_t> rows, std::size_t capacity, const Receive &receive,
               std::stop_token stop = {}) const;
 

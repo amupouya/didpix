@@ -58,5 +58,36 @@ TEST(Sidecar, BoundedChunksRejectChangesInvalidEncodingAndCancellation) {
     v.path = "\xff";
     EXPECT_THROW(write(v, [](auto) {}), std::invalid_argument);
 }
+
+TEST(Sidecar, OrderedManifestMatchesCanonicalLinesAcrossChunks) {
+    auto at = [](size_t i) {
+        return View{key, {{1, i}, 3}, i, "a.txt", "a.png", 9, 7, {}, {}, {}};
+    };
+    std::string expected, actual;
+    for (size_t i = 0; i < 1024; ++i) {
+        write(at(i), [&](auto bytes) {
+            expected.append(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+        });
+        expected += '\n';
+    }
+    size_t calls = 0;
+    write_manifest(1024, at, [&](auto bytes) {
+        ++calls;
+        actual.append(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+    });
+    EXPECT_EQ(actual, expected);
+    EXPECT_EQ(calls, (expected.size() + 8191) / 8192);
+    EXPECT_TRUE(matches_manifest(1024, at, reader(expected)));
+    EXPECT_FALSE(matches_manifest(1023, at, reader(expected)));
+    EXPECT_FALSE(matches_manifest(1024, [&](size_t i) { return at(1023 - i); }, reader(expected)));
+    actual.pop_back();
+    EXPECT_FALSE(matches_manifest(1024, at, reader(actual)));
+    std::stop_source stop;
+    EXPECT_THROW(write_manifest(
+                     1024, at, [&](auto) { stop.request_stop(); }, stop.get_token()),
+                 data::Cancelled);
+    EXPECT_THROW(write_manifest(1, {}, [](auto) {}), std::invalid_argument);
+}
+
 } // namespace
 } // namespace didpix::fmt::sidecar

@@ -48,4 +48,16 @@ void write(const View &identity, const io::Sink &sink, std::stop_token stop = {}
 /// and exact revisions. Reject trailing bytes and alternate JSON spellings.
 [[nodiscard]] bool matches(const View &identity, io::Reader reader, std::stop_token stop = {});
 
+/// Ordered, versioned JSON Lines. Borrowed fields must outlive the current
+/// record. Each record is the canonical single-image encoding followed by LF.
+using EntryAt = std::function<View(std::size_t)>;
+
+void write_manifest(std::size_t count, const EntryAt &entry, const io::Sink &sink,
+                    std::stop_token stop = {});
+
+/// Stream-compare every record, including the final LF, without retaining a
+/// second copy of the identities or requiring offsets from the original write.
+[[nodiscard]] bool matches_manifest(std::size_t count, const EntryAt &entry, io::Reader reader,
+                                    std::stop_token stop = {});
+
 } // namespace didpix::fmt::sidecar

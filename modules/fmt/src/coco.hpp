@@ -31,6 +31,8 @@ inline void frame(mask::Shape shape, const Limits &limits) {
     limit(mask::cells(shape) > limits.pixels);
 }
 
+void scan_table(const Index &index, io::Reader input, Table table, size_t capacity,
+                const Receive &receive, const Limits &limits);
 Record parse_row(const Index &index, const Row &row, std::string_view bytes, const Limits &limits);
 uint64_t emit(const Dataset &dataset, const Limits &limits, const io::Sink &sink,
               uint64_t *accepted);

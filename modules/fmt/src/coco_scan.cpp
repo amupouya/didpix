@@ -1,5 +1,6 @@
 #include "coco.hpp"
 #include <algorithm>
+#include <cstring>
 
 namespace didpix::fmt::coco {
 
@@ -35,6 +36,23 @@ struct Window {
         return index.rows()[i];
     }
 
+    // A record crossing a chunk boundary keeps the bytes already fetched.
+    // Sparse access never pulls in an unrelated chunk.
+    void refill(uint64_t offset, size_t count, bool sequential) {
+        const auto end = first + buffer.size();
+        size_t saved = 0;
+        if (sequential && offset >= first && offset < end) {
+            saved = size_t(end - offset);
+            std::memmove(buffer.data(), buffer.data() + (offset - first), saved);
+        }
+        first = offset;
+        const auto chunk = std::min(limits.chunk, size_t(1u << 20));
+        const auto capacity = sequential ? std::max(count, chunk) : count;
+        buffer.resize(size_t(std::min<uint64_t>(capacity, reader.size() - first)));
+        reader.seek(first + saved);
+        reader.exact(std::span(buffer).subspan(saved), limits.stop);
+    }
+
     Record get(size_t i, bool sequential = false) {
         poll(limits);
         auto &r = row(i);
@@ -44,14 +62,7 @@ struct Window {
             view = bytes->subspan(size_t(r.range.offset()), count);
         } else {
             if (r.range.offset() < first || r.range.end() > first + buffer.size()) {
-                first = r.range.offset();
-                auto chunk = std::min(limits.chunk, size_t(1u << 20));
-                // Only a physical scan can amortize read-ahead. For a sparse
-                // selection the next requested row may be anywhere in the file.
-                auto capacity = sequential ? std::max(count, chunk) : count;
-                buffer.resize(size_t(std::min<uint64_t>(capacity, reader.size() - first)));
-                reader.seek(first);
-                reader.exact(buffer, limits.stop);
+                refill(r.range.offset(), count, sequential);
             }
             view = std::span(buffer).subspan(size_t(r.range.offset() - first), count);
         }
@@ -64,7 +75,7 @@ struct Window {
 
 template <class RowAt>
 void batches(Window &window, size_t count, RowAt at, size_t capacity, const Receive &receive,
-             bool sequential) {
+             bool sequential, std::optional<Table> table = {}) {
     auto &limits = window.limits;
     if (!capacity || !receive) {
         throw std::invalid_argument("Missing COCO batch capacity or receiver");
@@ -85,7 +96,12 @@ void batches(Window &window, size_t count, RowAt at, size_t capacity, const Rece
     };
     for (size_t i = 0; i < count; ++i) {
         auto id = at(i);
-        auto amount = window.row(id).range.count(limits.batch);
+        const auto &row = window.row(id);
+        if (table && row.table != *table) {
+            poll(limits);
+            continue;
+        }
+        auto amount = row.range.count(limits.batch);
         if (items.size() == capacity || amount > limits.batch - bytes) {
             emit();
         }
@@ -117,6 +133,16 @@ void scan(const Index &index, io::Reader input, ResourceKey revision, std::span<
         (void)window.row(i);
     }
     batches(window, rows.size(), [&](size_t i) { return rows[i]; }, capacity, receive, false);
+}
+
+void detail::scan_table(const Index &index, io::Reader input, Table table, size_t capacity,
+                        const Receive &receive, const Limits &limits) {
+    if (table < Table::images || table > Table::metadata) {
+        throw std::invalid_argument("Unknown COCO table");
+    }
+    Window window(index, input, index.revision(), limits);
+    batches(
+        window, index.rows().size(), [](size_t i) { return i; }, capacity, receive, true, table);
 }
 
 mask::Runs unpack(const Rle &r, const rle::Limits &limits) {

@@ -14,6 +14,19 @@ std::shared_ptr<const std::vector<std::byte>> retain(io::Reader input, const Lim
         input.take(input.remaining(), budget, limits.stop));
 }
 
+template <class Operation>
+void with_stop(const Limits &limits, std::stop_token stop, const Operation &run) {
+    if (!stop.stop_possible() || stop == limits.stop) {
+        return run(limits);
+    }
+    std::stop_source combined;
+    auto cancel = [&] { combined.request_stop(); };
+    std::stop_callback original(limits.stop, cancel), request(stop, cancel);
+    auto effective = limits;
+    effective.stop = combined.get_token();
+    run(effective);
+}
+
 } // namespace
 
 Document::Document(io::Reader input, ResourceKey revision, Task task, const Catalog *external,
@@ -28,15 +41,16 @@ Record Document::read(size_t row) const {
 
 void Document::scan(std::span<const size_t> rows, size_t capacity, const Receive &receive,
                     std::stop_token stop) const {
-    if (!stop.stop_possible() || stop == limits_.stop) {
-        return coco::scan(index_, reader_, index_.revision(), rows, capacity, receive, limits_);
-    }
-    auto limits = limits_;
-    std::stop_source combined;
-    auto cancel = [&] { combined.request_stop(); };
-    std::stop_callback original(limits.stop, cancel), request(stop, cancel);
-    limits.stop = combined.get_token();
-    coco::scan(index_, reader_, index_.revision(), rows, capacity, receive, limits);
+    with_stop(limits_, stop, [&](const Limits &limits) {
+        coco::scan(index_, reader_, index_.revision(), rows, capacity, receive, limits);
+    });
+}
+
+void Document::scan_table(Table table, size_t capacity, const Receive &receive,
+                          std::stop_token stop) const {
+    with_stop(limits_, stop, [&](const Limits &limits) {
+        detail::scan_table(index_, reader_, table, capacity, receive, limits);
+    });
 }
 
 } // namespace didpix::fmt::coco

@@ -154,25 +154,58 @@ TEST(CocoDocument, BoundedFileAndMemorySelectionsUseTheSamePhysicalRows) {
             }
         });
         EXPECT_EQ(seen, (std::vector<Id>{8, 7, 8}));
+        seen.clear();
+        doc.scan_table(Table::annotations, 1, [&](auto items) {
+            ASSERT_EQ(items.size(), 1u);
+            EXPECT_EQ(items.front().row, 3 + seen.size());
+            seen.push_back(*std::get<Annotation>(items.front().record).id);
+        });
+        EXPECT_EQ(seen, (std::vector<Id>{7, 8}));
+        doc.scan_table(Table::licenses, 1, [](auto) { FAIL(); });
         std::stop_source stop;
-        stop.request_stop();
+        EXPECT_THROW(doc.scan_table(
+                         Table::images, 1, [&](auto) { stop.request_stop(); }, stop.get_token()),
+                     std::system_error);
         EXPECT_THROW(doc.scan(order, 1, [](auto) { FAIL(); }, stop.get_token()), std::system_error);
     };
     const Document borrowed(source(text), file, Task::instances);
     EXPECT_EQ(borrowed.retained_bytes(), 0u);
+    EXPECT_TRUE(borrowed.resident());
     check(borrowed);
     const Document streamed(input, file, Task::instances, nullptr, {.chunk = 7}, text.size() - 1);
     EXPECT_EQ(streamed.retained_bytes(), 0u);
+    EXPECT_FALSE(streamed.resident());
     check(streamed);
+    // The second annotation starts inside the first window and ends outside it.
+    check(Document(input, file, Task::instances, nullptr, {.chunk = 80}, 0));
     const auto copy = [&] {
         const Document pinned(input, file, Task::instances, nullptr, {}, text.size());
         return Document(pinned);
     }();
     EXPECT_EQ(copy.retained_bytes(), text.size());
+    EXPECT_TRUE(copy.resident());
     check(copy);
     EXPECT_EQ(input.tell(), 1u);
     EXPECT_THROW(Document(input, file, Task::instances, nullptr, {.bytes = text.size() - 1}),
                  std::length_error);
+}
+
+TEST(CocoDocument, TableSelectionSkipsOtherPayloadsAndEnforcesLimits) {
+    constexpr auto malformed = R"({"images":[{"id":1,"file_name":"a","width":3,"height":2}],
+        "categories":[{"id":7,"name":"x"}],
+        "annotations":[{"id":2,"image_id":1,"category_id":7,"bbox":[1]}]})";
+    const Document doc(source(malformed), file, Task::instances);
+    size_t calls = 0;
+    doc.scan_table(Table::images, 1, [&](auto items) {
+        ++calls;
+        EXPECT_EQ(std::get<Image>(items.front().record).file, "a");
+    });
+    EXPECT_EQ(calls, 1u);
+    EXPECT_THROW(doc.scan_table(Table::annotations, 1, [](auto) { FAIL(); }), Invalid);
+    EXPECT_THROW(doc.scan_table(Table::images, 0, [](auto) {}), std::invalid_argument);
+    EXPECT_THROW(doc.scan_table(static_cast<Table>(99), 1, [](auto) {}), std::invalid_argument);
+    const Document small(source(malformed), file, Task::instances, nullptr, {.batch = 4});
+    EXPECT_THROW(small.scan_table(Table::images, 1, [](auto) { FAIL(); }), std::length_error);
 }
 
 TEST(CocoIndex, ShuffledTablesExactIdsAndSingleByteChunks) {

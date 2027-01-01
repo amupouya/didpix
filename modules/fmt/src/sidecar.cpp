@@ -17,7 +17,11 @@ struct Chunks {
     std::stop_token stop;
     size_t used = 0;
 
-    void Flush() {
+    // RapidJSON finishes each object separately. Keep partial chunks across
+    // record boundaries and drain explicitly at the end of the stream.
+    void Flush() {}
+
+    void drain() {
         if (used) {
             if (stop.stop_requested()) {
                 throw data::Cancelled();
@@ -30,7 +34,7 @@ struct Chunks {
     void Put(char c) {
         bytes[used++] = c;
         if (used == bytes.size()) {
-            Flush();
+            drain();
         }
     }
 };
@@ -102,16 +106,7 @@ void manifest(Json &out, const View &request) {
     out.EndArray();
 }
 
-} // namespace
-
-void write(const View &identity, const io::Sink &sink, std::stop_token stop) {
-    if (!sink) {
-        throw std::invalid_argument("Missing identity sink");
-    }
-    if (stop.stop_requested()) {
-        throw data::Cancelled();
-    }
-    Chunks stream{sink, {}, stop};
+void record(Chunks &stream, const View &identity) {
     Json out(stream);
     out.StartObject();
     out.Key("version");
@@ -147,25 +142,64 @@ void write(const View &identity, const io::Sink &sink, std::stop_token stop) {
     }
     out.EndArray();
     out.EndObject();
-    stream.Flush();
+}
+
+template <class Produce>
+bool compare(io::Reader reader, std::stop_token stop, const Produce &produce) {
+    std::array<std::byte, chunk_size> storage;
+    bool equal = true;
+    produce([&](auto bytes) {
+        if (!equal || reader.remaining() < bytes.size()) {
+            equal = false;
+            return;
+        }
+        auto chunk = std::span(storage).first(bytes.size());
+        reader.exact(chunk, stop);
+        equal = std::ranges::equal(chunk, bytes);
+    });
+    return equal && !reader.remaining();
+}
+
+} // namespace
+
+void write(const View &identity, const io::Sink &sink, std::stop_token stop) {
+    if (!sink) {
+        throw std::invalid_argument("Missing identity sink");
+    }
+    if (stop.stop_requested()) {
+        throw data::Cancelled();
+    }
+    Chunks stream{sink, {}, stop};
+    record(stream, identity);
+    stream.drain();
 }
 
 bool matches(const View &identity, io::Reader reader, std::stop_token stop) {
-    std::array<std::byte, chunk_size> storage;
-    bool equal = true;
-    write(
-        identity,
-        [&](auto bytes) {
-            if (!equal || reader.remaining() < bytes.size()) {
-                equal = false;
-                return;
-            }
-            auto chunk = std::span(storage).first(bytes.size());
-            reader.exact(chunk, stop);
-            equal = std::ranges::equal(chunk, bytes);
-        },
-        stop);
-    return equal && !reader.remaining();
+    return compare(reader, stop, [&](const io::Sink &sink) { write(identity, sink, stop); });
+}
+
+void write_manifest(size_t count, const EntryAt &entry, const io::Sink &sink,
+                    std::stop_token stop) {
+    if (!entry || !sink) {
+        throw std::invalid_argument("Missing identity provider or sink");
+    }
+    if (stop.stop_requested()) {
+        throw data::Cancelled();
+    }
+    Chunks stream{sink, {}, stop};
+    for (size_t i = 0; i < count; ++i) {
+        if (stop.stop_requested()) {
+            throw data::Cancelled();
+        }
+        record(stream, entry(i));
+        stream.Put('\n');
+    }
+    stream.drain();
+}
+
+bool matches_manifest(size_t count, const EntryAt &entry, io::Reader reader, std::stop_token stop) {
+    return compare(reader, stop,
+                   [&](const io::Sink &sink) { write_manifest(count, entry, sink, stop); });
 }
 
 } // namespace didpix::fmt::sidecar
