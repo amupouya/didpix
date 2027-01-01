@@ -1,6 +1,7 @@
 #include <didpix/img/blend.hpp>
 #include "cv.hpp"
 #include <didpix/buf/access.hpp>
+#include <algorithm>
 #include <cstring>
 
 namespace didpix::img {
@@ -33,48 +34,103 @@ void opaque(View a) {
     }
 }
 
-template <class Mask>
-void render(View a, Writable out, const Mask &area, mask::Shape shape, Paint ink,
-            const std::stop_token &stop) {
+void check_paint(View a, Writable out, mask::Shape shape) {
     check(a, out);
     opaque(a);
     if (shape != mask::Shape{static_cast<unsigned>(a.cols()), static_cast<unsigned>(a.rows())}) {
         throw std::invalid_argument("Mask extent mismatch");
     }
-    const std::size_t n = channels(a.format());
-    // Consume ordered runs, copying only uncovered gaps. Every output byte
-    // is written once, including on checkerboard masks.
-    int y = 0;
-    std::size_t pos = 0;
-    auto gap = [&](std::size_t end) {
-        if (end > pos) {
-            std::memcpy(out.row(y).data() + pos, a.row(y).data() + pos, end - pos);
+}
+
+// Read the mask once. OR detects any nonbinary byte without a second
+// validation pass. Valid 0/1 bytes select either the source or the paint.
+template <size_t N, bool replace>
+void dense_row(const std::byte *src, std::byte *dst, const std::uint8_t *bits,
+               std::ptrdiff_t stride, size_t count, Paint ink) {
+    std::uint8_t seen = 0;
+    for (size_t x = 0; x < count; ++x) {
+        const auto bit = bits[static_cast<std::ptrdiff_t>(x) * stride];
+        seen |= bit;
+        const auto select = std::byte(0u - bit);
+        for (size_t c = 0; c < N; ++c) {
+            const auto pixel = src[x * N + c];
+            const auto color =
+                replace ? std::byte(ink.color[c]) : mix(pixel, ink.color[c], ink.opacity);
+            dst[x * N + c] = (pixel & ~select) | (color & select);
         }
-    };
-    auto advance = [&](int next) {
-        while (y < next) {
+    }
+    if (seen > 1) {
+        throw std::invalid_argument("Nonbinary mask byte");
+    }
+}
+
+template <size_t N, bool replace>
+void render_dense(View a, Writable out, const mask::Dense &area, Paint ink,
+                  const std::stop_token &stop) {
+    const auto stride = area.strides()[2];
+    const size_t width = a.cols();
+    for (int y = 0; y < a.rows(); ++y) {
+        const auto src = a.row(y);
+        auto dst = out.row(y);
+        for (size_t x = 0; x < width; x += 65536) {
             mask::checkpoint(stop);
-            gap(a.cols() * n);
-            ++y;
-            pos = 0;
+            const auto *bits = &area.at({0, size_t(y), x});
+            const auto n = std::min<size_t>(width - x, 65536);
+            const auto *from = src.data() + N * x;
+            auto *to = dst.data() + N * x;
+            if (stride == 1) {
+                dense_row<N, replace>(from, to, bits, 1, n, ink);
+            } else {
+                dense_row<N, replace>(from, to, bits, stride, n, ink);
+            }
         }
-    };
-    mask::scan(
-        area, mask::full(shape),
-        [&](mask::Run r) {
-            advance(static_cast<int>(r.y));
-            gap(r.x0 * n);
-            const auto src = a.row(y);
-            auto dst = out.row(y);
-            for (std::size_t x = r.x0 * n; x < r.x1 * n; x += n) {
-                for (std::size_t c = 0; c < n; ++c) {
-                    dst[x + c] = mix(src[x + c], ink.color[c], ink.opacity);
+    }
+}
+
+void copy_gap(const std::byte *src, std::byte *dst, size_t count) {
+    if (count == 1) {
+        *dst = *src;
+    } else if (count) {
+        std::memcpy(dst, src, count);
+    }
+}
+
+// Runs are already ordered and validated. Walk each row once, including
+// empty rows. No clipping, interval lookup or dense expansion is needed.
+template <size_t N>
+void render_runs(View a, Writable out, const mask::Runs &area, Paint ink,
+                 const std::stop_token &stop) {
+    const auto spans = area.spans();
+    size_t i = 0;
+    for (int y = 0; y < a.rows(); ++y) {
+        mask::checkpoint(stop);
+        const auto src = a.row(y);
+        auto dst = out.row(y);
+        size_t pos = 0;
+        while (i < spans.size() && spans[i].y == static_cast<unsigned>(y)) {
+            if ((i & 4095u) == 0) {
+                mask::checkpoint(stop);
+            }
+            const auto run = spans[i++];
+            const size_t begin = run.x0 * N, end = run.x1 * N;
+            copy_gap(src.data() + pos, dst.data() + pos, begin - pos);
+            if (N == 1 && ink.opacity == 255) {
+                if (end == begin + 1) {
+                    dst[begin] = std::byte(ink.color[0]);
+                } else {
+                    std::memset(dst.data() + begin, ink.color[0], end - begin);
+                }
+            } else {
+                for (size_t x = begin; x < end; x += N) {
+                    for (size_t c = 0; c < N; ++c) {
+                        dst[x + c] = mix(src[x + c], ink.color[c], ink.opacity);
+                    }
                 }
             }
-            pos = r.x1 * n;
-        },
-        stop);
-    advance(a.rows());
+            pos = end;
+        }
+        copy_gap(src.data() + pos, dst.data() + pos, src.size() - pos);
+    }
 }
 
 } // namespace
@@ -101,12 +157,26 @@ void over(View a, View fg, Writable out) {
 
 void paint(View a, Writable out, const mask::Runs &area, Paint ink, const std::stop_token &stop) {
     buf::disjoint(area.spans(), out.bytes());
-    render(a, out, area, area.shape(), ink, stop);
+    check_paint(a, out, area.shape());
+    if (a.format() == Format::gray) {
+        render_runs<1>(a, out, area, ink, stop);
+    } else {
+        render_runs<3>(a, out, area, ink, stop);
+    }
+    mask::checkpoint(stop);
 }
 
 void paint(View a, Writable out, const mask::Dense &area, Paint ink, const std::stop_token &stop) {
     buf::disjoint(area.footprint(), out.bytes());
-    render(a, out, area, mask::shape(area), ink, stop);
+    check_paint(a, out, mask::shape(area));
+    if (a.format() == Format::gray) {
+        const auto draw = ink.opacity == 255 ? render_dense<1, true> : render_dense<1, false>;
+        draw(a, out, area, ink, stop);
+    } else {
+        const auto draw = ink.opacity == 255 ? render_dense<3, true> : render_dense<3, false>;
+        draw(a, out, area, ink, stop);
+    }
+    mask::checkpoint(stop);
 }
 
 } // namespace didpix::img

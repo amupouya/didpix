@@ -46,4 +46,69 @@ TEST(Blend, SparseAndDensePreserveGaps) {
     EXPECT_THROW(paint(a, dest, runs, {{0}}, stop.get_token()), std::runtime_error);
 }
 
+TEST(Blend, PaddedColorAndSignedMaskStrides) {
+    constexpr size_t width = 37, height = 5, pitch = width + 4;
+    std::array<uint8_t, pitch * height> bits{};
+    for (size_t i = 0; i < bits.size(); ++i) {
+        bits[i] = (i % 5 < 2);
+    }
+    for (auto format : {Format::gray, Format::rgb, Format::bgr}) {
+        const size_t n = channels(format);
+        tensor::Tensor input(DType::u8, {height, pitch, n}, height * pitch * n);
+        tensor::Tensor output(DType::u8, {height, pitch, n}, height * pitch * n);
+        auto bytes = input.write().flat();
+        for (size_t i = 0; i < bytes.size(); ++i) {
+            bytes[i] = std::byte(i % 256);
+        }
+        const auto src = View(input.read(), format).roi(2, 0, width, height);
+        auto dst = Writable(output.write(), format).roi(1, 0, width, height);
+        for (int step : {-1, 0, 1}) {
+            const size_t origin = step < 0 ? width : 1;
+            mask::Dense grid(std::span{bits}, {1, height, width}, {0, pitch, step}, origin);
+            const auto runs = mask::encode(grid, bits.size());
+            for (int alpha : {0, 1, 127, 128, 254, 255}) {
+                const Paint ink{{230, 50, 13}, static_cast<uint8_t>(alpha)};
+                auto verify = [&](const auto &area) {
+                    paint(src, dst, area, ink);
+                    for (size_t y = 0; y < height; ++y) {
+                        for (size_t x = 0; x < width; ++x) {
+                            const auto selected =
+                                bits[y * pitch + origin + static_cast<int>(x) * step];
+                            for (size_t c = 0; c < n; ++c) {
+                                const auto v = int(src.row(y)[x * n + c]);
+                                const int expected =
+                                    selected
+                                        ? (v * (255 - alpha) + ink.color[c] * alpha + 127) / 255
+                                        : v;
+                                ASSERT_EQ(int(dst.row(y)[x * n + c]), expected);
+                            }
+                        }
+                        EXPECT_EQ(output.read().flat()[y * pitch * n], std::byte{0});
+                    }
+                };
+                verify(grid);
+                verify(runs);
+            }
+        }
+    }
+}
+
+TEST(Blend, BinaryValidationAcrossBlocksAndCancellation) {
+    constexpr size_t n = 65539;
+    tensor::Tensor input(DType::u8, {1, n}, n), output(DType::u8, {1, n}, n);
+    const View src(input.read(), Format::gray);
+    Writable dst(output.write(), Format::gray);
+    std::vector<uint8_t> bits(n, 1);
+    const auto grid = mask::dense(bits, {n, 1});
+    bits.back() = 255;
+    EXPECT_THROW(paint(src, dst, grid, {{10}, 0}), std::invalid_argument);
+    bits.back() = 1;
+    paint(src, dst, grid, {{37}});
+    EXPECT_EQ(dst.bytes().back(), std::byte{37});
+    std::stop_source stop;
+    stop.request_stop();
+    EXPECT_THROW(paint(src, dst, grid, {{0}}, stop.get_token()), std::runtime_error);
+    EXPECT_EQ(dst.bytes()[0], std::byte{37});
+}
+
 } // namespace didpix::img

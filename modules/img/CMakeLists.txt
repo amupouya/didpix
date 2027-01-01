@@ -94,10 +94,10 @@ didpix_library(img.blend
     TESTS tests/blend.cpp
 )
 
-didpix_declare(img.quality img.view img.hist img.edge)
+didpix_declare(img.quality img.view img.hist)
 didpix_library(img.quality
     PUBLIC img.view
-    PRIVATE img.hist img.edge
+    PRIVATE img.hist
     BACKEND cmake/opencv.cmake
     HEADERS include/didpix/img/quality.hpp
     SOURCES src/quality.cpp

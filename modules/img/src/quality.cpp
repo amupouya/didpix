@@ -1,6 +1,5 @@
 #include <didpix/img/quality.hpp>
 #include "cv.hpp"
-#include <didpix/img/edge.hpp>
 #include <didpix/img/hist.hpp>
 #include <algorithm>
 #include <limits>
@@ -31,35 +30,70 @@ Exposure exposure(View a, int dark, int bright) {
     return {mean, std::sqrt(var / n), lo / n, hi / n};
 }
 
+namespace {
+struct Moments {
+    std::int64_t sum = 0;
+    std::uint64_t squares = 0;
+
+    void add(int value) {
+        sum += value;
+        squares += value * value;
+    }
+};
+
+using Row = const unsigned char *;
+
+// REFLECT_101 repeats the inward neighbor at each edge. A singleton
+// dimension contributes zero along that axis.
+Moments laplacian_row(Row above, Row row, Row below, int width, const std::stop_token &stop) {
+    Moments result;
+    const auto edge = [&](int x, int inward) {
+        return above[x] + below[x] + 2 * row[inward] - 4 * row[x];
+    };
+    result.add(edge(0, width > 1 ? 1 : 0));
+    if (width == 1) {
+        return result;
+    }
+    result.add(edge(width - 1, width - 2));
+
+    // |L| <= 4 * 255. Even 2048 maximal squares fit a signed 32-bit
+    // reduction. Widen once per block and keep the inner loop vectorizable.
+    constexpr int block = 2048;
+    static_assert(block * 1020LL * 1020 <= std::numeric_limits<int>::max());
+    for (int start = 1; start < width - 1;) {
+        tensor::checkpoint(stop);
+        const int end = start + std::min(block, width - 1 - start);
+        int sum = 0, squares = 0;
+        for (int x = start; x < end; ++x) {
+            const int value = above[x] + below[x] + row[x - 1] + row[x + 1] - 4 * row[x];
+            sum += value;
+            squares += value * value;
+        }
+        result.sum += sum;
+        result.squares += squares;
+        start = end;
+    }
+    return result;
+}
+} // namespace
+
 double sharpness(View a, const std::stop_token &stop) {
     detail::gray8(a);
-    tensor::checkpoint(stop);
-    constexpr int width = 512, height = 256;
-    const int rows = std::min(a.rows(), height + 2), cols = std::min(a.cols(), width + 2);
-    tensor::Tensor scratch(DType::f32, {std::size_t(rows), std::size_t(cols)},
-                           (height + 2) * (width + 2) * sizeof(float));
-    Writable buffer(scratch.write(), Format::gray);
-    double total = 0, mean = 0, m2 = 0;
-    for (int y = 0; y < a.rows();) {
-        int h = std::min(height, a.rows() - y), top = y > 0;
-        for (int x = 0; x < a.cols();) {
-            tensor::checkpoint(stop);
-            int w = std::min(width, a.cols() - x), left = x > 0;
-            auto tile = a.roi(x - left, y - top, w + left + (x + w < a.cols()),
-                              h + top + (y + h < a.rows()));
-            derivative(tile, buffer.roi(0, 0, tile.cols(), tile.rows()), Derivative::laplacian);
-            cv::Scalar avg, sd;
-            cv::meanStdDev(detail::mat(buffer.roi(left, top, w, h)), avg, sd);
-            // Merge population moments, excluding halo samples and between-tile bias.
-            const double n = w * h, delta = avg[0] - mean;
-            m2 += sd[0] * sd[0] * n + delta * delta * total * n / (total + n);
-            total += n;
-            mean += delta * n / total;
-            x += w;
-        }
-        y += h;
+    const auto row = [&](int y) { return reinterpret_cast<Row>(a.row(y).data()); };
+    const int last = a.rows() - 1;
+    long double sum = 0, squares = 0;
+    for (int y = 0; y <= last; ++y) {
+        tensor::checkpoint(stop);
+        const auto above = row(y == 0 ? std::min(1, last) : y - 1);
+        const auto below = row(y == last ? std::max(0, last - 1) : y + 1);
+        const auto m = laplacian_row(above, row(y), below, a.cols(), stop);
+        sum += m.sum;
+        squares += m.squares;
     }
-    return m2 / total;
+    // Preserve the nonzero mean induced by reflected boundaries.
+    const long double n = static_cast<long double>(a.rows()) * a.cols();
+    const auto mean = sum / n;
+    return static_cast<double>(squares / n - mean * mean);
 }
 
 double psnr(View a, View b) {

@@ -17,8 +17,8 @@ struct Exposure {
 /// inclusive dark and bright cutoffs. The caller decides which flags to set.
 [[nodiscard]] Exposure exposure(View gray, int dark = 5, int bright = 250);
 
-/// Population variance of the four-neighbor Laplacian, gray u8. Uses
-/// 512x256 tiles with one pixel of context and reflected image boundaries.
+/// Population variance of the four-neighbor Laplacian, gray u8.
+/// Uses reflected boundaries (REFLECT_101) and constant auxiliary space.
 [[nodiscard]] double sharpness(View gray, const std::stop_token &stop = {});
 
 /// Matching u8/u16 images. Includes every channel. Identical images
