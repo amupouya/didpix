@@ -1,6 +1,8 @@
 #include <didpix/scene/depth.hpp>
 #include <gtest/gtest.h>
 #include <array>
+#include <cmath>
+#include <limits>
 
 namespace didpix::scene {
 
@@ -78,4 +80,86 @@ TEST(Depth, ZBufferOcclusionAndMissingTarget) {
     EXPECT_THROW(register_depth(d, from, geo::Pose({1}, {2}), to, out), std::invalid_argument);
 }
 
+TEST(Depth, DirectPlanesRespectSignedRowsAndMissingValues) {
+    std::uint16_t pixels[]{65535, 0, 9, 1000, 2500, 9};
+    Depth d{
+        {},
+        {std::as_bytes(std::span(pixels)), tensor::DType::u16, tensor::Layout({2, 2}, {-3, 1}, 3)},
+        Metric{.001}};
+    std::array<double, 4> raw, meters, confidence;
+    std::array<std::uint8_t, 4> valid;
+    const auto w = mask::rect(0, 0, 2, 2);
+    const DepthPlanes out{raw, valid, meters, confidence};
+    read_depth_into(d, w, out);
+    EXPECT_EQ(raw, (std::array<double, 4>{1000, 2500, 65535, 0}));
+    EXPECT_EQ(valid, (std::array<std::uint8_t, 4>{1, 1, 1, 0}));
+    EXPECT_EQ(meters[1], 2.5);
+    EXPECT_DOUBLE_EQ(meters[2], 65.535);
+    EXPECT_TRUE(std::isnan(meters[3]));
+    EXPECT_TRUE(std::isnan(confidence[0]));
+    EXPECT_THROW(read_depth_into(d, w, {raw, valid, meters, raw}), std::invalid_argument);
+    d.model = Metric{std::numeric_limits<double>::max()};
+    EXPECT_THROW(read_depth_into(d, w, out), std::range_error);
+    d.model = Metric{std::numeric_limits<double>::denorm_min()};
+    read_depth_into(d, w, out);
+    EXPECT_EQ(meters[0], 1000 * std::numeric_limits<double>::denorm_min());
+}
+
+TEST(Depth, RaysReuseCalibrationAndRetainAbsoluteCropCoordinates) {
+    std::uint16_t pixels[]{0, 0, 0, 0, 1000, 2000};
+    Depth d{{},
+            {std::as_bytes(std::span(pixels)), tensor::DType::u16, tensor::Layout({2, 3})},
+            Metric{.001}};
+    const Optics camera{geo::Camera(2, 4, 0, 0), {3, 2}};
+    const DepthRays rays(camera, 6);
+    std::array<double, 6> xyz;
+    std::array<std::uint8_t, 2> valid;
+    const auto crop = mask::rect(1, 1, 3, 2);
+    rays.unproject(d, crop, {xyz, valid});
+    EXPECT_EQ(xyz, (std::array<double, 6>{.5, .25, 1, 2, .5, 2}));
+    pixels[5] = 0;
+    rays.unproject(d, crop, {xyz, valid});
+    EXPECT_EQ(valid, (std::array<std::uint8_t, 2>{1, 0}));
+    EXPECT_TRUE(std::isnan(xyz[3]) && std::isnan(xyz[4]) && std::isnan(xyz[5]));
+    EXPECT_THROW(DepthRays(camera, 5), std::length_error);
+    EXPECT_THROW(rays.unproject(d, crop, {{}, valid}), std::invalid_argument);
+    EXPECT_THROW(
+        rays.unproject(d, crop, {xyz, std::span(reinterpret_cast<std::uint8_t *>(pixels), 2)}),
+        std::invalid_argument);
+    std::stop_source stop;
+    stop.request_stop();
+    EXPECT_THROW(DepthRays(camera, 6, stop.get_token()), std::runtime_error);
+    EXPECT_THROW(rays.unproject(d, crop, {xyz, valid}, stop.get_token()), std::runtime_error);
+    d.model = Relative{};
+    EXPECT_THROW(rays.unproject(d, crop, {xyz, valid}), std::invalid_argument);
+}
+
+TEST(Depth, PreparedRaysMatchDistortedStereoAndExplicitValidity) {
+    std::int16_t pixels[]{4, 4, 8, 2};
+    std::uint8_t flags[]{1, 0, 1, 1};
+    float scores[]{.25f, .75f, .5f, 1};
+    Depth d{{},
+            {std::as_bytes(std::span(pixels)), tensor::DType::i16, tensor::Layout({2, 2})},
+            Disparity{100, .08, .5},
+            mask::dense(flags, {2, 2}),
+            buf::View<const float, 2>(std::span(scores), {2, 2})};
+    const auto w = mask::rect(0, 0, 2, 2);
+    std::array<double, 12> xyz, single;
+    std::array<std::uint8_t, 4> valid, ok;
+    for (auto lens : {geo::Lens::brown, geo::Lens::fisheye}) {
+        const Optics camera{geo::Camera(100, 100, .5, .5, {lens, {.005, 0, 0, 0, 0}}), {2, 2}};
+        DepthRays(camera, 4).unproject(d, w, {xyz, valid});
+        unproject_into(d, w, camera, {single, ok});
+        EXPECT_EQ(ok, valid);
+        EXPECT_EQ(valid[1], 0);
+        EXPECT_EQ(xyz[2], 4);
+        for (auto i : {0, 2, 3}) {
+            for (int j = 0; j < 3; ++j) {
+                EXPECT_EQ(xyz[3 * i + j], single[3 * i + j]);
+            }
+        }
+    }
+    const Optics bad{geo::Camera(1, 1, 0, 0), {4, 1}};
+    EXPECT_THROW(DepthRays(bad, 4).unproject(d, w, {xyz, valid}), std::invalid_argument);
+}
 } // namespace didpix::scene

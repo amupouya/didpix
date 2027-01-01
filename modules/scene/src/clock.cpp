@@ -1,6 +1,8 @@
 #include <didpix/scene/clock.hpp>
 #include <didpix/buf/access.hpp>
+#include <algorithm>
 #include <limits>
+#include <numeric>
 #include <stdexcept>
 
 namespace didpix::scene {
@@ -40,8 +42,38 @@ Time Clock::stamp(std::int64_t tick) const {
 
 void Clock::stamp(std::span<const std::int64_t> ticks, std::span<Time> result) const {
     buf::check_batch(ticks, result);
+    if (ticks.size() == 1) {
+        result.front() = stamp(ticks.front());
+        return;
+    }
+    // Reduce nanoseconds per tick once. For nonnegative n, rounding n*a/b
+    // to nearest with ties up is floor((n*a + floor(b/2))/b). Apply the
+    // sign afterwards and fall back to split products for large epochs.
+    constexpr auto ns = std::uint64_t{1000000000};
+    const auto divisor = std::gcd(ns * num_, std::uint64_t{den_});
+    const auto a = ns * num_ / divisor;
+    const auto b = den_ / divisor;
+    const auto half = b / 2;
+    const auto bound = (std::numeric_limits<std::uint64_t>::max() - half) / a;
+    const auto positive = gap(offset_, std::numeric_limits<Time>::max());
+    const auto negative = gap(offset_, std::numeric_limits<Time>::min());
+    const auto base = static_cast<std::uint64_t>(offset_);
+    if (b == 1 && a == 1 && !offset_) {
+        std::ranges::copy(ticks, result.begin());
+        return;
+    }
     for (std::size_t i = 0; i < ticks.size(); ++i) {
-        result[i] = stamp(ticks[i]);
+        const auto tick = ticks[i];
+        const auto n = gap(tick, 0);
+        if (n > bound) {
+            result[i] = stamp(tick);
+            continue;
+        }
+        const auto delta = b == 1 ? n * a : (n * a + half) / b;
+        if (delta > (tick < 0 ? negative : positive)) {
+            throw std::overflow_error("Timestamp out of range");
+        }
+        result[i] = static_cast<Time>(tick < 0 ? base - delta : base + delta);
     }
 }
 

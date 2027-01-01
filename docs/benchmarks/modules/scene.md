@@ -1,5 +1,25 @@
 # scene · modules
 
+## Fixed-camera depth
+
+The [depth benchmark](../../../modules/scene/benches/depth.cpp) compares two
+ways to produce the same interleaved XYZ and validity arrays. The one-shot
+route computes calibrated rays on demand. The prepared route keeps two
+doubles per pixel and reuses them across frames. Both use preallocated
+outputs and a synthetic uint16 plane at 2 m. The final parameter of
+`BackProjectDepth` selects one-shot (0) or prepared (1).
+
+| Frame | One-shot | Prepared | Ray storage |
+| --- | ---: | ---: | ---: |
+| 640 × 480 | 8.29 ms | 1.73 ms | 4.69 MiB |
+| 1280 × 960 | 26.20 ms | 6.32 ms | 18.75 MiB |
+
+Median wall times over three repetitions on one logical CPU in a Linux
+x86-64 Release build with GCC 15.2. CPU frequency scaling was enabled.
+Preparation and frame decoding are excluded. The [camera example](../../tutor/images.md#reuse-a-calibrated-depth-camera)
+shows when a table must be rebuilt. The full suite below retains its
+original revision and timings.
+
 <!-- current:start -->
 [Current suite](../README.md#current-suite) · [Measurement method](../README.md#current-method)
 

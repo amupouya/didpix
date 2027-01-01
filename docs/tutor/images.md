@@ -65,3 +65,41 @@ For a moving rig, [synchronize timestamps](../../modules/scene/tests/sync.cpp)
 inside each continuous segment and resolve [calibration history](../../modules/scene/tests/calib.cpp)
 at the acquisition time. Preserve missing observations. A point behind the
 camera and a missing sensor require different decisions.
+
+## Reuse a calibrated depth camera
+
+Link `didpix::scene.depth`. A fixed camera maps each pixel to the same
+unit-Z ray in every frame. Build `DepthRays` once for that calibration.
+Multiplying each ray by axial depth gives XYZ in camera coordinates.
+
+```cpp
+#include <didpix/scene/depth.hpp>
+#include <array>
+#include <cmath>
+
+int main() {
+    using namespace didpix;
+    const scene::Optics camera{geo::Camera(2, 2, 0, 0), {2, 1}};
+    const scene::DepthRays rays(camera, 2);
+    std::array<std::uint16_t, 2> mm{0, 1500};
+    const scene::Depth frame{{1, 7, 9},
+        {std::as_bytes(std::span(mm)), tensor::DType::u16, tensor::Layout({1, 2})},
+        scene::Metric{.001}};
+    std::array<double, 6> xyz;
+    std::array<std::uint8_t, 2> valid;
+    rays.unproject(frame, mask::rect(0, 0, 2, 1), {xyz, valid});
+    return !valid[0] && std::isnan(xyz[0]) && valid[1] &&
+           xyz[3] == .75 && xyz[4] == 0 && xyz[5] == 1.5 ? 0 : 1;
+}
+```
+
+The second argument to the constructor limits the number of pixels before
+allocation. Each ray stores two doubles. Prepare a new table if the lens,
+intrinsics or image size changes. The caller must track the calibration
+version. A crop uses absolute coordinates within the original frame.
+
+For a single frame, use `scene::unproject_into` with the original optics.
+This also works when only the requested valid pixels have invertible rays.
+For raw samples, validity, metres and confidence in separate arrays, use
+`scene::read_depth_into`. All output spans must be disjoint from one another
+and from the input. Discard partial results after cancellation or an error.

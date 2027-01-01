@@ -53,9 +53,9 @@ mask::Shape dimensions(const Depth &d) {
     return size;
 }
 
-void calibrated(const Depth &d, mask::Shape size, const Optics &optics) {
-    if (std::holds_alternative<Relative>(d.model) || optics.size.width != size.width ||
-        optics.size.height != size.height) {
+void calibrated(const Depth &d, mask::Shape size, geo::Extent2 extent) {
+    if (std::holds_alternative<Relative>(d.model) || extent.width != size.width ||
+        extent.height != size.height) {
         throw std::invalid_argument("Expected calibrated metric depth");
     }
 }
@@ -74,6 +74,32 @@ void check(const Depth &d, std::span<T> out, std::uint64_t n) {
     }
 }
 
+// A positive integer sample cannot underflow when multiplied by a positive
+// representable scale. Bound the largest product once, then stream the row
+// without per-sample range checks or assumptions about storage alignment.
+template <class Emit>
+void metric16(const Depth &d, mask::Window w, double scale, const std::stop_token &stop,
+              Emit emit) {
+    const auto &layout = d.raw.layout();
+    const auto bytes = d.raw.storage();
+    std::size_t i = 0;
+    for (auto y = w.begin.y; y < w.end.y; ++y) {
+        const auto row = layout.origin() + y * layout.strides()[0];
+        for (auto x = w.begin.x; x < w.end.x; ++x, ++i) {
+            if ((i & 4095u) == 0) {
+                tensor::checkpoint(stop);
+            }
+            const double raw =
+                tensor::load<std::uint16_t>(bytes.data() + (row + x) * sizeof(std::uint16_t));
+            Reading r{raw, raw != 0, {}, {}};
+            if (r.valid) {
+                r.meters = raw * scale;
+            }
+            emit(i, geo::Point2{double(x), double(y)}, r);
+        }
+    }
+}
+
 template <class Emit>
 void visit(const Depth &d, mask::Window w, const std::stop_token &stop, Emit emit) {
     tensor::checkpoint(stop);
@@ -81,6 +107,10 @@ void visit(const Depth &d, mask::Window w, const std::stop_token &stop, Emit emi
     auto sy = layout.strides()[0], sx = layout.strides()[1];
     const auto *metric = std::get_if<Metric>(&d.model);
     const auto *stereo = std::get_if<Disparity>(&d.model);
+    if (metric && !d.valid && !d.confidence && sx == 1 && d.raw.dtype() == DType::u16 &&
+        metric->meters_per_unit <= std::numeric_limits<double>::max() / 65536) {
+        return metric16(d, w, metric->meters_per_unit, stop, emit);
+    }
     tensor::visit(d.raw.dtype(), [&]<class T>() {
         std::size_t i = 0;
         for (auto y = w.begin.y; y < w.end.y; ++y) {
@@ -125,6 +155,27 @@ std::uint64_t region_size(mask::Shape shape, mask::Window w) {
     return mask::cells(area);
 }
 
+constexpr auto missing = std::numeric_limits<double>::quiet_NaN();
+
+template <class Project>
+void project_points(const Depth &d, mask::Window w, geo::Extent2 extent, DepthPoints out,
+                    const std::stop_token &stop, Project project) {
+    const auto size = dimensions(d);
+    calibrated(d, size, extent);
+    const auto count = region_size(size, w);
+    check(d, out.valid, count);
+    check(d, out.xyz, buf::mul(out.valid.size(), 3));
+    buf::disjoint(out.xyz, out.valid);
+    visit(d, w, stop, [&](std::size_t i, geo::Point2 pixel, const Reading &r) {
+        const auto p =
+            r.meters ? project(pixel, *r.meters) : geo::Point3{missing, missing, missing};
+        out.valid[i] = r.meters.has_value();
+        out.xyz[3 * i] = p.x;
+        out.xyz[3 * i + 1] = p.y;
+        out.xyz[3 * i + 2] = p.z;
+    });
+}
+
 } // namespace
 
 void read_depth(const Depth &d, mask::Window w, std::span<Reading> out,
@@ -136,7 +187,7 @@ void read_depth(const Depth &d, mask::Window w, std::span<Reading> out,
 void unproject(const Depth &d, mask::Window w, const Optics &optics,
                std::span<std::optional<geo::Point3>> out, const std::stop_token &stop) {
     auto shape = dimensions(d);
-    calibrated(d, shape, optics);
+    calibrated(d, shape, optics.size);
     check(d, out, region_size(shape, w));
     visit(d, w, stop, [&](std::size_t i, geo::Point2 p, const Reading &r) {
         if (r.meters) {
@@ -144,6 +195,70 @@ void unproject(const Depth &d, mask::Window w, const Optics &optics,
         } else {
             out[i].reset();
         }
+    });
+}
+
+void read_depth_into(const Depth &d, mask::Window w, DepthPlanes out, const std::stop_token &stop) {
+    const auto n = region_size(dimensions(d), w);
+    check(d, out.raw, n);
+    check(d, out.valid, n);
+    check(d, out.meters, n);
+    check(d, out.confidence, n);
+    buf::disjoint(out.raw, out.valid);
+    buf::disjoint(out.raw, out.meters);
+    buf::disjoint(out.raw, out.confidence);
+    buf::disjoint(out.valid, out.meters);
+    buf::disjoint(out.valid, out.confidence);
+    buf::disjoint(out.meters, out.confidence);
+    visit(d, w, stop, [&](std::size_t i, geo::Point2, const Reading &r) {
+        out.raw[i] = r.raw;
+        out.valid[i] = r.valid;
+        out.meters[i] = r.meters.value_or(missing);
+        out.confidence[i] = r.confidence.value_or(missing);
+    });
+}
+
+void unproject_into(const Depth &d, mask::Window w, const Optics &optics, DepthPoints out,
+                    const std::stop_token &stop) {
+    project_points(d, w, optics.size, out, stop, [&](geo::Point2 pixel, double z) {
+        return optics.camera.back_project(pixel, z);
+    });
+}
+
+DepthRays::DepthRays(const Optics &optics, std::size_t max_pixels, const std::stop_token &stop)
+    : size_(optics.size) {
+    if (!size_.width || !size_.height) {
+        throw std::invalid_argument("Empty ray grid");
+    }
+    const auto n = buf::mul(size_.width, size_.height);
+    if (n > max_pixels) {
+        throw std::length_error("Ray grid exceeds pixel limit");
+    }
+    tensor::checkpoint(stop);
+    rays_.reserve(n);
+    for (std::uint32_t y = 0; y < size_.height; ++y) {
+        for (std::uint32_t x = 0; x < size_.width; ++x) {
+            if ((rays_.size() & 4095u) == 0) {
+                tensor::checkpoint(stop);
+            }
+            const auto v = optics.camera.ray({double(x), double(y)});
+            rays_.push_back({v.x, v.y});
+        }
+    }
+}
+
+void DepthRays::unproject(const Depth &d, mask::Window w, DepthPoints out,
+                          const std::stop_token &stop) const {
+    if (rays_.empty()) {
+        throw std::invalid_argument("Missing ray grid");
+    }
+    project_points(d, w, size_, out, stop, [&](geo::Point2 pixel, double z) {
+        const auto ray = rays_[std::size_t(pixel.y) * size_.width + std::size_t(pixel.x)];
+        const geo::Point3 p{0.0 + ray.x * z, 0.0 + ray.y * z, z};
+        if (!std::isfinite(p.x) || !std::isfinite(p.y)) {
+            throw std::range_error("Back projection overflow");
+        }
+        return p;
     });
 }
 
@@ -164,7 +279,7 @@ Registration register_depth(const Depth &d, const Optics &from, const geo::Pose 
                             const Optics &to, std::span<std::optional<Registered>> out,
                             const std::stop_token &stop) {
     auto shape = dimensions(d);
-    calibrated(d, shape, from);
+    calibrated(d, shape, from.size);
     for (auto f : {pose.source(), pose.target()}) {
         if (f.meters_per_unit != 1 || f.hand != geo::Hand::right) {
             throw std::invalid_argument("Expected metric camera frames");

@@ -52,4 +52,18 @@ TEST(Attr, RejectMalformedColumnsAndAliasing) {
     EXPECT_THROW(attrs.gather("x", std::array<std::size_t, 1>{1}, dest), std::invalid_argument);
 }
 
+TEST(Attr, FirstPredicateInitializesAndLaterPredicatesSkipRejectedRows) {
+    std::int16_t ids[]{-1, 4, 4, 7};
+    std::uint8_t flags[]{9, 0, 1, 9};
+    Attributes a(
+        {}, 4,
+        {{"id", {std::as_bytes(std::span(ids)), tensor::DType::i16, tensor::Layout({4})}},
+         {"ok", {std::as_bytes(std::span(flags)), tensor::DType::boolean, tensor::Layout({4})}}});
+    std::array<std::uint8_t, 4> selected{};
+    a.where(std::array{Condition{"id", Id{4}}, Condition{"ok", Id{1}}}, selected);
+    EXPECT_EQ(selected, (std::array<std::uint8_t, 4>{0, 0, 1, 0}));
+    a.where({}, selected);
+    EXPECT_EQ(selected, (std::array<std::uint8_t, 4>{1, 1, 1, 1}));
+    EXPECT_THROW(a.where(std::array{Condition{"ok", Id{1}}}, selected), std::invalid_argument);
+}
 } // namespace didpix::scene

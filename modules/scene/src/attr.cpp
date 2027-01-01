@@ -58,6 +58,28 @@ void Attributes::disjoint(std::span<const std::byte> bytes) const {
     }
 }
 
+namespace {
+
+template <class T, class Predicate>
+void select_rows(const tensor::View &field, std::span<std::uint8_t> selected, bool first,
+                 const std::stop_token &stop, Predicate matches) {
+    auto slot = field.layout().origin();
+    const auto stride = field.layout().strides()[0];
+    const auto bytes = field.storage();
+    for (std::size_t begin = 0; begin < selected.size();) {
+        tensor::checkpoint(stop);
+        const auto end = begin + std::min<std::size_t>(4096, selected.size() - begin);
+        for (auto i = begin; i < end; ++i, slot += stride) {
+            if (first || selected[i]) {
+                selected[i] = matches(tensor::load<T>(bytes.data() + slot * sizeof(T)));
+            }
+        }
+        begin = end;
+    }
+}
+
+} // namespace
+
 void Attributes::where(std::span<const Condition> conditions, std::span<std::uint8_t> selected,
                        const std::stop_token &stop) const {
     tensor::checkpoint(stop);
@@ -69,7 +91,13 @@ void Attributes::where(std::span<const Condition> conditions, std::span<std::uin
     for (const auto &test : conditions) {
         buf::disjoint(std::span(test.field), selected);
     }
-    std::ranges::fill(selected, 1);
+    if (conditions.empty()) {
+        std::ranges::fill(selected, 1);
+        return;
+    }
+    // The first predicate initializes every byte. Subsequent predicates only
+    // refine survivors, including for fields whose decoding can fail.
+    bool first = true;
     for (const auto &test : conditions) {
         const auto &v = field(test.field);
         if (v.layout().rank() != 1) {
@@ -79,28 +107,22 @@ void Attributes::where(std::span<const Condition> conditions, std::span<std::uin
         if (band && !(band->low <= band->high)) {
             throw std::invalid_argument("Invalid attribute band");
         }
-        const auto stride = v.layout().strides()[0];
         tensor::visit(v.dtype(), [&]<class T>() {
             using Value = decltype(tensor::load<T>(nullptr));
             if (!band && !std::is_integral_v<Value>) {
                 throw std::invalid_argument("Expected integral ID field");
             }
-            std::size_t slot = v.layout().origin();
-            for (std::size_t i = 0; i < count_; ++i, slot += stride) {
-                if ((i & 4095u) == 0) {
-                    tensor::checkpoint(stop);
-                }
-                if (!selected[i]) {
-                    continue;
-                }
-                const auto x = tensor::load<T>(v.storage().data() + slot * sizeof(T));
-                if (band) {
-                    selected[i] = x >= band->low && x <= band->high;
-                } else if constexpr (std::is_integral_v<Value>) {
-                    selected[i] = std::cmp_equal(x, std::get<Id>(test.value));
-                }
+            if (band) {
+                select_rows<T>(v, selected, first, stop, [range = *band](Value x) {
+                    return x >= range.low && x <= range.high;
+                });
+            } else if constexpr (std::is_integral_v<Value>) {
+                select_rows<T>(v, selected, first, stop, [id = std::get<Id>(test.value)](Value x) {
+                    return std::cmp_equal(x, id);
+                });
             }
         });
+        first = false;
     }
 }
 

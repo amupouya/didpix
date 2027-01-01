@@ -7,6 +7,7 @@
 #include <didpix/mask/dense.hpp>
 #include <didpix/tensor/view.hpp>
 #include <variant>
+#include <vector>
 
 namespace didpix::scene {
 
@@ -50,6 +51,48 @@ void read_depth(const Depth &input, mask::Window region, std::span<Reading> out,
 /// Back-project a depth window to camera coordinates with one slot per pixel.
 void unproject(const Depth &input, mask::Window region, const Optics &optics,
                std::span<std::optional<geo::Point3>> out, const std::stop_token &stop = {});
+
+/// Disjoint row-major planes, one value per requested pixel. Missing metres
+/// and absent confidence are NaN. Relative depth still has raw validity.
+struct DepthPlanes {
+    std::span<double> raw;
+    std::span<std::uint8_t> valid;
+    std::span<double> meters, confidence;
+};
+
+/// Interleaved XYZ in metres and one validity byte per pixel. Invalid
+/// coordinates are NaN. Output spans must be disjoint from all inputs.
+struct DepthPoints {
+    std::span<double> xyz;
+    std::span<std::uint8_t> valid;
+};
+
+/// Write directly into caller-owned arrays. Discard partial output on failure.
+void read_depth_into(const Depth &input, mask::Window region, DepthPlanes out,
+                     const std::stop_token &stop = {});
+
+/// One-shot back-projection without constructing a camera-wide lookup table.
+void unproject_into(const Depth &input, mask::Window region, const Optics &optics, DepthPoints out,
+                    const std::stop_token &stop = {});
+
+/// Immutable unit-Z rays for repeated frames with fixed calibration. Prepare
+/// again after changing the lens, intrinsics or extent. Every pixel must have
+/// an invertible ray. Storage is two doubles per pixel, bounded before allocation.
+class DepthRays {
+public:
+    DepthRays(const Optics &optics, std::size_t max_pixels, const std::stop_token &stop = {});
+
+    [[nodiscard]] geo::Extent2 size() const noexcept { return size_; }
+
+    /// Use absolute pixel coordinates for a subwindow. Callers must associate
+    /// the frame with this calibration. Concurrent reads use disjoint outputs.
+    void unproject(const Depth &input, mask::Window region, DepthPoints out,
+                   const std::stop_token &stop = {}) const;
+
+private:
+    geo::Extent2 size_;
+    std::vector<geo::Point2> rays_;
+};
 
 /// Signed meter residuals on corresponding samples. Either missing input
 /// yields no result. Callers establish common camera and pixel coordinates.
