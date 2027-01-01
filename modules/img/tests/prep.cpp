@@ -1,3 +1,4 @@
+#include <cstring>
 #include <algorithm>
 #include <didpix/img/pack.hpp>
 #include <cmath>
@@ -158,6 +159,49 @@ TEST(Prep, ByteTableMatchesEveryCodeAcrossRepeatedChannelsAndPadding) {
         const int x = i % 256;
         EXPECT_EQ(out[2 * i], std::nearbyint(x * .5 - 60) - 3);
         EXPECT_EQ(out[2 * i + 1], std::clamp(2 * (127 - x) + 5, -128, 127));
+    }
+}
+
+TEST(Prep, PlanarBytesMatchScalarForPaddedRowsTailsAndReusedFrames) {
+    constexpr size_t w = 413, h = 3, step = w * 3 + 5, plane = w * h;
+    std::array<uint8_t, step * h> pixels{};
+    for (size_t i = 0; i < pixels.size(); ++i) {
+        pixels[i] = static_cast<uint8_t>(i * 37);
+    }
+    View frame(
+        {std::as_bytes(std::span(pixels)), DType::u8, tensor::Layout({h, w, 3}, {step, 3, 1})},
+        Format::bgr);
+    std::vector<std::byte> storage(2 * 3 * plane * sizeof(float) + 2, std::byte{77});
+    const tensor::Writable dst(std::span<std::byte>(storage).subspan(1, storage.size() - 2),
+                               DType::f32, tensor::Layout({2, 3, h, w}));
+    for (const auto indices : {std::array{2, 1, 0}, std::array{0, 1, 2}, std::array{0, 1, 0}}) {
+        const Channel order[]{
+            {indices[0], 1.f / 255, -1}, {indices[1], -0.5f, 12}, {indices[2], 1, 2}};
+        auto check = [&] {
+            for (size_t i = 0; i < 6 * plane; ++i) {
+                auto channel = order[i / plane % 3];
+                size_t j = i % plane;
+                const auto value = pixels[j / w * step + j % w * 3 + channel.index];
+                float actual;
+                std::memcpy(&actual, storage.data() + 1 + sizeof(float) * i, sizeof(float));
+                ASSERT_FLOAT_EQ(actual, value * channel.scale + channel.bias);
+            }
+            EXPECT_EQ(storage.front(), std::byte{77});
+            EXPECT_EQ(storage.back(), std::byte{77});
+        };
+        prepare(std::array{frame, frame}, dst, Axes::chw, order);
+        check();
+        std::ranges::fill(storage, std::byte{77});
+        size_t calls = 0;
+        pack_batch(dst, Format::bgr, Axes::chw, order, [&](size_t i) {
+            EXPECT_EQ(i, calls++);
+            return frame;
+        });
+        EXPECT_EQ(calls, 2u);
+        check();
+        EXPECT_THROW(pack_batch(dst, Format::bgr, Axes::chw, order,
+                                [&](size_t i) { return i ? frame.roi(0, 0, 1, 1) : frame; }),
+                     std::invalid_argument);
     }
 }
 

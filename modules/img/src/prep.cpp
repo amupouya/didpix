@@ -72,6 +72,48 @@ void pack(const Batch &batch, size_t index, View image, const Encode &encode,
     }
 }
 
+// Read each interleaved pixel once and write directly into its three planes.
+// Byte stores also support destinations without native float alignment.
+template <bool reverse>
+void planar(const Batch &batch, size_t index, View image, const std::stop_token &stop) {
+    const size_t plane = batch.height * batch.width * sizeof(float);
+    auto *out = batch.bytes.data() + index * 3 * plane;
+    const auto a = batch.order[0], b = batch.order[1], c = batch.order[2];
+    for (int y = 0; y < image.rows(); ++y) {
+        tensor::checkpoint(stop);
+        const auto *src = image.row(y).data();
+        for (size_t x = 0; x < batch.width; ++x) {
+            const auto *pixel = src + 3 * x;
+            const float first =
+                std::to_integer<unsigned>(pixel[reverse ? 2 : 0]) * a.scale + a.bias;
+            const float second = std::to_integer<unsigned>(pixel[1]) * b.scale + b.bias;
+            const float third =
+                std::to_integer<unsigned>(pixel[reverse ? 0 : 2]) * c.scale + c.bias;
+            auto *dst = out + x * sizeof(float);
+            std::memcpy(dst, &first, sizeof(float));
+            std::memcpy(dst + plane, &second, sizeof(float));
+            std::memcpy(dst + 2 * plane, &third, sizeof(float));
+        }
+        out += batch.width * sizeof(float);
+    }
+}
+
+template <bool prechecked, class Write>
+void frames(const Batch &batch, const ImageAt &image, View view, const std::stop_token &stop,
+            const Write &write) {
+    const auto type = view.dtype();
+    for (size_t i = 0; i < batch.count; ++i) {
+        if (i) {
+            tensor::checkpoint(stop);
+            view = image(i);
+        }
+        if constexpr (!prechecked) {
+            batch.check(view, type);
+        }
+        write(batch, i, view, stop);
+    }
+}
+
 template <bool prechecked, class Encode>
 void consume(const Batch &batch, const ImageAt &image, View view, const Encode &encode,
              const std::stop_token &stop) {
@@ -82,23 +124,39 @@ void consume(const Batch &batch, const ImageAt &image, View view, const Encode &
     } else if (type == DType::u16) {
         fn = pack<std::uint16_t, Encode>;
     }
-    for (size_t i = 0; i < batch.count; ++i) {
-        if (i) {
-            tensor::checkpoint(stop);
-            view = image(i);
-        }
-        if constexpr (!prechecked) {
-            batch.check(view, type);
-        }
-        fn(batch, i, view, encode, stop);
-    }
+    frames<prechecked>(batch, image, view, stop,
+                       [&](const Batch &target, size_t i, View frame,
+                           const std::stop_token &token) { fn(target, i, frame, encode, token); });
 }
+
+template <class T>
+struct Floating {
+    T operator()(float value, size_t, size_t, size_t, size_t) const {
+        if constexpr (std::is_same_v<T, tensor::F16>) {
+            return tensor::half(value);
+        } else if constexpr (std::is_same_v<T, tensor::BF16>) {
+            return tensor::bfloat(value);
+        } else {
+            return value;
+        }
+    }
+};
 
 template <bool prechecked = false, class Encode>
 void stream(const Batch &batch, const ImageAt &image, const Encode &encode,
             const std::stop_token &stop, bool channel_only = false) {
     tensor::checkpoint(stop);
     const auto first = image(0);
+    if constexpr (std::is_same_v<Encode, Floating<float>>) {
+        if (first.dtype() == DType::u8 && batch.axes == Axes::chw && channels(batch.format) == 3 &&
+            batch.order.size() == 3 && batch.order[1].index == 1) {
+            const auto left = batch.order[0].index, right = batch.order[2].index;
+            if ((left == 0 && right == 2) || (left == 2 && right == 0)) {
+                return frames<prechecked>(batch, image, first, stop,
+                                          left == 0 ? planar<false> : planar<true>);
+            }
+        }
+    }
     const auto normalize = [&](float sample, size_t i, size_t y, size_t x, size_t c) {
         const auto channel = batch.order[c];
         const float value = sample * channel.scale + channel.bias;
@@ -124,19 +182,6 @@ void stream(const Batch &batch, const ImageAt &image, const Encode &encode,
     }
     consume<prechecked>(batch, image, first, normalize, stop);
 }
-
-template <class T>
-struct Floating {
-    T operator()(float value, size_t, size_t, size_t, size_t) const {
-        if constexpr (std::is_same_v<T, tensor::F16>) {
-            return tensor::half(value);
-        } else if constexpr (std::is_same_v<T, tensor::BF16>) {
-            return tensor::bfloat(value);
-        } else {
-            return value;
-        }
-    }
-};
 
 // One active coefficient stride, in N,Y,X,C order. A shared scale has none.
 std::array<size_t, 4> coefficient_steps(tensor::Quant params, Axes axes) {

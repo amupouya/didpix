@@ -56,6 +56,36 @@ void PackInt8(benchmark::State &state) {
     }
 }
 
+void PlanarFloat(benchmark::State &state) {
+    constexpr size_t n = 8, h = 416;
+    const size_t w = state.range(0), plane = w * h;
+    std::vector<uint8_t> input(3 * n * plane);
+    std::iota(input.begin(), input.end(), 0);
+    std::vector<float> output(input.size());
+    std::vector<View> frames;
+    for (size_t i = 0; i < n; ++i) {
+        auto data = std::span(input).subspan(i * 3 * plane, 3 * plane);
+        frames.emplace_back(tensor::View(std::as_bytes(data), DType::u8, tensor::Layout({h, w, 3})),
+                            Format::bgr);
+    }
+    const tensor::Writable dst(std::as_writable_bytes(std::span(output)), DType::f32,
+                               tensor::Layout({n, 3, h, w}));
+    const Channel order[]{{2, 1.f / 255}, {1, 1.f / 255}, {0, 1.f / 255}};
+    bench::measure(state, n, [&] {
+        prepare(frames, dst, Axes::chw, order);
+        return output.front() == 2 * (1.f / 255);
+    });
+    for (size_t i = 0; i < output.size(); ++i) {
+        const size_t pixel = i / (3 * plane) * plane + i % plane;
+        if (output[i] != input[3 * pixel + 2 - i / plane % 3] * (1.f / 255)) {
+            state.SkipWithError("Incorrect planar channel or scale");
+            return;
+        }
+    }
+}
+
+BENCHMARK(PlanarFloat)->Arg(416)->Arg(641);
+
 BENCHMARK_TEMPLATE(PackInt8, false, Axes::hwc)->Arg(1)->Arg(8);
 BENCHMARK_TEMPLATE(PackInt8, true, Axes::hwc)->Arg(1)->Arg(8);
 BENCHMARK_TEMPLATE(PackInt8, false, Axes::chw)->Arg(1)->Arg(8);
