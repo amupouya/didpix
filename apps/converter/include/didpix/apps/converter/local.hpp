@@ -16,6 +16,18 @@ namespace didpix::apps::converter {
                               const Mapping &mapping, const std::filesystem::path &directory,
                               const BatchOptions &options = {});
 
+/// Stage labels under the same safety and byte limits as run_local. Replace
+/// per-image sidecars with one ordered identity.v1.jsonl in the staging root.
+/// A failed manifest readback throws before any label can be attributed.
+[[nodiscard]] Batch run_manifest(std::span<const Plan> plans, std::span<const Request> manifest,
+                                 const Mapping &mapping, const std::filesystem::path &directory,
+                                 const BatchOptions &options = {});
+
+/// Reopen the complete identity file and compare with the ordered selection.
+/// Label files are checked separately by run_manifest during staging.
+[[nodiscard]] bool verify_manifest(const std::filesystem::path &directory,
+                                   std::span<const Plan> plans, std::stop_token stop = {});
+
 /// Reopen both files. A noncanonical or modified sidecar fails identity
 /// before any label is attributed to an object. File errors propagate.
 [[nodiscard]] Verification verify_local(const std::filesystem::path &directory, const Plan &plan,

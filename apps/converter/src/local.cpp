@@ -19,33 +19,42 @@ fmt::sidecar::View view(const Sidecar &identity) {
     return result;
 }
 
-struct Paths {
-    fs::path labels, identity;
+fs::path relative(const Request &request) {
+    auto path = fmt::relative_path(request.path);
+    return fs::path(std::u8string(path.begin(), path.end()));
+}
 
-    Paths(const fs::path &root, const Request &request) {
-        auto path = fmt::relative_path(request.path);
-        fs::path relative(std::u8string(path.begin(), path.end()));
-        labels = root / "labels" / relative;
-        identity = root / "identity" / relative;
-        identity += ".json";
-    }
-};
+fs::path sidecar(const fs::path &root, const fs::path &path) {
+    auto result = root / "identity" / path;
+    result += ".json";
+    return result;
+}
+
+constexpr auto identities = "identity.v1.jsonl";
 } // namespace
 
 Verification verify_local(const fs::path &directory, const Plan &plan, const Mapping &mapping,
                           double tolerance, const fmt::yolo_txt::Limits &limits) {
     const auto &expected = detail::verify_inputs(plan, mapping, tolerance, limits);
-    Paths files(directory, expected.request);
-    io::Reader reader{io::File(files.identity)};
+    const auto path = relative(expected.request);
+    io::Reader reader{io::File(sidecar(directory, path))};
     if (!fmt::sidecar::matches(view(expected), reader, limits.stop)) {
         return {};
     }
-    return detail::verify_rows(plan, mapping, io::Reader(io::File(files.labels)), tolerance,
-                               limits);
+    return detail::verify_rows(plan, mapping, io::Reader(io::File(directory / "labels" / path)),
+                               tolerance, limits);
 }
 
-Batch run_local(std::span<const Plan> plans, std::span<const Request> manifest,
-                const Mapping &mapping, const fs::path &directory, const BatchOptions &options) {
+bool verify_manifest(const fs::path &directory, std::span<const Plan> plans, std::stop_token stop) {
+    return fmt::sidecar::matches_manifest(
+        plans.size(), [&](size_t i) { return view(plans[i].preview().identity()); },
+        io::Reader(io::File(directory / identities)), stop);
+}
+
+namespace {
+Batch stage_local(std::span<const Plan> plans, std::span<const Request> manifest,
+                  const Mapping &mapping, const fs::path &directory, const BatchOptions &options,
+                  bool shared) {
     const auto stop = options.limits.stop;
     auto remaining = options.bytes;
     bool created = false;
@@ -59,20 +68,59 @@ Batch run_local(std::span<const Plan> plans, std::span<const Request> manifest,
         if (bytes.size() > remaining) {
             throw std::length_error("Combined staging budget exceeded");
         }
-        Paths files(directory, identity.request);
-        fs::create_directories(files.labels.parent_path());
-        fs::create_directories(files.identity.parent_path());
-        io::save(files.labels, bytes, io::Publish::create, stop);
+        const auto path = relative(identity.request);
+        const auto labels = directory / "labels" / path;
+        fs::create_directories(labels.parent_path());
+        io::save(labels, bytes, io::Publish::create, stop);
         remaining -= bytes.size();
-        remaining -= io::atomic(
-            files.identity, remaining,
-            [&](const io::Sink &sink) { fmt::sidecar::write(view(identity), sink, stop); },
+        if (!shared) {
+            const auto file = sidecar(directory, path);
+            fs::create_directories(file.parent_path());
+            remaining -= io::atomic(
+                file, remaining,
+                [&](const io::Sink &sink) { fmt::sidecar::write(view(identity), sink, stop); },
+                io::Publish::create, stop);
+        }
+    };
+    if (!shared) {
+        auto check = [&](const Plan &plan, const Mapping &map, double tolerance,
+                         const fmt::yolo_txt::Limits &limits) {
+            return verify_local(directory, plan, map, tolerance, limits);
+        };
+        return detail::run_batch(plans, manifest, mapping, store, check, options);
+    }
+
+    // Stage the shared identity file only after the last label succeeds. A
+    // partial write or stale identity blocks readback of the entire selection.
+    auto finish = [&] {
+        auto entry = [&](size_t i) { return view(plans[i].preview().identity()); };
+        io::atomic(
+            directory / identities, remaining,
+            [&](const io::Sink &sink) {
+                fmt::sidecar::write_manifest(plans.size(), entry, sink, stop);
+            },
             io::Publish::create, stop);
+        if (!verify_manifest(directory, plans, stop)) {
+            throw std::runtime_error("Staged identity manifest mismatch");
+        }
     };
     auto check = [&](const Plan &plan, const Mapping &map, double tolerance,
                      const fmt::yolo_txt::Limits &limits) {
-        return verify_local(directory, plan, map, tolerance, limits);
+        const auto path = relative(plan.preview().identity().request);
+        return detail::verify_rows(plan, map, io::Reader(io::File(directory / "labels" / path)),
+                                   tolerance, limits);
     };
-    return detail::run_batch(plans, manifest, mapping, store, check, options);
+    return detail::run_batch(plans, manifest, mapping, store, check, options, finish);
+}
+} // namespace
+
+Batch run_local(std::span<const Plan> plans, std::span<const Request> manifest,
+                const Mapping &mapping, const fs::path &directory, const BatchOptions &options) {
+    return stage_local(plans, manifest, mapping, directory, options, false);
+}
+
+Batch run_manifest(std::span<const Plan> plans, std::span<const Request> manifest,
+                   const Mapping &mapping, const fs::path &directory, const BatchOptions &options) {
+    return stage_local(plans, manifest, mapping, directory, options, true);
 }
 } // namespace didpix::apps::converter

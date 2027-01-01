@@ -23,6 +23,8 @@ public:
 
     [[nodiscard]] data::Version document() const noexcept { return document_; }
 
+    [[nodiscard]] bool resident() const noexcept { return source_.resident(); }
+
     [[nodiscard]] size_t size() const noexcept { return index().catalog().images.size(); }
 
     [[nodiscard]] fmt::coco::Image image(fmt::coco::Id id) const;
@@ -39,6 +41,10 @@ public:
     /// The callback may inspect the supplied records only during the call.
     void scan(fmt::coco::Id id, const fmt::coco::Receive &receive, size_t capacity = 256,
               std::stop_token stop = {}) const;
+
+    /// Visit a whole table in physical order, sharing one bounded input window.
+    void scan_table(fmt::coco::Table table, const fmt::coco::Receive &receive,
+                    size_t capacity = 256, std::stop_token stop = {}) const;
 
 private:
     data::Version document_;

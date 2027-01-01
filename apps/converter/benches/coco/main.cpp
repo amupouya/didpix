@@ -66,20 +66,24 @@ void convert(const fs::path &input, const fs::path &destination) {
     std::vector<Request> manifest;
     plans.reserve(source.size());
     manifest.reserve(source.size());
-    for (const auto &image : catalog.images) {
-        auto filename = fs::path(source.image(image.id).file).filename();
-        manifest.push_back(request(image.id, filename.replace_extension(".txt").string()));
-        plans.emplace_back(detect(source, mapping, manifest.back()));
+    auto make_request = [](const auto &image) {
+        auto filename = fs::path(image.file).filename();
+        return request(image.id, filename.replace_extension(".txt").string());
+    };
+    auto receive = [&](Detection preview) {
+        manifest.push_back(preview.identity().request);
+        plans.emplace_back(std::move(preview));
         if (!plans.back().ready()) {
             for (const auto &finding : plans.back().preview().findings()) {
                 if (finding.severity() != fmt::Severity::info) {
-                    std::cerr << image.id << " "
+                    std::cerr << manifest.back().image.id << " "
                               << finding.field.subject.object.value_or(ann::ObjectKey{}).id << " "
                               << finding.field.path << " " << finding.reason << '\n';
                 }
             }
         }
-    }
+    };
+    detect_all(source, mapping, make_request, receive);
     Output output(destination);
     const auto result = run(
         plans, manifest, mapping, [&](const auto &info, auto bytes) { output.save(info, bytes); },

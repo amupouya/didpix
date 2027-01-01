@@ -14,5 +14,5 @@ using Readback = std::function<Verification(const Plan &, const Mapping &, doubl
                                             const fmt::yolo_txt::Limits &)>;
 
 Batch run_batch(std::span<const Plan>, std::span<const Request>, const Mapping &, const Store &,
-                const Readback &, const BatchOptions &);
+                const Readback &, const BatchOptions &, const std::function<void()> &finish = {});
 } // namespace didpix::apps::converter::detail

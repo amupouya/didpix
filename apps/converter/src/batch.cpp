@@ -85,7 +85,7 @@ Batch run(std::span<const Plan> plans, std::span<const Request> manifest, const 
 
 Batch detail::run_batch(std::span<const Plan> plans, std::span<const Request> manifest,
                         const Mapping &mapping, const Store &store, const Readback &readback,
-                        const BatchOptions &options) {
+                        const BatchOptions &options, const std::function<void()> &finish) {
     auto review = preflight(plans, manifest, mapping, options);
     if (!review.ready()) {
         throw std::logic_error("Unapproved or incomplete selection");
@@ -101,6 +101,10 @@ Batch detail::run_batch(std::span<const Plan> plans, std::span<const Request> ma
         remaining.bytes = std::min(remaining.bytes, options.bytes - result.bytes);
         result.bytes += stage(plans[i], manifest[i], store, remaining);
         ++result.staged;
+    }
+    if (finish) {
+        limits.check();
+        finish();
     }
     for (size_t i = 0; i < plans.size(); ++i) {
         limits.check();

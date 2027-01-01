@@ -43,4 +43,36 @@ TEST(ConverterPlan, ChangedRevisionsAndUnresolvableClassesBlockDelivery) {
     EXPECT_THROW((void)Plan(missing, Approval{test::request(14), {missing.findings()[0]}}),
                  std::invalid_argument);
 }
+
+TEST(ConverterPlan, AuthoredBoxRequiresAnExplicitRegionOmission) {
+    constexpr auto text = R"({"images":[{"id":13,"file_name":"a.jpg","width":4,"height":4}],
+        "categories":[{"id":91,"name":"part"}],"annotations":[
+        {"id":442619,"image_id":13,"category_id":91,"bbox":[1,0,3,4],
+        "segmentation":[[0,0,1,0,1,0,0,1]]}]})";
+    const auto src = test::source(text);
+    auto map = test::mapping();
+    auto request = test::request();
+    try {
+        (void)detect(src, map, request);
+        FAIL();
+    } catch (const fmt::coco::Invalid &e) {
+        EXPECT_EQ(e.entity, 442619u);
+        EXPECT_EQ(e.offset, std::string_view(text).find(R"({"id":442619)"));
+        EXPECT_EQ(e.fault, fmt::coco::Fault::shape);
+    }
+    auto preview = detect(src, map, request, {.bounds = Bounds::authored});
+    EXPECT_EQ(preview.boxes()[0], (geo::XYXY{1, 0, 4, 4}));
+    ASSERT_EQ(preview.findings().size(), 2u);
+    const auto &loss = preview.findings()[0];
+    EXPECT_EQ(loss.field.path, "polygon");
+    EXPECT_EQ(loss.change, fmt::Change::omitted);
+    EXPECT_EQ(loss.field.subject.object->id, 442619u);
+    EXPECT_FALSE(Plan(preview).ready());
+    EXPECT_TRUE(Plan(preview, Approval{request, {loss}}).ready());
+    auto mask = detect(test::source(), map, request, {.bounds = Bounds::authored});
+    EXPECT_EQ(mask.boxes()[0], (geo::XYXY{0, 0, 4, 4}));
+    EXPECT_EQ(mask.findings()[0].field.path, "mask");
+    EXPECT_THROW((void)Plan(mask, Approval{request, {loss}}), std::invalid_argument);
+}
+
 } // namespace didpix::apps::converter

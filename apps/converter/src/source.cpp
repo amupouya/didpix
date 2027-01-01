@@ -20,4 +20,9 @@ void Source::scan(fmt::coco::Id id, const fmt::coco::Receive &receive, size_t ca
     source_.scan(rows(id), capacity, receive, stop);
 }
 
+void Source::scan_table(fmt::coco::Table table, const fmt::coco::Receive &receive, size_t capacity,
+                        std::stop_token stop) const {
+    source_.scan_table(table, capacity, receive, stop);
+}
+
 } // namespace didpix::apps::converter

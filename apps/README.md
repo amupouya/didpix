@@ -115,6 +115,26 @@ cvt::Plan preview(didpix::io::Reader input) {
 | [Batches](converter/include/didpix/apps/converter/batch.hpp) | Call `preflight` for aggregate losses before approval. `run` checks the whole ordered manifest, stages each image and verifies after the final write. |
 | [Local files](converter/include/didpix/apps/converter/local.hpp) | Use `run_local` with a new directory under a trusted parent. `verify_local` checks the JSON row map against the plan before measuring label errors. |
 
+For a whole document, call `detect_all(source, classes, make_request, receive, options)`.
+The request builder gets the decoded image, including its filename. Return a
+`Request` for that same ID. The receiver takes ownership of each `Detection`.
+Both callbacks follow catalog ID order. Keep each image's objects in source
+order, including when annotations from different images alternate. Discard
+all previews if the operation fails. For a sparse selection, use `detect`.
+
+Choose `Bounds::authored` in `Options` when the source bbox is authoritative.
+The reader still checks COCO field structure. Converter skips region geometry
+and reports each omitted mask or polygon for approval. With the default
+`Bounds::region`, a malformed polygon can stop conversion. Inspect the
+annotation ID and byte offset in `fmt::coco::Invalid` before correcting the input.
+
+For a single ordered row map, use `run_manifest` with the same arguments as
+`run_local`. It creates `labels/` and `identity.v1.jsonl` in a fresh staging
+directory. Each line holds the canonical identity for one image, including
+negatives. The batch reopens and checks the entire map before verifying label
+files. Use `verify_manifest` to recheck the identity file alone. Keep
+`run_local` for consumers that need a separate JSON file beside each label set.
+
 Use immutable versions for the source, selection, class mapping, destination
 resources, prepared values and sidecar. The host supplies the complete
 selection and a fresh staging location. Discard staged files on any exception
