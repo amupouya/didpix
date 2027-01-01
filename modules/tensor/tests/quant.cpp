@@ -3,8 +3,9 @@
 #include <gtest/gtest.h>
 #include <algorithm>
 #include <array>
-#include <algorithm>
+#include <bit>
 #include <cmath>
+#include <limits>
 
 namespace {
 
@@ -140,6 +141,58 @@ void check_shared_bytes(DType type, std::int64_t zero) {
 TEST(Quant, SharedBytesRoundBeforeOffsetAndRespectBlockTails) {
     check_shared_bytes<std::int8_t>(DType::i8, -11);
     check_shared_bytes<std::uint8_t>(DType::u8, 137);
+}
+
+template <class Q>
+void check_reconstruction(DType type) {
+    constexpr int low = std::numeric_limits<Q>::lowest();
+    constexpr int high = std::numeric_limits<Q>::max();
+    std::array<Q, 264> codes{};
+    for (std::size_t i = 1; i < codes.size(); ++i) {
+        codes[i] = static_cast<Q>(low + static_cast<int>((i - 1) % 256));
+    }
+    // Offset both views by one element. Check every byte and all eight tails
+    // against the public binary64 formula, independently of the encoder.
+    for (std::size_t n = 256; n < 264; ++n) {
+        const View input(std::as_bytes(std::span{codes}), type, Layout({n}, {1}, 1));
+        for (const std::int64_t zero : {low, 0, high}) {
+            for (const double scale : {0.01, 1.0 + 0x1p-24, 0x1p-148}) {
+                std::array<float, 265> values;
+                values.fill(-999.f);
+                const Writable output(std::as_writable_bytes(std::span{values}), DType::f32,
+                                      Layout({n}, {1}, 1));
+                dequantize(input, output, {{&scale, 1}, {&zero, 1}});
+                EXPECT_EQ(values.front(), -999.f);
+                EXPECT_EQ(values[n + 1], -999.f);
+                for (std::size_t i = 1; i <= n; ++i) {
+                    const auto expected = static_cast<float>((codes[i] - zero) * scale);
+                    ASSERT_EQ(std::bit_cast<std::uint32_t>(values[i]),
+                              std::bit_cast<std::uint32_t>(expected))
+                        << i;
+                }
+            }
+        }
+    }
+}
+
+TEST(Quant, ReconstructAllSignedAndUnsignedCodesWithBinary64Scale) {
+    check_reconstruction<std::int8_t>(DType::i8);
+    check_reconstruction<std::uint8_t>(DType::u8);
+}
+
+TEST(Quant, ReconstructReversedBytesIntoPaddedOutput) {
+    const std::uint8_t codes[]{0, 1, 2, 3, 4, 5, 6, 7, 255};
+    const double scale[]{.5};
+    const std::int64_t zero[]{5};
+    std::array<float, 18> values;
+    values.fill(-99.f);
+    dequantize(View(std::as_bytes(std::span{codes}), DType::u8, Layout({9}, {-1}, 8)),
+               Writable(std::as_writable_bytes(std::span{values}), DType::f32, Layout({9}, {2})),
+               {scale, zero});
+    for (std::size_t i = 0; i < 9; ++i) {
+        EXPECT_EQ(values[i * 2], (codes[8 - i] - 5) * .5f);
+        EXPECT_EQ(values[i * 2 + 1], -99.f);
+    }
 }
 
 } // namespace

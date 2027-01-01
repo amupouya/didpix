@@ -1,6 +1,43 @@
 # tensor · modules
 
-## Large tensor operations
+## Shared-scale byte reconstruction
+
+The latest CPU change processes eight contiguous int8 or uint8 samples
+at a time on SSE2. The baseline is [77128b5](https://github.com/amupouya/didpix/commit/77128b5116ea4ab9560bce57b9a2a4a5fd08b5a1).
+The previous loop used scalar double multiplies. Four packed multiplies now
+handle eight samples. Both paths read one byte and write four bytes per
+element in a single pass, with constant scratch space.
+
+The difference between a code and its zero point lies in [−255, 255].
+It fits a signed 16-bit lane and converts exactly to binary64. Each lane
+multiplies by the original binary64 scale before conversion to float32.
+Tails, non-unit strides and systems without SSE2 use scalar arithmetic.
+Cancellation checkpoints stay at the same block boundaries.
+
+The primary case was **decode** with 16,777,219 signed codes. On the same
+host and protocol described below, the revised kernel took less time in
+all eight pairs. The other rows are controls. The copy and compare libraries
+were byte-identical between builds. The higher median for cancellable copy
+was smaller than its median absolute deviation, with mixed paired results.
+No gain or regression is attributed to the controls.
+
+| Case | 77128b5 ms ± MAD | Revised ms ± MAD | Factor | Wins |
+| --- | ---: | ---: | ---: | ---: |
+| copy | 12.387 ± 3.030 | 12.265 ± 2.479 | 1.01× | 4/8 |
+| cancellable | 20.553 ± 4.683 | 22.312 ± 3.782 | 0.92× | 5/8 |
+| equal | 2.113 ± 0.367 | 2.117 ± 0.101 | 1.00× | 5/8 |
+| first | 2.255 ± 0.170 | 1.943 ± 0.203 | 1.16× | 6/8 |
+| middle | 2.123 ± 0.270 | 1.770 ± 0.154 | 1.20× | 7/8 |
+| late | 2.006 ± 0.367 | 2.021 ± 0.334 | 0.99× | 6/8 |
+| dense | 53.272 ± 5.683 | 44.578 ± 5.320 | 1.20× | 6/8 |
+| stats | 2.889 ± 0.421 | 2.290 ± 0.228 | 1.26× | 7/8 |
+| encode | 17.064 ± 1.316 | 16.102 ± 0.784 | 1.06× | 5/8 |
+| decode | 30.748 ± 1.217 | 10.680 ± 0.603 | 2.88× | 8/8 |
+
+Use the reproduction steps below with 77128b5 as BASE and the current
+checkout as UPDATED. The earlier table records the preceding revision.
+
+## Large tensor operations at 77128b5
 
 This focused follow-up compares [ac7a4bd](https://github.com/amupouya/didpix/commit/ac7a4bdacb95e676095877055a7e658800d5908c) with the revised CPU kernels on a Ryzen 7 3750H, Linux x86-64,
 GCC 15.2, Release, one logical CPU. Both executables used the same

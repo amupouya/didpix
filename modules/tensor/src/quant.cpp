@@ -88,6 +88,36 @@ std::size_t encode_bytes(const std::byte *src, std::byte *dst, std::size_t n, do
     }
     return i;
 }
+
+// Extend eight bytes before subtracting the zero point. Every difference
+// fits in a signed word and converts exactly to binary64. Narrow only
+// after multiplication, including when the scale is not a float32 value.
+template <class Q>
+std::size_t decode_contiguous(const std::byte *src, std::byte *dst, std::size_t n, double scale,
+                              int zero) {
+    const auto factor = _mm_set1_pd(scale);
+    const auto offset = _mm_set1_epi16(static_cast<short>(zero));
+    const auto four = [&](const __m128i codes) {
+        const auto lo = _mm_cvtepi32_pd(codes);
+        const auto hi = _mm_cvtepi32_pd(_mm_srli_si128(codes, 8));
+        return _mm_movelh_ps(_mm_cvtpd_ps(_mm_mul_pd(lo, factor)),
+                             _mm_cvtpd_ps(_mm_mul_pd(hi, factor)));
+    };
+    std::size_t i = 0;
+    for (; i + 8 <= n; i += 8) {
+        __m128i bytes{};
+        std::memcpy(&bytes, src + i, 8);
+        const auto sign =
+            std::is_signed_v<Q> ? _mm_cmpgt_epi8(_mm_setzero_si128(), bytes) : _mm_setzero_si128();
+        const auto words = _mm_sub_epi16(_mm_unpacklo_epi8(bytes, sign), offset);
+        const auto high = _mm_srai_epi16(words, 15);
+        const auto a = four(_mm_unpacklo_epi16(words, high));
+        const auto b = four(_mm_unpackhi_epi16(words, high));
+        std::memcpy(dst + i * sizeof(float), &a, sizeof(a));
+        std::memcpy(dst + (i + 4) * sizeof(float), &b, sizeof(b));
+    }
+    return i;
+}
 #endif
 
 // A single scale has no channel state. Hoist both coefficients out of
@@ -124,18 +154,20 @@ void decode_bytes(const View &src, const Writable &dst, double scale, int zero,
     blocks(
         src, dst,
         [&](Block v) {
-            const auto decode = [&](std::ptrdiff_t da, std::ptrdiff_t db) {
-                for (std::size_t i = 0; i < v.count; ++i) {
-                    const int code = load<Q>(src.storage().data() + (v.a + i * da));
-                    const float value = static_cast<float>((code - zero) * scale);
-                    std::memcpy(dst.storage().data() + (v.b + i * db) * sizeof(float), &value,
-                                sizeof(value));
-                }
-            };
+            std::size_t i = 0;
+#if defined(__SSE2__) || defined(_M_X64)
             if (v.da == 1 && v.db == 1) {
-                return decode(1, 1);
+                i = decode_contiguous<Q>(src.storage().data() + v.a,
+                                         dst.storage().data() + v.b * sizeof(float), v.count, scale,
+                                         zero);
             }
-            decode(v.da, v.db);
+#endif
+            for (; i < v.count; ++i) {
+                const int code = load<Q>(src.storage().data() + (v.a + i * v.da));
+                const float value = static_cast<float>((code - zero) * scale);
+                std::memcpy(dst.storage().data() + (v.b + i * v.db) * sizeof(float), &value,
+                            sizeof(value));
+            }
         },
         stop);
 }
