@@ -5,6 +5,10 @@
 #include <limits>
 #include <utility>
 
+#if defined(__SSE2__) || defined(_M_X64)
+#include <emmintrin.h>
+#endif
+
 namespace didpix::tensor {
 
 namespace {
@@ -104,6 +108,45 @@ T convert(U value, Overflow policy) {
     }
 }
 
+#if defined(__SSE2__) || defined(_M_X64)
+// A byte expands to four bytes. For large destinations avoid fetching the
+// old cache lines just to overwrite them. Only stream complete aligned
+// lines. Edges use regular byte stores, including at cancellation boundaries.
+void stream_pixels(const std::byte *src, std::byte *dst, std::size_t count) {
+    const auto scalar = [&] {
+        const float value = std::to_integer<unsigned char>(*src++);
+        std::memcpy(dst, &value, sizeof(value));
+        dst += sizeof(value);
+        --count;
+    };
+    while (count && reinterpret_cast<std::uintptr_t>(dst) % 64) {
+        scalar();
+    }
+    const auto zero = _mm_setzero_si128();
+    auto store = [](std::byte *p, __m128i ints) {
+        const auto floats = _mm_cvtepi32_ps(ints);
+        _mm_stream_si128(reinterpret_cast<__m128i *>(p), _mm_castps_si128(floats));
+    };
+    while (count >= 16) {
+        __m128i bytes;
+        std::memcpy(&bytes, src, sizeof(bytes));
+        const auto lo = _mm_unpacklo_epi8(bytes, zero);
+        const auto hi = _mm_unpackhi_epi8(bytes, zero);
+        store(dst, _mm_unpacklo_epi16(lo, zero));
+        store(dst + 16, _mm_unpackhi_epi16(lo, zero));
+        store(dst + 32, _mm_unpacklo_epi16(hi, zero));
+        store(dst + 48, _mm_unpackhi_epi16(hi, zero));
+        src += 16;
+        dst += 64;
+        count -= 16;
+    }
+    _mm_sfence();
+    while (count) {
+        scalar();
+    }
+}
+#endif
+
 // Unit steps let the compiler widen multiple pixels at once. Keep byte
 // loads and stores because tensor storage can be unaligned. Wide and
 // negative steps use the same conversion with the validated offsets.
@@ -133,6 +176,26 @@ void cast(const View &source, const Writable &dest, Overflow policy, const std::
     if (source.dtype() == dest.dtype()) {
         return copy(source, dest, stop);
     }
+#if defined(__SSE2__) || defined(_M_X64)
+    // Select the write policy once for the entire cast. Small images keep
+    // the ordinary cached conversion, with no extra per-block checks.
+    constexpr std::size_t stream_threshold = 4 * 1024 * 1024;
+    if (source.dtype() == DType::u8 && dest.dtype() == DType::f32 &&
+        source.layout().size() >= stream_threshold &&
+        reinterpret_cast<std::uintptr_t>(dest.storage().data()) % sizeof(float) == 0) {
+        const auto *src = source.storage().data();
+        auto *dst = dest.storage().data();
+        return blocks(
+            source, dest,
+            [src, dst](Block v) {
+                if (v.da == 1 && v.db == 1 && v.count >= 1024) {
+                    return stream_pixels(src + v.a, dst + v.b * sizeof(float), v.count);
+                }
+                convert_block<std::uint8_t, float>(src, dst, v, Overflow::reject);
+            },
+            stop);
+    }
+#endif
     visit(source.dtype(), [&]<class S> {
         visit(dest.dtype(), [&]<class D> {
             auto block = [&](Block v) {

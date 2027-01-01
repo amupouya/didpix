@@ -159,6 +159,26 @@ TEST(Cast, ByteImagesKeepPitchesUnalignedOriginsAndBlockTails) {
     }
 }
 
+TEST(Cast, LargeByteRowsPreservePrefixesPaddingAndPartialCacheLines) {
+    constexpr std::size_t rows = 257, width = 16384 + 27, pitch = width + 10;
+    std::vector<std::uint8_t> input(rows * pitch + 1);
+    for (size_t i = 0; i < input.size(); ++i) {
+        input[i] = static_cast<std::uint8_t>(i * 173);
+    }
+    std::vector<float> output(rows * pitch + 3, -1.0f);
+    const View src(std::as_bytes(std::span(input)), DType::u8,
+                   Layout({rows, width}, {pitch, 1}, 1));
+    const Writable dst(std::as_writable_bytes(std::span(output)), DType::f32,
+                       Layout({rows, width}, {pitch, 1}, 3));
+    cast(src, dst);
+    for (size_t i = 0; i < output.size(); ++i) {
+        const float expected = i < 3 || (i - 3) % pitch >= width ? -1.f : float(input[i - 2]);
+        if (output[i] != expected) {
+            FAIL() << "Wrong value at element " << i;
+        }
+    }
+}
+
 TEST(Cast, ByteImageChecksAliasingAndCancellationBeforeWriting) {
     std::array<float, 65> output{};
     auto storage = std::as_writable_bytes(std::span(output));
