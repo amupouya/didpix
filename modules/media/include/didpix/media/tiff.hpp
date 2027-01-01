@@ -5,6 +5,7 @@
 
 #include <didpix/media/probe.hpp>
 #include <didpix/img/view.hpp>
+#include <functional>
 #include <memory>
 
 namespace didpix::media {
@@ -42,6 +43,13 @@ public:
     /// Decode intersecting strips or tiles only. The scratch ceiling is separate
     /// from the output limit. Returned pixels are HW or HWC in native byte order.
     [[nodiscard]] Region read(std::size_t index, Rect window, std::size_t scratch);
+
+    /// Deliver clipped strips or tiles in row-major order using one scratch block.
+    /// Check the block count before decoding. Each view may have padded rows and
+    /// expires when receive returns. Do not reenter this decoder from receive.
+    [[nodiscard]] std::size_t visit(std::size_t index, Rect window, std::size_t max_blocks,
+                                    std::size_t scratch,
+                                    const std::function<void(Rect, img::View)> &receive);
 
 private:
     struct State;

@@ -255,47 +255,101 @@ Page Tiff::page(size_t index) {
     return describe(t);
 }
 
-Region Tiff::read(size_t index, Rect w, size_t scratch) {
-    auto p = page(index);
-    if (!w.width || !w.height || w.x >= p.width || w.y >= p.height || w.width > p.width - w.x ||
-        w.height > p.height - w.y) {
-        throw std::out_of_range("TIFF window");
+namespace {
+bool inside(const Page &p, Rect w) {
+    return w.width && w.height && w.x < p.width && w.y < p.height && w.width <= p.width - w.x &&
+           w.height <= p.height - w.y;
+}
+
+tensor::Shape shape(uint32_t h, uint32_t w, int channels) {
+    tensor::Shape dims{h, w};
+    if (channels > 1) {
+        dims.push_back(channels);
     }
-    auto t = state_->file.get();
-    auto &s = state_->stream;
-    auto n = img::channels(p.color);
-    auto pixel = n * tensor::width(p.type);
-    auto length = s.limits.check(uint64_t(p.block_width) * p.block_height, pixel,
-                                 std::min<size_t>(scratch, PTRDIFF_MAX));
-    tensor::Shape shape{w.height, w.width};
-    if (n > 1) {
-        shape.push_back(n);
-    }
-    Region out{tensor::Tensor(p.type, shape, s.limits.decoded), 0};
-    Bytes block(length);
-    auto dst = out.pixels.write().flat();
-    // Use wide loop coordinates so a partial last tile at UINT32_MAX cannot wrap.
+    return dims;
+}
+
+size_t block_size(const Page &p, const Limits &limits, size_t scratch) {
+    return limits.check(uint64_t(p.block_width) * p.block_height,
+                        img::channels(p.color) * tensor::width(p.type),
+                        std::min<size_t>(scratch, PTRDIFF_MAX));
+}
+
+// Both the owning and borrowed paths use exactly the same codec reads.
+// The last requested byte bounds every preceding row, including short strips.
+template <class Emit>
+size_t decode(TIFF *t, Stream &s, const Page &p, Rect w, Bytes &block, Emit emit) {
+    const auto pixel = img::channels(p.color) * tensor::width(p.type);
+    const auto directory = TIFFCurrentDirectory(t);
+    size_t count = 0;
     for (uint64_t y = w.y - w.y % p.block_height; y < w.y + w.height; y += p.block_height) {
         for (uint64_t x = w.x - w.x % p.block_width; x < w.x + w.width; x += p.block_width) {
             s.limits.checkpoint();
-            auto bytes =
-                p.tiled
-                    ? TIFFReadEncodedTile(t, TIFFComputeTile(t, x, y, 0, 0), block.data(), length)
-                    : TIFFReadEncodedStrip(t, TIFFComputeStrip(t, y, 0), block.data(), length);
-            s.check(bytes >= 0);
-            ++out.blocks;
-            auto left = std::max<uint64_t>(w.x, x);
-            auto count = (std::min<uint64_t>(x + p.block_width, w.x + w.width) - left) * pixel;
-            for (auto row = std::max<uint64_t>(y, w.y);
-                 row < std::min<uint64_t>(y + p.block_height, w.y + w.height); ++row) {
-                auto start = ((row - y) * p.block_width + left - x) * pixel;
-                s.check(start + count <= uint64_t(bytes));
-                std::memcpy(dst.data() + ((row - w.y) * w.width + left - w.x) * pixel,
-                            block.data() + start, count);
+            if (TIFFCurrentDirectory(t) != directory) {
+                throw std::logic_error("TIFF page changed during iteration");
             }
+            const auto bytes = p.tiled ? TIFFReadEncodedTile(t, TIFFComputeTile(t, x, y, 0, 0),
+                                                             block.data(), block.size())
+                                       : TIFFReadEncodedStrip(t, TIFFComputeStrip(t, y, 0),
+                                                              block.data(), block.size());
+            const auto left = std::max<uint64_t>(w.x, x), top = std::max<uint64_t>(w.y, y);
+            const auto right = std::min<uint64_t>(x + p.block_width, w.x + w.width);
+            const auto bottom = std::min<uint64_t>(y + p.block_height, w.y + w.height);
+            const auto end = ((bottom - y - 1) * p.block_width + right - x) * pixel;
+            s.check(bytes >= 0 && end <= uint64_t(bytes));
+            emit(
+                Rect{uint32_t(left), uint32_t(top), uint32_t(right - left), uint32_t(bottom - top)},
+                uint32_t(left - x), uint32_t(top - y));
+            ++count;
         }
     }
+    return count;
+}
+} // namespace
+
+Region Tiff::read(size_t index, Rect w, size_t scratch) {
+    const auto p = page(index);
+    if (!inside(p, w)) {
+        throw std::out_of_range("TIFF window");
+    }
+    auto &s = state_->stream;
+    const auto n = img::channels(p.color);
+    const auto pixel = n * tensor::width(p.type);
+    const auto length = block_size(p, s.limits, scratch);
+    Region out{tensor::Tensor(p.type, shape(w.height, w.width, n), s.limits.decoded), 0};
+    Bytes block(length);
+    auto dst = out.pixels.write().flat();
+    out.blocks = decode(state_->file.get(), s, p, w, block, [&](Rect r, size_t dx, size_t dy) {
+        for (size_t i = 0; i < r.height; ++i) {
+            const auto from = ((dy + i) * p.block_width + dx) * pixel;
+            const auto to = ((r.y - w.y + i) * w.width + (r.x - w.x)) * pixel;
+            std::memcpy(dst.data() + to, block.data() + from, r.width * pixel);
+        }
+    });
     return out;
+}
+
+size_t Tiff::visit(size_t index, Rect w, size_t max_blocks, size_t scratch,
+                   const std::function<void(Rect, img::View)> &receive) {
+    const auto p = page(index);
+    if (!receive || !inside(p, w)) {
+        throw std::invalid_argument("Invalid TIFF visit");
+    }
+    const size_t cols = (w.x + w.width - 1) / p.block_width - w.x / p.block_width + 1;
+    const size_t rows = (w.y + w.height - 1) / p.block_height - w.y / p.block_height + 1;
+    if (rows > max_blocks / cols) {
+        throw std::length_error("TIFF block limit exceeded");
+    }
+    auto &s = state_->stream;
+    const auto n = img::channels(p.color);
+    Bytes block(block_size(p, s.limits, scratch));
+    const img::View image({block, p.type, tensor::Layout(shape(p.block_height, p.block_width, n))},
+                          p.color);
+    const auto pixel = n * tensor::width(p.type);
+    return decode(state_->file.get(), s, p, w, block, [&](Rect r, uint32_t dx, uint32_t dy) {
+        s.limits.check(uint64_t(r.width) * r.height, pixel, s.limits.decoded);
+        receive(r, image.roi(dx, dy, r.width, r.height));
+    });
 }
 
 Bytes encode_tiff(std::span<const img::View> pages, uint32_t tile, const Limits &limits, bool big) {
